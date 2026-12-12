@@ -109,28 +109,40 @@ enum Theme {
     })
 }
 
-/// A filled button in the neutral accent, for the main action in a spot
-/// (like "Send to Claude"). Replaces `.borderedProminent`, which is blue.
-struct ProminentButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
+/// The Mac's shaped buttons, in the app's own colors and text size. They all
+/// draw with `BenchButtonStyle`; a view's `controlSize` picks the size unless
+/// one is given.
+extension ButtonStyle where Self == BenchButtonStyle {
+    /// The main action in a spot (like "Start Agent"), filled in the neutral
+    /// accent. Replaces `.borderedProminent`, which is blue.
+    @MainActor static var prominent: BenchButtonStyle { .prominent() }
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.ui(size: 12, weight: .medium))
-            .foregroundStyle(Theme.onAccent)
-            .lineLimit(1)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 3)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .fill(Theme.accent.opacity(configuration.isPressed ? 0.75 : 1))
-            )
-            .opacity(isEnabled ? 1 : 0.4)
+    @MainActor static func prominent(_ size: BenchButtonStyle.Size? = nil, fullWidth: Bool = false) -> BenchButtonStyle {
+        .bench(.primary, size, fill: Theme.accent, ink: Theme.onAccent, scale: InterfaceText.shared.scale, fullWidth: fullWidth)
     }
-}
 
-extension ButtonStyle where Self == ProminentButtonStyle {
-    static var prominent: ProminentButtonStyle { ProminentButtonStyle() }
+    /// Anything beside the main action, like Cancel. Replaces the system's
+    /// bezel, which doesn't match a button the app draws itself.
+    @MainActor static var secondary: BenchButtonStyle { .secondary() }
+
+    @MainActor static func secondary(_ size: BenchButtonStyle.Size? = nil, fullWidth: Bool = false) -> BenchButtonStyle {
+        .bench(.secondary, size, scale: InterfaceText.shared.scale, fullWidth: fullWidth)
+    }
+
+    /// No shape until the pointer is over it, like Back or Skip.
+    @MainActor static func quiet(_ size: BenchButtonStyle.Size? = nil) -> BenchButtonStyle {
+        .bench(.quiet, size, scale: InterfaceText.shared.scale)
+    }
+
+    /// Removes something.
+    @MainActor static func destructive(_ size: BenchButtonStyle.Size? = nil) -> BenchButtonStyle {
+        .bench(.destructive, size, scale: InterfaceText.shared.scale)
+    }
+
+    /// Allow, in the waiting amber.
+    @MainActor static func answer(_ size: BenchButtonStyle.Size? = nil) -> BenchButtonStyle {
+        .bench(.answer, size, scale: InterfaceText.shared.scale)
+    }
 }
 
 /// A switch in Bench's colors. The system switch always draws a white knob,
