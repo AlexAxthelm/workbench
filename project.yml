@@ -294,6 +294,19 @@ targets:
       # The Lock Screen dashboard's and the widgets' drawing, which a debug
       # build of the app can show for a look without the Lock Screen.
       - path: BenchPhoneWidgets/DashboardViews.swift
+      # The website's night scenes and display face, behind the welcome
+      # (NightScene in BenchKit). The same files the site serves and the
+      # Mac app bundles, plus the Sunset painted tall for a phone.
+      - path: website/assets/img/sunset.webp
+        buildPhase: resources
+      - path: website/assets/img/sunset-portrait.webp
+        buildPhase: resources
+      - path: website/assets/img/forest.webp
+        buildPhase: resources
+      - path: website/assets/img/lake.webp
+        buildPhase: resources
+      - path: Bench/Resources/Fonts
+        buildPhase: resources
       - path: bench-icon.icon
         buildPhase: resources
       # Icons people can switch to in Settings (AppIconChoice in BenchKit).
