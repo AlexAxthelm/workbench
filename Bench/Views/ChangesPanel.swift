@@ -489,7 +489,24 @@ struct ChangesList<FileMenu: View>: View {
     /// a clean tree and Push when everything's pushed. Open PR hides on the
     /// base branch and once there is a pull request, which the PR row
     /// links to. Merge shows only for an open pull request, and follows its checks.
+    /// Review shows for any open pull request: before Merge, or last when
+    /// the Merge action has been deleted.
     private func actionItems(run: @escaping (String) -> String?) -> [ActionItem] {
+        var items = listedItems(run: run)
+        if let review = reviewItem, !items.contains(where: { $0.id == review.id }) { items.append(review) }
+        return items
+    }
+
+    /// "Review" for an open pull request, which opens the page explaining it.
+    private var reviewItem: ActionItem? {
+        guard let reviewPullRequest, let pr = pullRequest, pr.state == .open || pr.state == .draft else { return nil }
+        return ActionItem(id: "review-pull-request", title: "Review", symbol: "doc.text.magnifyingglass",
+                          help: "Explains what merging #\(pr.number) does and what to check first, in plain English") {
+            reviewPullRequest(pr)
+        }
+    }
+
+    private func listedItems(run: @escaping (String) -> String?) -> [ActionItem] {
         actions.flatMap { action -> [ActionItem] in
             let prompt = action.filledPrompt(branch: snapshot.branch, base: shortBase, pullRequest: pullRequest?.number)
             let id = action.id.uuidString
@@ -497,14 +514,7 @@ struct ChangesList<FileMenu: View>: View {
             case .merge:
                 guard let pr = pullRequest, pr.state == .open || pr.state == .draft else { return [] }
                 // Read what it does, then merge it: Review sits just before Merge.
-                var items: [ActionItem] = []
-                if let reviewPullRequest {
-                    items.append(ActionItem(id: "review-pull-request", title: "Review", symbol: "doc.text.magnifyingglass",
-                                            help: "Explains what merging #\(pr.number) does and what to check first, in plain English") {
-                        reviewPullRequest(pr)
-                    })
-                }
-                return items + [mergeItem(action, id: id, pr: pr, prompt: prompt, run: run)]
+                return [reviewItem].compactMap { $0 } + [mergeItem(action, id: id, pr: pr, prompt: prompt, run: run)]
             // Once there's a pull request, the PR row above links to it.
             case .pullRequest where pullRequest != nil || snapshot.branch == nil || snapshot.branch == shortBase:
                 return []
