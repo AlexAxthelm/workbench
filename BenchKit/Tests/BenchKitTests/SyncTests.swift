@@ -201,7 +201,9 @@ struct DeviceHandshakeTests {
 /// step, loses whatever was in flight, and makes the phone send commands
 /// again. However it goes, the phone has to end up with the Mac's state,
 /// and every command has to be applied exactly once.
+@MainActor
 struct HostileNetworkTests {
+    @MainActor
     final class Harness {
         var random: SeededRandom
         let mac: FakeMac

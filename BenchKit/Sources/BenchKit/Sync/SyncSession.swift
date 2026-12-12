@@ -3,6 +3,7 @@ import Foundation
 /// Where a device keeps its copy of one Mac: the app's database, or memory
 /// in tests and the demo. Everything the sync session learns goes here, and
 /// screens read it from here, never from the network.
+@MainActor
 public protocol SyncStore: AnyObject {
     var hostPosition: SyncPosition? { get }
     func resetHost(_ snapshot: ProjectsSnapshot, live: [UUID: SessionLive], at position: SyncPosition)
@@ -25,6 +26,7 @@ public protocol SyncStore: AnyObject {
 /// network: what to ask for when a connection comes up, and what to do with
 /// each thing the Mac sends. One per Mac. Not thread-safe: use it from one
 /// actor (the app's main actor).
+@MainActor
 public final class SyncSession {
     public let store: SyncStore
     /// Conversations on screen, which get subscribed on every connection.
@@ -118,6 +120,7 @@ public final class SyncSession {
 }
 
 /// A `SyncStore` in memory, for tests and the demo.
+@MainActor
 public final class MemorySyncStore: SyncStore {
     public private(set) var hostPosition: SyncPosition?
     public private(set) var snapshot = ProjectsSnapshot(projects: [])
