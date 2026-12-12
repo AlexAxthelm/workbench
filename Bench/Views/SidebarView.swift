@@ -839,7 +839,7 @@ enum GroupNamePrompt {
     static func ask(title: String, confirm: String, initial: String = "", placeholder: String = "Group name",
                     done: @escaping (String) -> Void) {
         DispatchQueue.main.async {
-            let alert = NSAlert()
+            let alert = BenchAlert()
             alert.messageText = title
             alert.addButton(withTitle: confirm)
             alert.addButton(withTitle: "Cancel")
@@ -847,7 +847,7 @@ enum GroupNamePrompt {
             field.placeholderString = placeholder
             field.frame = NSRect(x: 0, y: 0, width: 240, height: 24)
             alert.accessoryView = field
-            alert.window.initialFirstResponder = field
+            alert.initialFirstResponder = field
             guard alert.runModal() == .alertFirstButtonReturn else { return }
             let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
             if !name.isEmpty { done(name) }
@@ -1121,7 +1121,7 @@ private struct ProjectRowMenu: View {
         Button("Choose Icon…") { ProjectIcons.presentPicker(for: project, icons: icons) }
         if icons.hasCustomIcon(project) {
             Button("Reset Icon") {
-                do { try icons.resetIcon(for: project) } catch { NSAlert(error: error).runModal() }
+                do { try icons.resetIcon(for: project) } catch { BenchAlert(error: error).runModal() }
             }
         }
         Divider()
@@ -1143,7 +1143,7 @@ private struct ProjectRowMenu: View {
     private func confirmRemove(_ project: Project) {
         // After the menu has closed, so the alert isn't under it.
         DispatchQueue.main.async {
-            let alert = NSAlert()
+            let alert = BenchAlert()
             alert.messageText = "Remove \(project.name) from Workbench?"
             alert.informativeText = "Its tabs close. The folder stays where it is, and you can add it again later."
             alert.addButton(withTitle: "Remove").hasDestructiveAction = true

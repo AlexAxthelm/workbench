@@ -115,6 +115,10 @@ struct BenchApp: App {
             PullRequestBriefPreview.render(to: URL(fileURLWithPath: folder))
             exit(0)
         }
+        if let folder = ProcessInfo.processInfo.environment["BENCH_RENDER_ALERTS"] {
+            BenchAlertPreview.render(to: URL(fileURLWithPath: folder))
+            exit(0)
+        }
         if let folder = ProcessInfo.processInfo.environment["BENCH_RENDER_TABS"] {
             TabStripPreview.render(to: URL(fileURLWithPath: folder))
             exit(0)
@@ -502,7 +506,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !Self.skipsQuitConfirmation, let terminals = Self.terminals else { return .terminateNow }
         let kept = terminals.tabsKeptThroughQuit()
         guard terminals.quitInterruptsWork(keeping: kept) else { return .terminateNow }
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = "Quit Workbench?"
         alert.informativeText = Self.interruptionText(terminals.busyTabNames(skipping: kept), action: "Quitting")
         alert.addButton(withTitle: "Quit")

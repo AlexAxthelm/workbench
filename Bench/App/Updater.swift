@@ -69,7 +69,7 @@ final class Updater: NSObject, SPUUpdaterDelegate {
         guard let installNow else { return }
         if let terminals, case let kept = terminals.tabsKeptThroughQuit(), terminals.quitInterruptsWork(keeping: kept) {
             let busy = terminals.busyTabNames(skipping: kept)
-            let alert = NSAlert()
+            let alert = BenchAlert()
             alert.messageText = "Restart to update Workbench?"
             alert.informativeText = AppDelegate.interruptionText(busy, action: "Restarting")
             alert.addButton(withTitle: "Restart Now")

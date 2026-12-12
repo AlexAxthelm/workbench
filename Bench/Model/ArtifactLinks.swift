@@ -60,7 +60,7 @@ enum ArtifactLinks {
 
     /// The first click: which way should artifacts open from now on?
     private static func ask() -> ArtifactLinkTarget {
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = "Where should artifacts open?"
         alert.informativeText = "Pages Claude publishes can open in a Workbench tab, where you can split them beside your chat, or in your web browser. You can change this later in Settings, under Agents."
         alert.addButton(withTitle: "In Workbench")

@@ -1488,7 +1488,7 @@ private struct ClaudeActionsSettings: View {
 
     /// Asks first: restoring throws away every action you wrote or changed.
     private func confirmRestoreDefaults() {
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = "Restore the default actions?"
         alert.informativeText = "Commit, Push, and Open PR come back as they were. Actions you added or changed are deleted."
         alert.addButton(withTitle: "Restore Defaults").hasDestructiveAction = true
@@ -1626,7 +1626,7 @@ private struct CompanionSettings: View {
     /// Asks first: a new code cuts off every device that paired with the
     /// old one.
     private func confirmNewCode() {
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = "Make a new pairing code?"
         alert.informativeText = "Every paired iPhone, iPad and Mac stops connecting until it pairs again with the new code."
         alert.addButton(withTitle: "Make New Code").hasDestructiveAction = true
@@ -1749,7 +1749,7 @@ private struct PhoneNotificationSettings: View {
     /// Asks first: this deletes Workbench's copy of the key, and Apple only
     /// lets a key be downloaded once.
     private func confirmRemoveKey() {
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = "Remove the key file?"
         alert.informativeText = "Workbench deletes its copy of your APNs key and sends notifications through its own push service instead. To use the key again you'll need the .p8 file you downloaded from Apple."
         alert.addButton(withTitle: "Remove").hasDestructiveAction = true

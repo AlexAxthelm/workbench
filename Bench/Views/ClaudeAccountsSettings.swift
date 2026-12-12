@@ -185,7 +185,7 @@ private struct AccountRow: View {
     /// Asks first: the projects that use this account lose it.
     private func confirmRemove() {
         let count = store.projects(using: profile.id).count
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = "Remove \(profile.name) from Workbench?"
         let projects = count == 0 ? "" : count == 1 ? "The project that uses it goes back to your main account. "
             : "The \(count) projects that use it go back to your main account. "

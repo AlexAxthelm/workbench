@@ -1526,7 +1526,7 @@ final class TerminalManager {
     /// Asks before closing a tab where that would cut off work in progress.
     func confirmClose(_ tab: TabRecord) -> Bool {
         guard let session = sessions[tab.id], session.closingInterruptsWork else { return true }
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = "Close \(tab.title)?"
         alert.informativeText = session.isAgent
             ? "\(words(tab.id).name) is in the middle of something. Closing the tab will stop it."
@@ -1541,7 +1541,7 @@ final class TerminalManager {
         let busy = tabs.filter { sessions[$0.id]?.closingInterruptsWork == true }
         guard !busy.isEmpty else { return true }
         if tabs.count == 1 { return confirmClose(tabs[0]) }
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = "Close \(tabs.count) tabs?"
         alert.informativeText = busy.count == 1
             ? "\(busy[0].displayTitle) is still working. Closing it will stop it."

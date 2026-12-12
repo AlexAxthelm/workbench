@@ -117,7 +117,7 @@ struct DiffView: View {
     /// Asks first: the comments are the whole review, and they can't be
     /// brought back.
     private func confirmDiscard(_ count: Int) {
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = count == 1 ? "Discard 1 comment?" : "Discard \(count) comments?"
         alert.informativeText = count == 1 ? "It's deleted without being sent to \(agentName)." : "They're deleted without being sent to \(agentName)."
         alert.addButton(withTitle: "Discard").hasDestructiveAction = true

@@ -32,7 +32,7 @@ struct ContentView: View {
                 // the window is up, and point at where the file went.
                 guard let file = store.brokenStateFile else { return }
                 try? await Task.sleep(for: .seconds(1))
-                let alert = NSAlert()
+                let alert = BenchAlert()
                 alert.messageText = "Workbench couldn't read its project list"
                 alert.informativeText = "The saved list was kept at \(file.path) instead of being replaced. Workbench starts with an empty list; add your projects again, or send that file along with a Feedback report."
                 alert.addButton(withTitle: "OK")

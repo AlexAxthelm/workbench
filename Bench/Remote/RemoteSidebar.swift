@@ -750,7 +750,7 @@ struct RemoteProjectRow: View {
             .onChange(of: macs.client(for: host)?.lastProblem) { _, problem in
             guard let failure = pendingFailure, let problem else { return }
             pendingFailure = nil
-            let alert = NSAlert()
+            let alert = BenchAlert()
             alert.messageText = failure
             alert.informativeText = problem
             alert.runModal()
@@ -911,14 +911,14 @@ struct RemoteProjectRow: View {
             guard panel.runModal() == .OK, let url = panel.url else { return }
             let ext = url.pathExtension.lowercased()
             guard ProjectIcons.extensions.contains(ext), let data = try? Data(contentsOf: url) else {
-                let alert = NSAlert()
+                let alert = BenchAlert()
                 alert.messageText = "Workbench can't use that file as an icon"
                 alert.informativeText = "Pick a PNG, JPEG, HEIC, WebP, TIFF, GIF, ICNS, SVG, or PDF."
                 alert.runModal()
                 return
             }
             guard data.count <= 8 << 20 else {
-                let alert = NSAlert()
+                let alert = BenchAlert()
                 alert.messageText = "That image is too big"
                 alert.informativeText = "Pick an image under 8 MB."
                 alert.runModal()
@@ -933,7 +933,7 @@ struct RemoteProjectRow: View {
     /// where nobody may be watching.
     private func confirmRemoveProject(_ client: CompanionClient) {
         DispatchQueue.main.async {
-            let alert = NSAlert()
+            let alert = BenchAlert()
             let place = macs.name(for: host)
             alert.messageText = "Remove \(project.name) from Workbench on \(place)?"
             alert.informativeText = "Its tabs on \(place) close. The folder stays where it is, and you can add it again later."
@@ -954,7 +954,7 @@ struct RemoteProjectRow: View {
     /// Asks with the same warnings as that Mac's own Clean Up and Discard,
     /// then sends the request.
     private func confirmRemove(_ client: CompanionClient, discard: Bool, cleanup: CompanionCleanup?) {
-        let alert = NSAlert()
+        let alert = BenchAlert()
         let name = project.branch ?? project.name
         let place = macs.name(for: host)
         let risk: String = switch cleanup {

@@ -97,7 +97,7 @@ final class WorktreeCleaner {
                 ? " \(names) may have uncommitted changes or unpushed commits, which will be lost."
                 : " These may have uncommitted changes or unpushed commits, which will be lost: \(names)."
         }
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = "Clean up \(worktrees.count) merged worktrees?"
         alert.informativeText = message
         alert.alertStyle = risky.isEmpty ? .warning : .critical
@@ -114,7 +114,7 @@ final class WorktreeCleaner {
                 }
             }
             guard !failures.isEmpty else { return }
-            let failed = NSAlert()
+            let failed = BenchAlert()
             failed.messageText = failures.count == 1 ? "One worktree couldn't be cleaned up" : "\(failures.count) worktrees couldn't be cleaned up"
             failed.informativeText = failures.joined(separator: "\n")
             failed.runModal()
@@ -151,7 +151,7 @@ final class WorktreeCleaner {
     }
 
     private func confirmAndRemove(_ worktree: Project, title: String, message: String, critical: Bool, button: String) {
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = title
         alert.informativeText = message
         alert.alertStyle = critical ? .critical : .warning
@@ -162,7 +162,7 @@ final class WorktreeCleaner {
             do {
                 try await remove(worktree)
             } catch {
-                NSAlert(error: error).runModal()
+                BenchAlert(error: error).runModal()
             }
         }
     }

@@ -15,6 +15,9 @@ public struct Plate<S: InsettableShape>: ViewModifier {
         case panel
         /// A small mark over the content: a round button, a pill.
         case mark
+        /// A whole window of its own, like an alert. The window casts the
+        /// shadow, so the plate draws none.
+        case window
     }
 
     let shape: S
@@ -31,11 +34,11 @@ public struct Plate<S: InsettableShape>: ViewModifier {
         content.background {
             ZStack {
                 shape.fill(base)
-                    .shadow(color: .black.opacity(shadow(dark)), radius: level == .panel ? 14 : 6, y: level == .panel ? 6 : 2)
+                    .shadow(color: .black.opacity(shadow(dark)), radius: level == .mark ? 6 : 14, y: level == .mark ? 2 : 6)
                 // A mark is shaded top to bottom like a button. A panel is
                 // flat, so the text on it sits on one color.
                 switch level {
-                case .panel:
+                case .panel, .window:
                     shape.fill(ink.opacity(dark ? 0.055 : 0.03))
                 case .mark:
                     shape.fill(LinearGradient(colors: [ink.opacity(dark ? 0.14 : 0.05), ink.opacity(dark ? 0.09 : 0.02)],
@@ -52,6 +55,7 @@ public struct Plate<S: InsettableShape>: ViewModifier {
         switch level {
         case .panel: dark ? 0.36 : 0.13
         case .mark: dark ? 0.3 : 0.12
+        case .window: 0
         }
     }
 }

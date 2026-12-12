@@ -179,7 +179,7 @@ struct ClaudeActionEditor: View {
 
     /// Asks first: the message is something you wrote, and it goes with it.
     private func confirmDelete() {
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = "Delete \u{201C}\(action.name)\u{201D}?"
         alert.informativeText = "The action and its message are deleted."
         alert.addButton(withTitle: "Delete").hasDestructiveAction = true

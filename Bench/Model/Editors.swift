@@ -82,7 +82,7 @@ enum Editors {
         NSWorkspace.shared.open([folder], withApplicationAt: editor.url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
             guard let message = error?.localizedDescription else { return }
             Task { @MainActor in
-                let alert = NSAlert()
+                let alert = BenchAlert()
                 alert.messageText = "Couldn't open \(folder.lastPathComponent) in \(name)"
                 alert.informativeText = message
                 alert.runModal()

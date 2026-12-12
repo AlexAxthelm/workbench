@@ -70,7 +70,7 @@ struct PairedDevicesList: View {
     }
 
     private func remove(_ device: PairedDevice) {
-        let alert = NSAlert()
+        let alert = BenchAlert()
         alert.messageText = "Remove \(device.name)?"
         alert.informativeText = "It stops connecting right away and has to pair again to come back. Your other devices aren't affected."
         alert.addButton(withTitle: "Remove").hasDestructiveAction = true
