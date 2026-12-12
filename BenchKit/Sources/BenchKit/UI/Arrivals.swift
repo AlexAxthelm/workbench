@@ -24,23 +24,20 @@ public enum ChatMotion {
     public static let dock = Animation.snappy(duration: 0.25)
 
     /// A card arriving above the message box: up a few points as it fades
-    /// in, and a plain fade out. Not a slide from below: that starts it
-    /// inside the message box, where it shows through the glass.
+    /// in, and a plain fade out.
     public static var card: AnyTransition { .asymmetric(
         insertion: .modifier(active: Settling(progress: 0), identity: Settling(progress: 1)),
         removal: .opacity) }
 
-    /// The same for a glass bar, which can't fade (the conversation shows
-    /// through glass until a fade lands): it grows a little from its
-    /// bottom edge. Put the bar in its own `GlassEffectContainer` so the
-    /// glass and what's on it grow as one piece.
-    public static var glassCard: AnyTransition {
-        .modifier(active: Growing(progress: 0, from: 0.97, anchor: .bottom),
-                  identity: Growing(progress: 1, from: 0.97, anchor: .bottom))
+    /// A list opening from the control it belongs to: it grows a little
+    /// out of that corner as it fades in.
+    public static func list(from corner: UnitPoint) -> AnyTransition {
+        glassList(from: corner).combined(with: .opacity)
     }
 
-    /// A glass list opening from the control it belongs to: it grows a
-    /// little out of that corner. Never a fade, for the same reason.
+    /// A glass list on iPhone and iPad opening from the control it belongs
+    /// to: it grows a little out of that corner. Never a fade: the
+    /// conversation shows through glass until a fade lands.
     public static func glassList(from corner: UnitPoint) -> AnyTransition {
         .modifier(active: Growing(progress: 0, from: 0.94, anchor: corner),
                   identity: Growing(progress: 1, from: 0.94, anchor: corner))

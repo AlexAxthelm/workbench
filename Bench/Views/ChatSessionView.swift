@@ -406,7 +406,7 @@ private struct ChatBody: View {
 
     var body: some View {
         // The conversation runs on under the message box, which floats on
-        // it as glass, with the system's soft edge where the two meet.
+        // it, with the system's soft edge where the two meet.
         // A conversation that had to load fades in. One that was ready
         // when its tab opened is just there. The stack gives the fade a
         // parent that stays put while what's in it changes.
@@ -594,8 +594,6 @@ private struct ChatBody: View {
     }
 
     private var dock: some View {
-        // One container for the pieces at the foot of the chat.
-        GlassEffectContainer(spacing: 4) {
         VStack(spacing: 10) {
             if let session {
                 if session.isCompacting {
@@ -615,40 +613,34 @@ private struct ChatBody: View {
                 // comes up if starting goes on long enough to look stuck.
                 if !session.canReply, let reason = session.replyProblem, !session.isAllowOrDeny, session.questions == nil,
                    !session.isStarting || startsSlowly {
-                    GlassEffectContainer {
-                    HStack(spacing: 6) {
-                        Text(session.isStarting && source.showTerminal != nil
-                             ? "\(session.agentTitle) is taking a while to start. It may be waiting on a question in its terminal."
-                             : reason)
-                        if let showTerminal = source.showTerminal {
-                            Button("Show Terminal", action: showTerminal)
-                                .buttonStyle(.pressable)
-                                .foregroundStyle(ChatStyle.link)
-                        }
-                        Spacer(minLength: 0)
+                HStack(spacing: 6) {
+                    Text(session.isStarting && source.showTerminal != nil
+                         ? "\(session.agentTitle) is taking a while to start. It may be waiting on a question in its terminal."
+                         : reason)
+                    if let showTerminal = source.showTerminal {
+                        Button("Show Terminal", action: showTerminal)
+                            .buttonStyle(.pressable)
+                            .foregroundStyle(ChatStyle.link)
                     }
-                    .font(ChatStyle.small)
-                    .foregroundStyle(palette.inkMuted)
-                    // It floats over the conversation, so it gets a plate to sit on.
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .plate(palette, in: Capsule(), level: .mark)
-                    .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .transition(ChatMotion.glassCard)
+                    Spacer(minLength: 0)
+                }
+                .font(ChatStyle.small)
+                .foregroundStyle(palette.inkMuted)
+                // It floats over the conversation, so it gets a plate to sit on.
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .plate(palette, in: Capsule(), level: .mark)
+                .fixedSize(horizontal: false, vertical: true)
+                    .transition(ChatMotion.card)
                 }
                 // The right panel shows these too, so only while it's hidden.
                 if !store.showsChanges {
                     if let items = session.checklist, !items.isEmpty {
-                        GlassEffectContainer {
-                            ChatChecklistBar(items: items, session: session, agents: session.pinnedAgents)
-                        }
-                        .transition(ChatMotion.glassCard)
+                        ChatChecklistBar(items: items, session: session, agents: session.pinnedAgents)
+                        .transition(ChatMotion.card)
                     } else if let agents = session.pinnedAgents {
-                        GlassEffectContainer {
-                            ChatAgentsBar(agents: agents)
-                        }
-                        .transition(ChatMotion.glassCard)
+                        ChatAgentsBar(agents: agents)
+                        .transition(ChatMotion.card)
                     }
                 }
                 if let question = source.sideQuestion {
@@ -696,7 +688,6 @@ private struct ChatBody: View {
                     .transition(ChatMotion.card)
                 }
             }
-        }
         }
         // When the window works out how small it can get, it measures this
         // at almost no width. Cards that wrap their text (compacting, a
@@ -1777,9 +1768,7 @@ private struct Composer: View {
         .padding(.vertical, 10)
         // The shadow goes on the box's shape only. On the whole stack it
         // would fall under each line of text, picture and selection too.
-        // Glass, so the conversation shows through as it scrolls under.
-        // The border is part of what the glass holds: drawn after the
-        // glass, the shell color never showed.
+        // The border is drawn before the plate, so it's part of the box.
         .overlay {
             if isShellCommand {
                 RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous).strokeBorder(shellTint.opacity(0.55))
@@ -1809,29 +1798,23 @@ private struct Composer: View {
             // focus arrives a beat after a click on the model pill, too
             // late for the animation. Losing focus closes it (below).
             if let permissions, let picker = permissions.picker {
-                GlassEffectContainer {
-                    PermissionList(picker: picker, highlighted: min(permissionRow, picker.options.count - 1),
-                                   pick: { permissions.choose($0, picker) }, highlight: { permissionRow = $0 })
-                }
+                PermissionList(picker: picker, highlighted: min(permissionRow, picker.options.count - 1),
+                               pick: { permissions.choose($0, picker) }, highlight: { permissionRow = $0 })
                 .fixedSize(horizontal: false, vertical: true)
                 .transition(Self.listTransition(from: .bottomTrailing))
                 .frame(height: 0, alignment: .bottom)
                 .offset(y: -8)
             } else if let row = modelPicker {
-                // Its own glass group, so the panel and what's in it grow
-                // as one piece.
-                GlassEffectContainer {
-                    ModelPicker(catalog: session.agentCatalog, current: session.model, highlighted: row, canSwitch: session.canRunCommand,
-                                effort: pickerEffort, pick: { chosenModel = $0 },
-                                pickEffort: { pickerEffort = $0; effortChanged = true },
-                                highlight: { modelPicker = $0 })
-                }
+                ModelPicker(catalog: session.agentCatalog, current: session.model, highlighted: row, canSwitch: session.canRunCommand,
+                            effort: pickerEffort, pick: { chosenModel = $0 },
+                            pickEffort: { pickerEffort = $0; effortChanged = true },
+                            highlight: { modelPicker = $0 })
                 .fixedSize(horizontal: false, vertical: true)
                 .transition(Self.listTransition(from: .bottomTrailing))
                 .frame(height: 0, alignment: .bottom)
                 .offset(y: -8)
             } else if focused, let suggestions {
-                GlassEffectContainer {
+                Group {
                     switch suggestions.list {
                     case .commands(let commands):
                         CommandSuggestions(commands: commands, highlighted: min(highlighted, commands.count - 1),
@@ -2223,10 +2206,9 @@ private struct Composer: View {
     }
 
     /// How the lists above the box arrive: growing a little out of the
-    /// corner they belong to. Never a fade. Glass can't cross-fade, so
-    /// fading one in shows the conversation through it until it lands.
+    /// corner they belong to as they fade in.
     private static func listTransition(from corner: UnitPoint) -> AnyTransition {
-        ChatMotion.glassList(from: corner)
+        ChatMotion.list(from: corner)
     }
 
     private var placeholder: String {
@@ -3116,8 +3098,8 @@ private struct ScrollEdgesWatcher: NSViewRepresentable {
     /// Passed so a change in the text or focus checks again.
     let text: String
     let isFocused: Bool
-    /// The cursor's color. Over glass in dark mode the system's own came
-    /// out dark on dark, so it's set to the text's color.
+    /// The cursor's color. In dark mode the system's own came out dark
+    /// on dark, so it's set to the text's color.
     let caret: NSColor
     let report: (Edge.Set) -> Void
     /// Where the cursor is while typing (a UTF-16 offset), -1 with text
@@ -3448,11 +3430,9 @@ enum ComposerRig {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaBar(edge: .bottom, spacing: 0) {
-                GlassEffectContainer(spacing: 4) {
-                    VStack(spacing: 10) {
-                        Composer(session: session, draft: $draft, attachments: $attachments, send: {}, sendRightAway: {},
-                                 interrupt: {}, switchModel: { _ in }, setEffort: { _ in }, runCommand: { _ in })
-                    }
+                VStack(spacing: 10) {
+                    Composer(session: session, draft: $draft, attachments: $attachments, send: {}, sendRightAway: {},
+                             interrupt: {}, switchModel: { _ in }, setEffort: { _ in }, runCommand: { _ in })
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 8)
