@@ -1085,13 +1085,13 @@ private struct PermissionDock: View {
             Button { answer(true) } label: {
                 KeyedLabel(title: "Allow", key: "↩")
             }
-            .buttonStyle(DockButtonStyle(fill: palette.waiting, ink: .black.opacity(0.85), font: style.action, bold: true))
+            .buttonStyle(.bench(.answer, .regular, scale: ChatTypography.shared.scale))
             .keyboardShortcut(.defaultAction)
             .help("Answer Yes, once.")
             Button { answer(false) } label: {
                 KeyedLabel(title: "Deny", key: "esc")
             }
-            .buttonStyle(DockButtonStyle(fill: palette.raised, ink: palette.ink, font: style.action))
+            .buttonStyle(.bench(.secondary, .regular, scale: ChatTypography.shared.scale))
             .keyboardShortcut(.cancelAction)
             .help("Answer No. \(session.agentTitle) stops and waits for you to say what to do instead.")
         }
@@ -1128,24 +1128,6 @@ private struct KeyedLabel: View {
             Text(title)
             Text(key).font(.system(size: 10.5 * ChatTypography.shared.scale)).opacity(0.6)
         }
-    }
-}
-
-private struct DockButtonStyle: ButtonStyle {
-    let fill: Color
-    let ink: Color
-    /// The cards' button font, so it grows with the chat's text.
-    let font: Font
-    var bold = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(font.weight(bold ? .semibold : .regular))
-            .foregroundStyle(ink)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(fill, in: RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
-            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
 

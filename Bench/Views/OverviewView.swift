@@ -369,12 +369,12 @@ private struct OverviewCard: View {
                     Button("Allow") {
                         if !terminals.answerPermission(allow: true, tabID: item.tab.id) { NSSound.beep() }
                     }
-                    .buttonStyle(AnswerButtonStyle(prominent: true, large: true))
+                    .buttonStyle(.answer(.regular))
                     .help("Answer Yes, once. \(agentName) keeps asking next time.")
                     Button("Deny") {
                         if !terminals.answerPermission(allow: false, tabID: item.tab.id) { NSSound.beep() }
                     }
-                    .buttonStyle(AnswerButtonStyle(prominent: false, large: true))
+                    .buttonStyle(.secondary(.regular))
                     .help("Answer No. \(agentName) stops and waits for you to say what to do instead.")
                 } else {
                     Button("Open Tab", action: open)

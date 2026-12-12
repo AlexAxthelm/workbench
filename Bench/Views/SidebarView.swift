@@ -1354,10 +1354,10 @@ struct WaitingDetail: View {
             if prompt.canAnswer {
                 HStack(spacing: 6) {
                     Button("Allow", action: allow)
-                        .buttonStyle(AnswerButtonStyle(prominent: true))
+                        .buttonStyle(.answer(.small))
                         .help("Allow it, like pressing Return in the terminal")
                     Button("Deny", action: deny)
-                        .buttonStyle(AnswerButtonStyle(prominent: false))
+                        .buttonStyle(.secondary(.small))
                         .help("Say no, like pressing Escape in the terminal")
                 }
             }
@@ -1367,25 +1367,6 @@ struct WaitingDetail: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.black.opacity(0.12), in: RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
         .padding(.top, 5)
-    }
-}
-
-/// Allow and Deny, wherever Workbench asks outside the chat: Allow first,
-/// in the waiting amber, then Deny. `large` is for the Overview's cards.
-struct AnswerButtonStyle: ButtonStyle {
-    let prominent: Bool
-    var large = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.ui(size: large ? 12 : 11, weight: .medium))
-            .foregroundStyle(prominent ? Color.black.opacity(0.85) : Color.primary)
-            .padding(.horizontal, large ? 12 : 9)
-            .padding(.vertical, large ? 4 : 2.5)
-            .background(prominent ? AnyShapeStyle(ActivityBackground.waiting) : AnyShapeStyle(Color.primary.opacity(0.12)),
-                        in: RoundedRectangle(cornerRadius: large ? 6 : 5, style: .continuous))
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(Rectangle())
     }
 }
 
