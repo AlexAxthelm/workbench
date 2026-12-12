@@ -8,7 +8,6 @@ struct SettingsView: View {
     @Environment(\.companionPalette) private var palette
     @State private var pairing = false
     @AppStorage("next.lockScreenDetail") private var lockScreenDetail = "projects"
-    @AppStorage("next.analytics") private var analytics = true
     @State private var notificationsAllowed: Bool?
 
     var body: some View {
@@ -71,7 +70,6 @@ struct SettingsView: View {
                     Text("30 days").tag(30)
                     Text("90 days").tag(90)
                 }
-                Toggle("Share anonymous usage", isOn: $analytics)
             }
 
             Section("About") {
