@@ -188,24 +188,17 @@ struct OnboardingView: View {
     private var footer: some View {
         HStack {
             Button("Back") { go(to: Step(rawValue: step.rawValue - 1) ?? .welcome) }
-                .buttonStyle(.pressable)
-                .foregroundStyle(palette.inkMuted)
+                .buttonStyle(.quiet(.large))
                 .keyboardShortcut(.cancelAction)
             Spacer()
             dots
             Spacer()
-            Button(action: next) {
-                Text(continueTitle)
-                    .font(.ui(size: 13, weight: .semibold))
-                    .foregroundStyle(continueButton.ink)
-                    .padding(.horizontal, 18)
-                    .frame(height: 32)
-                    .background(Capsule().fill(continueButton.fill))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(PressButtonStyle())
-            .keyboardShortcut(.defaultAction)
+            Button(continueTitle, action: next)
+                .buttonStyle(.bench(.primary, .large, fill: continueButton.fill, ink: continueButton.ink,
+                                    scale: InterfaceText.shared.scale))
+                .keyboardShortcut(.defaultAction)
         }
+        .environment(\.companionPalette, palette)
         .font(.ui(size: 13, weight: .medium))
         .padding(.horizontal, 32)
         .padding(.vertical, 22)

@@ -69,12 +69,16 @@ struct ProjectStartView<Icon: View>: View {
                     // One column: the big button, the other ways to start
                     // as a grid of equal tiles, then the recent list, all
                     // the same width.
-                    startButton
-                        .padding(.top, 28)
-                    if !actions.isEmpty || !shortcuts.isEmpty {
-                        actionGrid
-                            .padding(.top, 12)
+                    // The buttons draw in the page's own palette.
+                    Group {
+                        startButton
+                            .padding(.top, 28)
+                        if !actions.isEmpty || !shortcuts.isEmpty {
+                            actionGrid
+                                .padding(.top, 12)
+                        }
                     }
+                    .environment(\.companionPalette, palette)
                     if let recents, !recents.isEmpty {
                         recentList(recents)
                             .padding(.top, 40)
@@ -150,14 +154,8 @@ struct ProjectStartView<Icon: View>: View {
                         .opacity(0.65)
                 }
             }
-            .foregroundStyle(Theme.onAccent)
-            .padding(.horizontal, 22)
-            .frame(maxWidth: .infinity)
-            .frame(height: 40)
-            .background(Capsule().fill(Theme.accent.gradient).shadow(color: .black.opacity(0.22), radius: 12, y: 5))
-            .contentShape(Capsule())
         }
-        .buttonStyle(PressButtonStyle())
+        .buttonStyle(.prominent(.hero, fullWidth: true))
     }
 
     /// Two equal columns, so the tiles line up whatever their labels say.
@@ -165,13 +163,13 @@ struct ProjectStartView<Icon: View>: View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
             ForEach(actions) { action in
                 Button(action: action.run) { tile(action) }
-                    .buttonStyle(PressButtonStyle())
+                    .buttonStyle(tileStyle)
                     .help(action.help ?? action.title)
                     .accessibilityLabel(action.help ?? action.title)
             }
             ForEach(shortcuts) { action in
                 Button(action: action.run) { tile(action) }
-                    .buttonStyle(PressButtonStyle())
+                    .buttonStyle(tileStyle)
                     .help("New tab running \(action.title)")
             }
         }
@@ -210,11 +208,11 @@ struct ProjectStartView<Icon: View>: View {
             }
         }
         .foregroundStyle(palette.ink.opacity(0.85))
-        .padding(.horizontal, 12)
-        .frame(height: 34)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(palette.ink.opacity(0.06)))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(palette.hairline))
-        .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+    }
+
+    /// The tiles are the start button's quieter partners, a size down.
+    private var tileStyle: BenchButtonStyle {
+        .secondary(.large, fullWidth: true)
     }
 
     private func recentList(_ recents: [Recent]) -> some View {

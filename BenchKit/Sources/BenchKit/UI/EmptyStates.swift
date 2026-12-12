@@ -88,6 +88,12 @@ public struct EmptyStateScaffold<Illustration: View, Accessory: View>: View {
                 .padding(.top, isCompact ? 6 : 8)
 
             if let actionTitle, let action {
+                #if os(macOS)
+                Button(actionTitle, action: action)
+                    .buttonStyle(.bench(.primary, isCompact ? .regular : .large))
+                    .padding(.top, isCompact ? 16 : 22)
+                #else
+                // The phone's buttons have a look of their own.
                 Button(action: action) {
                     Text(actionTitle)
                         .font(.system(size: isCompact ? 12 : 13, weight: .semibold))
@@ -99,6 +105,7 @@ public struct EmptyStateScaffold<Illustration: View, Accessory: View>: View {
                 }
                 .buttonStyle(EmptyStatePress())
                 .padding(.top, isCompact ? 16 : 22)
+                #endif
             }
 
             accessory
@@ -141,6 +148,7 @@ extension EmptyStateScaffold where Accessory == EmptyView {
     }
 }
 
+#if !os(macOS)
 private struct EmptyStatePress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -148,6 +156,7 @@ private struct EmptyStatePress: ButtonStyle {
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
+#endif
 
 // MARK: - Shared pieces
 
