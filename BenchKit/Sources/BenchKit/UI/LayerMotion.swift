@@ -141,7 +141,7 @@ public struct LayerMotion: NSViewRepresentable {
         }
 
         /// Each firefly is a small soft dot of light. Most keep to the
-        /// sides of the lower half, where a start page has nothing else,
+        /// sides of the lower third, where a start page has nothing else,
         /// and a few stay along the bottom edge.
         ///
         /// They are slower than anything else here, so they are drawn less
@@ -152,7 +152,7 @@ public struct LayerMotion: NSViewRepresentable {
                 seed = seed &* 6364136223846793005 &+ 1442695040888963407
                 return low + (high - low) * Double(seed >> 33) / Double(1 << 31)
             }
-            let zone = min(Double(size.height) * 0.5, 420)
+            let zone = min(Double(size.height) * 0.36, 300)
             let slow = CAFrameRateRange(minimum: 10, maximum: 24, preferred: 20)
             let t = now
             for index in 0..<11 {

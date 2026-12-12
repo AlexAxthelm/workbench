@@ -73,7 +73,7 @@ struct StartPageForest: View {
             (38, 176, 7), (66, 142, -5), (101, 118, 6), (-93, 126, -6), (-58, 168, 5), (-29, 138, -7),
         ]
         for (index, tree) in stand.enumerated() {
-            birch(index, x: tree.x < 0 ? size.width + tree.x * unit : tree.x * unit, base: floor - 14 * unit,
+            birch(index, x: tree.x < 0 ? size.width + tree.x * unit : tree.x * unit, base: floor - 5 * unit,
                   height: tree.height * unit, lean: tree.lean * unit, unit: unit, in: &context)
         }
         if isDark {
@@ -93,12 +93,14 @@ struct StartPageForest: View {
         func groundLine(_ x: CGFloat) -> CGFloat {
             size.height - (ground + 3 * sin(x / 90 + CGFloat(layer) * 2.1) + 2 * sin(x / 37 + CGFloat(layer))) * unit
         }
+        // The ground runs right to left so it winds the same way as the
+        // trees. The other way, a tree's foot would cut a hole in it.
         var path = Path()
-        path.move(to: CGPoint(x: 0, y: size.height))
-        for x in stride(from: CGFloat(0), through: size.width + 12, by: 12) {
+        path.move(to: CGPoint(x: size.width + 12, y: size.height))
+        for x in stride(from: size.width + 12, through: -12, by: -12) {
             path.addLine(to: CGPoint(x: x, y: groundLine(x)))
         }
-        path.addLine(to: CGPoint(x: size.width, y: size.height))
+        path.addLine(to: CGPoint(x: -12, y: size.height))
         path.closeSubpath()
 
         let step = spacing * max(unit, 0.6)
