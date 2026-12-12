@@ -58,8 +58,14 @@ for 2.0. Paired devices are listed below it and can be removed there.
 2. Once push works and the beta has run for a few weeks, move the code
    into the current app's target and bundle id as version 2.0, so people
    update in place and keep their notification settings.
-3. The current app's pairings can't move over by themselves: 2.0 shows the
-   welcome screen, and the Mac offers a new code. The old token is
-   accepted once to enroll a device key, so a one-tap upgrade is possible
-   later if needed.
+3. The current app's pairings move over by themselves (`OldAppPairings`,
+   `AppModel.moveFromOldApp`). The new app reads the 1.x keychain item,
+   which is its own once it ships under the 1.x bundle id, and reachable
+   through the 1.x keychain group in its entitlements while the two ship
+   side by side. For each Mac it sends the old token as the enrollment
+   code and gets its own device key. A Mac that can't be reached stays
+   "waiting" and is tried again each time the app opens; one whose code
+   has changed needs a scan. `BENCH_OLD_PAIR_URL` (Debug) stands in for
+   the 1.x app's pairings. Settings, saved conversations and queued
+   prompts from 1.x don't move: only the Macs.
 4. Remove the old protocol from the Mac a release or two after 2.0.

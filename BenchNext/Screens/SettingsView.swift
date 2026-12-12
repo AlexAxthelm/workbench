@@ -94,7 +94,7 @@ struct SettingsView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .canvas(forest: true)
+        .canvas()
         .navigationTitle("Settings")
         .sheet(isPresented: $pairing) { PairSheet() }
     }
