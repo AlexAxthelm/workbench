@@ -173,6 +173,21 @@ public struct BenchButtonStyle: ButtonStyle {
                     .brightness(hovering ? 0.05 : 0)
                     .shadow(color: .black.opacity(0.28), radius: hero ? 2.5 : 1, y: hero ? 2 : 1)
                     .overlay { litEdge(shape, strength: style.role == .answer ? 0.4 : colorScheme == .dark ? 0.5 : 0.22) }
+            case .secondary where colorScheme == .light:
+                // A tinted ink fill reads as sunk in on a light page, and a
+                // crisp shadow under an outline doubles the bottom edge. So
+                // light mode gets a white face, brighter at the top, with
+                // one even outline and a soft shadow around it.
+                ZStack {
+                    ZStack {
+                        shape.fill(.black).shadow(color: .black.opacity(0.09), radius: 1.5, y: 1)
+                        shape.fill(.black).blendMode(.destinationOut)
+                    }
+                    .compositingGroup()
+                    shape.fill(LinearGradient(colors: [.white.opacity(hovering ? 1 : 0.9), .white.opacity(hovering ? 0.85 : 0.7)],
+                                              startPoint: .top, endPoint: .bottom))
+                    shape.strokeBorder(palette.ink.opacity(0.1), lineWidth: 0.75)
+                }
             case .secondary:
                 let ink = palette.ink
                 ZStack {
