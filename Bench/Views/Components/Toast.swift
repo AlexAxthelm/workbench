@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// Short, non-blocking notices shown in the top-trailing corner of the window
+/// Short, non-blocking notices shown centered at the top of the window
 /// (or over a modal sheet that triggers one). Call `Toasts.shared.show(...)`
 /// or `Toasts.shared.copy(...)` from anywhere.
 ///
@@ -223,11 +223,11 @@ extension Toasts {
 }
 
 extension View {
-    /// Draws the toast stack in the window's top-trailing corner, cleanly below
+    /// Draws the toast stack centered at the top of the window, cleanly below
     /// the 40pt top band. Put it once on the window's root (after overlays like
     /// the picture viewer so toasts float above them too).
     func showsToasts(in toasts: Toasts = .shared) -> some View {
-        overlay(alignment: .topTrailing) {
+        overlay(alignment: .top) {
             ToastHost(toasts: toasts, isSheet: false, topInset: WindowChrome.bandHeight + 8)
                 .ignoresSafeArea(.container, edges: .top)
         }
@@ -236,7 +236,7 @@ extension View {
     /// Draws the toast stack inside a modal sheet that can trigger toasts while
     /// open, taking over from the main window host until the sheet closes.
     func showsSheetToasts(in toasts: Toasts = .shared) -> some View {
-        overlay(alignment: .topTrailing) {
+        overlay(alignment: .top) {
             ToastHost(toasts: toasts, isSheet: true, topInset: 14)
         }
     }
@@ -254,7 +254,7 @@ private struct ToastHost: View {
     }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 8) {
+        VStack(alignment: .center, spacing: 8) {
             ForEach(visible) { toast in
                 ToastCardView(toast: toast,
                               onHover: { toasts.setHovered($0, id: toast.id) },
@@ -262,9 +262,8 @@ private struct ToastHost: View {
                     .transition(cardTransition)
             }
         }
-        .frame(maxWidth: 340, alignment: .trailing)
+        .frame(maxWidth: 340, alignment: .center)
         .padding(.top, topInset)
-        .padding(.trailing, 14)
         .animation(reduceMotion ? .easeOut(duration: 0.16) : .snappy(duration: 0.24), value: visible)
         .onAppear {
             if isSheet { toasts.registerSheetHost(hostID) }
@@ -277,8 +276,8 @@ private struct ToastHost: View {
     private var cardTransition: AnyTransition {
         if reduceMotion { return .opacity }
         return .asymmetric(
-            insertion: .move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .topTrailing)),
-            removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .topTrailing))
+            insertion: .move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .top)),
+            removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .top))
         )
     }
 }

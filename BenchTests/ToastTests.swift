@@ -4,7 +4,7 @@ import Testing
 @testable import Bench
 
 /// Stack ordering, in-place deduplication, hover pause, sheet handoff, and
-/// formatting for Workbench's top-trailing toast cards.
+/// formatting for Workbench's top-center toast cards.
 @MainActor
 struct ToastTests {
     private func makeToasts() -> Toasts {
