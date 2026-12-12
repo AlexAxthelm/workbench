@@ -220,6 +220,8 @@ final class CompanionServer {
 
     /// `identity` turns on the home network listener; `advertises` puts it
     /// on Bonjour, which tests leave off.
+    let support: URL
+
     init(snapshots: CompanionSnapshots, token: @escaping () -> String, port: UInt16 = CompanionServer.port,
          identity: LocalIdentity? = nil, advertises: Bool = true, support: URL = BenchPaths.support) {
         devices = DeviceRegistry(support: support)
@@ -229,6 +231,7 @@ final class CompanionServer {
         self.listeningPort = port
         self.identity = identity
         self.advertises = advertises
+        self.support = support
     }
 
     private static func webSocketOptions() -> NWProtocolWebSocket.Options {
@@ -259,6 +262,9 @@ final class CompanionServer {
     func start() {
         isStarted = true
         noteToken()
+        #if DEBUG
+        writeTestEnrollment()
+        #endif
         if identity != nil {
             wantsLocal = true
             startLocal()

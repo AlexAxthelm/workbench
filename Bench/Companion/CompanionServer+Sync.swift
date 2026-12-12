@@ -43,6 +43,9 @@ extension CompanionServer {
                     name = deviceName
                     devices.add(id: device, name: deviceName, publicKey: publicKey)
                     onDeviceAdded?(deviceName)
+                    #if DEBUG
+                    writeTestEnrollment()
+                    #endif
                 }
                 // From here on, everything both ways is sealed.
                 client.channel = channel
@@ -406,3 +409,22 @@ final class TranscriptFileWatch {
 
     deinit { source?.cancel() }
 }
+
+#if DEBUG
+extension CompanionServer {
+    /// A test copy (BENCH_TEST_COMPANION_PORT) writes a pairing link for the
+    /// new app into its support folder, with a fresh code after each use, so
+    /// tests can pair without the Settings window.
+    func writeTestEnrollment() {
+        guard let port = ProcessInfo.processInfo.environment["BENCH_TEST_COMPANION_PORT"] else { return }
+        let key = DeviceKeys.fingerprint(deviceKey.publicKey.x963Representation)
+        var parts = URLComponents()
+        parts.scheme = "bench"
+        parts.host = "enroll"
+        parts.queryItems = [URLQueryItem(name: "host", value: "ws://127.0.0.1:\(port)"), URLQueryItem(name: "key", value: key),
+                            URLQueryItem(name: "code", value: offers.current()),
+                            URLQueryItem(name: "name", value: "Test Mac")]
+        try? parts.url?.absoluteString.write(to: support.appending(path: "test-enroll-url"), atomically: true, encoding: .utf8)
+    }
+}
+#endif
