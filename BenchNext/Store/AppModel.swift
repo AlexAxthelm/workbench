@@ -23,6 +23,10 @@ final class AppModel {
     let database: AppDatabase
     let appearance = Appearance()
     private(set) var macs: [MacState] = []
+    /// Macs the 1.x app was paired with that aren't across yet, or just
+    /// came across. Empty when there was no 1.x app or it's all done.
+    private(set) var oldMacs: [OldMacMove] = []
+    @ObservationIgnored private var moving: Task<Void, Never>?
     @ObservationIgnored let key: DeviceKey
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
     @ObservationIgnored private var isActive = false
@@ -37,6 +41,9 @@ final class AppModel {
         key = DeviceKey.load()
         for stored in database.macs() { add(stored) }
         if demo, macs.isEmpty { startDemo() }
+        let handled = OldAppPairings.handled
+        oldMacs = OldAppPairings.load().filter { !handled.contains($0.info.host) }
+            .map { OldMacMove(host: $0.info.host, name: $0.name, state: .waiting) }
         database.trim(olderThan: keepDays)
     }
 
@@ -55,6 +62,7 @@ final class AppModel {
             mac.connection.nudge()
         }
         watchNetwork()
+        moveFromOldApp()
     }
 
     /// The app went to the back. Connections are closed so the system
@@ -91,7 +99,7 @@ final class AppModel {
     /// that can be shown as it is.
     func pair(_ url: URL) async throws -> MacState {
         guard let (offer, code) = MacPairing.offer(from: url) else {
-            throw MacLinkError.rejected("That isn't a Workbench pairing code. Open Workbench on your Mac, go to Settings, then Remote Access, and scan the code for the new app.")
+            throw MacLinkError.rejected("That isn't a Workbench pairing code. Open Workbench on your Mac, go to Settings, then Remote Access, choose Version 2.0 or later, and scan the code.")
         }
         let pairing = try await MacLink.enroll(offer, code: code, deviceName: UIDevice.current.name, signer: key)
         if let demo = mac(DemoConnection.macKey) { remove(demo) }
@@ -104,6 +112,54 @@ final class AppModel {
         let state = add(AppDatabase.StoredMac(pairing: pairing))
         if isActive { state.connection.start() }
         return state
+    }
+
+    // MARK: Moving over from 1.x
+
+    /// True while the welcome screen should say the Macs are on their way
+    /// rather than ask for a code.
+    var isMovingNow: Bool { oldMacs.contains { $0.state == .moving } }
+    var isMovingOver: Bool { oldMacs.contains { $0.state == .waiting || $0.state == .moving } }
+
+    /// Brings each Mac the 1.x app knew across: the Mac takes the old
+    /// pairing's token in place of a scanned code and enrolls this
+    /// device's own key. A Mac that can't be reached stays waiting and is
+    /// tried again the next time the app opens. One that says no has a
+    /// new pairing code, and only scanning it will do.
+    func moveFromOldApp() {
+        guard moving == nil, oldMacs.contains(where: { $0.state == .waiting }) else { return }
+        let old = Dictionary(OldAppPairings.load().map { ($0.info.host, $0.info) }, uniquingKeysWith: { first, _ in first })
+        moving = Task { [weak self] in
+            guard let self else { return }
+            for move in oldMacs where move.state == .waiting {
+                guard let url = old[move.host]?.url else { continue }
+                setOldMac(move.host, .moving)
+                do {
+                    let state = try await pair(url)
+                    setOldMac(move.host, .moved, name: state.name)
+                    OldAppPairings.handled.insert(move.host)
+                } catch MacLinkError.rejected {
+                    setOldMac(move.host, .needsCode)
+                    OldAppPairings.handled.insert(move.host)
+                } catch {
+                    setOldMac(move.host, .waiting)
+                }
+            }
+            if !oldMacs.contains(where: { $0.state == .waiting }) { OldAppPairings.removeIfReplaced() }
+            moving = nil
+        }
+    }
+
+    /// Stops waiting for a Mac from 1.x, from Settings.
+    func forgetOldMac(_ host: String) {
+        OldAppPairings.handled.insert(host)
+        oldMacs.removeAll { $0.host == host }
+    }
+
+    private func setOldMac(_ host: String, _ state: OldMacMove.State, name: String? = nil) {
+        guard let index = oldMacs.firstIndex(where: { $0.host == host }) else { return }
+        oldMacs[index].state = state
+        if let name { oldMacs[index].name = name }
     }
 
     func startDemo() {

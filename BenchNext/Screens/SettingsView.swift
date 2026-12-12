@@ -30,6 +30,21 @@ struct SettingsView: View {
                 Button { pairing = true } label: { Label("Pair another Mac", systemImage: "plus") }
             }
 
+            let waiting = model.oldMacs.filter { $0.state != .moved }
+            if !waiting.isEmpty {
+                Section {
+                    ForEach(waiting) { old in OldMacRow(old: old) }
+                        .onDelete { offsets in offsets.map { waiting[$0].host }.forEach(model.forgetOldMac) }
+                    if waiting.contains(where: { $0.state == .waiting }) {
+                        Button("Try Again") { model.moveFromOldApp() }
+                    }
+                } header: {
+                    Text("From Workbench 1")
+                } footer: {
+                    Text("Macs you paired in the last version come over by themselves once this device can reach them. Swipe one away to stop waiting for it.")
+                }
+            }
+
             Section {
                 Button("Allow notifications") {
                     Task { notificationsAllowed = await NotificationActions.requestPermission() }
@@ -79,7 +94,7 @@ struct SettingsView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .canvas()
+        .canvas(forest: true)
         .navigationTitle("Settings")
         .sheet(isPresented: $pairing) { PairSheet() }
     }
@@ -95,6 +110,40 @@ struct SettingsView: View {
         case .connecting: "Connecting"
         case .needsPairing: "Needs pairing again"
         case .offline: mac.updated.map { "Last seen " + $0.formatted(.relative(presentation: .named)) } ?? "Not connected"
+        }
+    }
+}
+
+/// A Mac from the 1.x app and how its move is going.
+struct OldMacRow: View {
+    let old: OldMacMove
+    @Environment(\.companionPalette) private var palette
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                switch old.state {
+                case .moving: ProgressView()
+                case .moved: Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.done)
+                case .waiting: Image(systemName: "clock").foregroundStyle(palette.inkMuted)
+                case .needsCode: Image(systemName: "qrcode.viewfinder").foregroundStyle(palette.waiting)
+                }
+            }
+            .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(old.name).foregroundStyle(palette.ink)
+                Text(detail).font(.caption).foregroundStyle(palette.inkMuted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var detail: String {
+        switch old.state {
+        case .moving: "Moving over"
+        case .moved: "Moved over"
+        case .waiting: "Waiting for it. Make sure it's awake and running the latest Workbench."
+        case .needsCode: "Its pairing code has changed. Scan the new one to pair."
         }
     }
 }

@@ -8,6 +8,8 @@
 	<array>
 		<string>$(AppIdentifierPrefix)$(BENCH_BUNDLE_PREFIX).BenchNext</string>
 		<string>$(AppIdentifierPrefix)$(BENCH_BUNDLE_PREFIX).BenchNext.shared</string>
+		<!-- The 1.x app's own group, read once to bring its paired Macs over. -->
+		<string>$(AppIdentifierPrefix)$(BENCH_BUNDLE_PREFIX).BenchPhone</string>
 	</array>
 </dict>
 </plist>
