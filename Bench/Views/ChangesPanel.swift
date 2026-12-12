@@ -9,6 +9,7 @@ struct ChangesPanel: View {
     @Environment(ClaudeActions.self) private var actions
     @Environment(PullRequests.self) private var pullRequests
     @Environment(ProjectIcons.self) private var icons
+    @AppStorage(LastTurn.shownKey) private var showsLastTurn = true
     let project: Project
     /// How many of the files this project's Claude edited in each other
     /// project are still changed there.
@@ -88,6 +89,7 @@ struct ChangesPanel: View {
     /// whose prompt came last, and the files it edited since that prompt.
     /// nil when no agent has edited anything in this project yet.
     private var lastTurn: LastTurnFiles? {
+        guard showsLastTurn else { return nil }
         let latest = project.tabs.filter { $0.kind == .agent }
             .compactMap { terminals.existingSession($0.id) }
             .compactMap { session in session.details?.promptAt.map { (session, $0) } }
@@ -915,6 +917,12 @@ private struct ActionsGrid: View {
 
 /// The files the agent edited in a project during its latest turn,
 /// relative to the project's folder, and when that turn began.
+/// The setting for what the last turn changed: the card under a finished
+/// turn in the chat, and the Last turn filter here. On unless turned off.
+enum LastTurn {
+    static let shownKey = "showsLastTurnChanges"
+}
+
 struct LastTurnFiles: Equatable {
     var paths: Set<String>
     var startedAt: Date

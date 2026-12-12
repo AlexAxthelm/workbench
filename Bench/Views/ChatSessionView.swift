@@ -328,6 +328,7 @@ private struct ChatBody: View {
     @Environment(AppStore.self) private var store
     /// Set where a turn's changes can be shown, as for this Mac's own tabs.
     @Environment(\.turnReview) private var turnReview
+    @AppStorage(LastTurn.shownKey) private var showsLastTurn = true
     let source: any ChatSource
     /// The messages as turns, grouped once per change.
     let turns: Conversation
@@ -474,7 +475,7 @@ private struct ChatBody: View {
             let queued = busy ? turns.filter(\.isQueued) : []
             // What each finished turn changed, by the row it goes under.
             // The newest turn gets its list once Claude is done with it.
-            let changes = turnReview == nil ? [:] : self.turns.changes.filter { !($0.value.isLatest && busy) }
+            let changes = turnReview == nil || !showsLastTurn ? [:] : self.turns.changes.filter { !($0.value.isLatest && busy) }
             // The newest turns sit in a plain stack, and the history above
             // them is drawn a chunk at a time as you scroll near it (see
             // ChatHistory). A lazy stack would guess the heights of rows it

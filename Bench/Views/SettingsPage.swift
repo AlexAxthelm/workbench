@@ -1308,6 +1308,7 @@ private struct AgentStatusRow: View {
 private struct ClaudeSettings: View {
     @AppStorage(AppStore.newTabsShowChatKey) private var newTabsShowChat = false
     @AppStorage(Recaps.enabledKey) private var writesRecaps = true
+    @AppStorage(LastTurn.shownKey) private var showsLastTurn = true
     /// Empty until the first artifact click asks.
     @AppStorage(ArtifactLinks.targetKey) private var artifactTarget = ""
 
@@ -1339,6 +1340,11 @@ private struct ClaudeSettings: View {
         }
         KeepWorkingSettings()
         WorktreeSettings()
+        SettingsGroup(title: "Last Turn") {
+            SettingsRow("Show what the last turn changed",
+                        detail: "A list of the files a turn changed under it in the chat, and a Last turn filter in Changes.",
+                        isOn: $showsLastTurn)
+        }
         SettingsGroup(title: "Written by Your Agent",
                       footer: "These run the agent you chose for new tabs in the background, with no tools and nothing saved to your past sessions. They use a small, fast model and count toward Usage.") {
             SettingsRow("Recaps when an agent finishes",
