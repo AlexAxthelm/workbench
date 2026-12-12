@@ -29,6 +29,13 @@ struct NextApp: App {
                 .task {
                     AppDelegate.router = router
                     #if DEBUG
+                    if let tab = ProcessInfo.processInfo.environment["BENCH_TAB"].flatMap(AppTab.init(rawValue:)) {
+                        router.tab = tab
+                    }
+                    if let link = ProcessInfo.processInfo.environment["BENCH_OPEN_URL"].flatMap(URL.init(string:)) {
+                        try? await Task.sleep(for: .milliseconds(800))
+                        router.open(url: link)
+                    }
                     if let pair = ProcessInfo.processInfo.environment["BENCH_PAIR_URL"].flatMap(URL.init(string:)), !model.isPaired {
                         _ = try? await model.pair(pair)
                     }
@@ -111,7 +118,7 @@ struct AppTabs: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory {
+        .tabViewBottomAccessory(isEnabled: router.showsCaptureBar) {
             CaptureBar()
         }
         .sheet(item: $router.newTask) { request in
@@ -152,7 +159,9 @@ extension View {
     /// Every pushed screen.
     func routes() -> some View {
         navigationDestination(for: Route.self) { route in
-            RouteView(route: route)
+            // A new identity per route, so one session's state never
+            // carries over to the next.
+            RouteView(route: route).id(route)
         }
     }
 }

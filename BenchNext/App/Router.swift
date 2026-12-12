@@ -31,6 +31,24 @@ final class Router {
     var today: [Route] = [] { didSet { save() } }
     var settings: [Route] = []
     var search: [Route] = []
+    /// The open tab's navigation path.
+    var currentPath: [Route] {
+        switch tab {
+        case .now: now
+        case .projects: projects
+        case .today: today
+        case .settings: settings
+        case .search: search
+        }
+    }
+
+    /// The capture bar stays out of the way inside a session, which has
+    /// its own message box.
+    var showsCaptureBar: Bool {
+        if case .session = currentPath.last { return false }
+        return true
+    }
+
     /// The new task sheet, open with this text.
     var newTask: NewTaskRequest?
 

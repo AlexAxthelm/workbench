@@ -80,6 +80,8 @@ struct SettingsView: View {
                     .font(.footnote.monospaced())
             }
         }
+        .scrollContentBackground(.hidden)
+        .canvas()
         .navigationTitle("Settings")
         .sheet(isPresented: $pairing) { PairSheet() }
     }
@@ -133,6 +135,8 @@ struct MacSettingsScreen: View {
                 Text("Removes everything saved from it on this device. Remove this device on the Mac too, in Workbench's settings under Remote Access.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .canvas()
         .navigationTitle(mac.name)
         .confirmationDialog("Remove \(mac.name)?", isPresented: $confirmingRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {

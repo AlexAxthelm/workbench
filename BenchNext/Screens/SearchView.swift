@@ -52,6 +52,8 @@ struct SearchView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .canvas()
         .searchable(text: $query, prompt: "Sessions, projects, messages")
         .navigationTitle("Search")
         .task(id: query) {

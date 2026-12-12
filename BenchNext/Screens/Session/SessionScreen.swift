@@ -24,6 +24,7 @@ struct SessionScreen: View {
             }
         }
         .canvas()
+        .toolbar(.hidden, for: .tabBar)
         .onAppear { chat = mac.open(chat: sessionID) }
         .onDisappear { mac.close(chat: sessionID) }
         .overlay {
