@@ -51,7 +51,7 @@ struct SidebarView: View {
                             .font(.ui(size: 12, weight: .medium))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(.regularMaterial, in: Capsule())
+                            .plate(over: Color(nsColor: .windowBackgroundColor), in: Capsule(), level: .mark)
                             .padding(.bottom, 14)
                     }
                     .padding(6)
@@ -95,7 +95,7 @@ struct SidebarView: View {
             // Rows fade as they slide under the meters.
             .scrollEdgeEffectStyle(.soft, for: .bottom)
             // The list runs on under the cards and meters at the bottom,
-            // which float on it as glass.
+            // which float on it as plates.
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
                     #if DEBUG

@@ -134,10 +134,10 @@ struct SidebarMeters: View {
         }
         .padding(.vertical, expanded ? 10 : 8)
         .padding(.horizontal, 6)
-        // Glass, floating over the end of the project list, frosted toward
-        // the sidebar's color so the rings stay readable over rows.
-        .glassEffect(.regular.tint(Color(nsColor: .windowBackgroundColor).opacity(0.75)).interactive(),
-                     in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
+        // A plate in the sidebar's color, floating over the end of the
+        // project list, so the rings stay readable over rows.
+        .plate(over: TerminalTheme.shared.panel ?? Color(nsColor: .windowBackgroundColor),
+               in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture {
             showsCard.toggle()

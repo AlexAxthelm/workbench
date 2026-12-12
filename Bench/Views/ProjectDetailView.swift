@@ -441,11 +441,7 @@ private struct StoppedByRestartBanner: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background {
-                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                    .fill(.regularMaterial)
-                    .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
-            }
+            .plate(over: TerminalTheme.shared.canvas, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.accent.opacity(0.35)))
             .frame(maxWidth: 520)
             .transition(.move(edge: .top).combined(with: .opacity))

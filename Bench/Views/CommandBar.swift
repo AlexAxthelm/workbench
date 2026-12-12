@@ -113,10 +113,10 @@ private struct CommandBarView: View {
                 }
             }
         }
-        // Glass, like Spotlight, frosted toward the window's color so the
-        // results stay easy to read over busy text.
-        .glassEffect(.regular.tint(Color(nsColor: .windowBackgroundColor).opacity(0.55)),
-                     in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
+        // A solid plate in the window's color, so the results stay easy to
+        // read over busy text.
+        .plate(over: Color(nsColor: .windowBackgroundColor),
+               in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
         .onChange(of: query) { _, _ in selectedID = nil }
     }
 
