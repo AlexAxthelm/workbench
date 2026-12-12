@@ -142,8 +142,8 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
                             .foregroundStyle(palette.ink)
                             .frame(width: 32, height: 32)
                             #if os(macOS)
-                            // Glass on the Mac, floating with the message box.
-                            .glassEffect(.regular.interactive(), in: .circle)
+                            // A plate on the Mac, like the message box it floats with.
+                            .plate(palette, in: Circle(), level: .mark)
                             #else
                             .background(Circle().fill(palette.surface).shadow(color: .black.opacity(0.12), radius: 6, y: 2))
                             .overlay(Circle().strokeBorder(palette.hairline))

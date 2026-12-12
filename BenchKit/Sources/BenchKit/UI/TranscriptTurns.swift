@@ -510,7 +510,7 @@ private struct ImageViewer: View {
                         .controlSize(.small)
                         .tint(.white)
                         .frame(width: 40, height: 40)
-                        .glassEffect(.regular, in: .circle)
+                        .viewerMark(in: Circle())
                         .transition(.opacity)
                         .accessibilityLabel("Loading the whole picture")
                 }
@@ -582,7 +582,7 @@ private struct ImageViewer: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.white.opacity(closeHovered ? 1 : 0.85))
                     .frame(width: 40, height: 40)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .viewerMark(in: Circle(), interactive: true)
                     .scaleEffect(closeHovered && !reduceMotion ? 1.08 : 1)
             }
             .buttonStyle(.pressable)
@@ -598,7 +598,7 @@ private struct ImageViewer: View {
                 .foregroundStyle(.white.opacity(0.85))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .glassEffect(.regular, in: .capsule)
+                .viewerMark(in: Capsule())
                 .padding(.bottom, 20)
                 .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : 6)))
                 .allowsHitTesting(false)
@@ -899,5 +899,17 @@ extension TranscriptMessage {
     /// True for a call that only edits or reads Claude's to-do list.
     var updatesChecklist: Bool {
         role == .tool && tool == .checklist
+    }
+}
+
+extension View {
+    /// What a control over the full-screen picture sits on: a dark plate
+    /// on the Mac, glass on iPhone and iPad.
+    @ViewBuilder fileprivate func viewerMark<S: InsettableShape>(in shape: S, interactive: Bool = false) -> some View {
+        #if os(macOS)
+        plate(over: Color(white: 0.13), ink: .white, hairline: .white.opacity(0.14), in: shape, level: .mark)
+        #else
+        glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+        #endif
     }
 }

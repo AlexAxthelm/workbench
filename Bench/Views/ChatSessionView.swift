@@ -594,7 +594,7 @@ private struct ChatBody: View {
     }
 
     private var dock: some View {
-        // One container for the glass pieces, so they render together.
+        // One container for the pieces at the foot of the chat.
         GlassEffectContainer(spacing: 4) {
         VStack(spacing: 10) {
             if let session {
@@ -629,10 +629,10 @@ private struct ChatBody: View {
                     }
                     .font(ChatStyle.small)
                     .foregroundStyle(palette.inkMuted)
-                    // It floats over the conversation, so it gets glass to sit on.
+                    // It floats over the conversation, so it gets a plate to sit on.
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .glassEffect(.regular, in: Capsule())
+                    .plate(palette, in: Capsule(), level: .mark)
                     .fixedSize(horizontal: false, vertical: true)
                     }
                     .transition(ChatMotion.glassCard)
@@ -813,7 +813,7 @@ struct ChatChecklistBar: View {
             .help(expanded ? "Hide the checklist" : "Show every step")
             .accessibilityLabel("Checklist, \(items.doneCount) of \(items.count) steps done")
         }
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: ChatTypography.dockRadius, style: .continuous))
+        .plate(palette, in: RoundedRectangle(cornerRadius: ChatTypography.dockRadius, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: ChatTypography.dockRadius, style: .continuous))
     }
 }
@@ -878,7 +878,7 @@ struct ChatAgentsBar: View {
             .help(expanded ? "Hide the agents" : "Show each agent")
             .accessibilityLabel(running.isEmpty ? "Agents done" : "\(running.count) agents working")
         }
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: ChatTypography.dockRadius, style: .continuous))
+        .plate(palette, in: RoundedRectangle(cornerRadius: ChatTypography.dockRadius, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: ChatTypography.dockRadius, style: .continuous))
         .animation(.snappy(duration: 0.25), value: agents)
     }
@@ -1801,7 +1801,7 @@ private struct Composer: View {
                     .transition(.opacity)
             }
         }
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
+        .plate(palette, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
         .animation(.easeOut(duration: 0.2), value: isStarting)
         .animation(.easeOut(duration: 0.5), value: showsStartingBeam)
         .overlay(alignment: .top) {
@@ -2591,7 +2591,7 @@ private struct PermissionList: View {
         }
         .padding(5)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
+        .plate(palette, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
     }
 
     private var longestLabel: String { picker.options.map(\.label).max { $0.count < $1.count } ?? "" }
@@ -2707,7 +2707,7 @@ private struct ModelPicker: View {
         }
         .padding(5)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
+        .plate(palette, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
     }
 
     /// Taller than this and the list scrolls: about a dozen rows.
@@ -3029,7 +3029,7 @@ private struct FileSuggestions: View {
         }
         .padding(5)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
+        .plate(palette, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
     }
 }
 
@@ -3095,7 +3095,7 @@ private struct CommandSuggestions: View {
         }
         .padding(5)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
+        .plate(palette, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
     }
 
     private func tag(_ command: SlashCommand) -> String? {
