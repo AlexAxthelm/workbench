@@ -53,7 +53,7 @@ struct SearchView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .canvas()
+        .canvas(forest: true)
         .searchable(text: $query, prompt: "Sessions, projects, messages")
         .navigationTitle("Search")
         .task(id: query) {

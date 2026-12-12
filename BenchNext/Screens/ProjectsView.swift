@@ -29,7 +29,7 @@ struct ProjectsView: View {
             .padding(.bottom, 24)
         }
         .refreshable { for mac in model.macs { mac.connection.nudge() } }
-        .canvas()
+        .canvas(forest: true)
         .navigationTitle("Projects")
     }
 }
@@ -113,7 +113,7 @@ struct ProjectRow: View {
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(palette.inkMuted.opacity(0.5))
             }
             .padding(12)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: DK.Radius.control, style: .continuous))
+            .cardPlate(DK.Radius.control)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -263,7 +263,7 @@ struct ProjectPage: View {
                                 .buttonStyle(.bordered)
                             }
                             .padding(12)
-                            .background(palette.surface, in: RoundedRectangle(cornerRadius: DK.Radius.control, style: .continuous))
+                            .cardPlate(DK.Radius.control)
                         }
                     }
                 }
@@ -322,7 +322,7 @@ struct Tile: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: DK.Radius.control, style: .continuous))
+            .cardPlate(DK.Radius.control)
         }
         .buttonStyle(.plain)
     }

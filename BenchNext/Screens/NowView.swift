@@ -46,7 +46,7 @@ struct NowView: View {
             frozenOrder = phase == .idle ? nil : sessions.map(\.id)
         }
         .refreshable { for mac in model.macs { mac.connection.nudge() } }
-        .canvas()
+        .canvas(forest: true)
         .navigationTitle("Now")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -147,7 +147,7 @@ struct SessionRow: View {
                 }
             }
             .padding(14)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: DK.Radius.card, style: .continuous))
+            .cardPlate(DK.Radius.card)
             .overlay(RoundedRectangle(cornerRadius: DK.Radius.card, style: .continuous).strokeBorder(palette.hairline))
             .contentShape(Rectangle())
         }
@@ -230,7 +230,7 @@ struct NeedsYouCard: View {
             }
         }
         .padding(14)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: DK.Radius.card, style: .continuous))
+        .cardPlate(DK.Radius.card)
         .overlay(RoundedRectangle(cornerRadius: DK.Radius.card, style: .continuous).strokeBorder(palette.waiting.opacity(0.5), lineWidth: 1.5))
     }
 

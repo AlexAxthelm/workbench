@@ -3,35 +3,131 @@ import SwiftUI
 import VisionKit
 
 /// The first screen: pair with a Mac, or look around with the demo.
+///
+/// It looks like the website and the 1.x app's welcome: the Sunset behind
+/// it, the display face, the cream button. The artwork is always night, so
+/// nothing on it follows the theme.
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.companionPalette) private var palette
     @State private var pairing = false
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
-            Image(systemName: "laptopcomputer.and.iphone")
-                .font(.system(size: 56, weight: .light))
-                .foregroundStyle(palette.accent)
-            VStack(spacing: 10) {
-                Text("Workbench, in your pocket").font(DK.display(28)).foregroundStyle(palette.ink).multilineTextAlignment(.center)
-                Text("See what your agents are doing, answer when they need you, and start new work from anywhere.")
-                    .font(.body).foregroundStyle(palette.inkMuted).multilineTextAlignment(.center)
+        ZStack {
+            Brand.night.ignoresSafeArea()
+            NightScene(art: .sunset)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            VStack(spacing: 0) {
+                VStack(spacing: 12) {
+                    Text("Workbench, in your pocket")
+                        .font(Brand.displayFont(size: 36))
+                        .tracking(Brand.tracking(size: 36))
+                        .foregroundStyle(Brand.ink)
+                        .multilineTextAlignment(.center)
+                    Text("See what your agents are doing, answer when they need you, and start new work from anywhere.")
+                        .font(.body)
+                        .foregroundStyle(Brand.inkSoft)
+                        .multilineTextAlignment(.center)
+                }
+                .shadow(color: Brand.textShadow.opacity(0.7), radius: 14)
+                .padding(.horizontal, 28)
+                .padding(.top, 72)
+                Spacer(minLength: 24)
+                if !model.oldMacs.isEmpty {
+                    MovingOverCard()
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 18)
+                        .transition(.opacity)
+                }
+                VStack(spacing: 6) {
+                    Button(model.oldMacs.isEmpty ? "Pair with your Mac" : "Pair another Mac") { pairing = true }
+                        .buttonStyle(WelcomeButtonStyle())
+                    Button("Try a demo") { model.startDemo() }
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(Brand.inkSoft)
+                        .frame(minHeight: 44)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
             }
-            .padding(.horizontal, 24)
-            Spacer()
-            VStack(spacing: 12) {
-                Button("Pair with your Mac") { pairing = true }.buttonStyle(PrimaryButtonStyle())
-                Button("Try a demo") { model.startDemo() }.buttonStyle(SecondaryButtonStyle())
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
+            .frame(maxWidth: 520)
         }
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .canvas()
+        .animation(.default, value: model.oldMacs)
+        .preferredColorScheme(.dark)
         .sheet(isPresented: $pairing) { PairSheet() }
+    }
+}
+
+/// The Macs the 1.x app was paired with, coming over by themselves.
+private struct MovingOverCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: DK.Radius.card, style: .continuous)
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(model.isMovingOver ? "Bringing your Macs over" : "Your Macs from Workbench 1")
+                    .font(.headline)
+                    .foregroundStyle(Brand.ink)
+                Text("The Macs you paired in the last version move here by themselves. Nothing to scan.")
+                    .font(.footnote)
+                    .foregroundStyle(Brand.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(model.oldMacs) { old in
+                HStack(alignment: .top, spacing: 10) {
+                    Group {
+                        switch old.state {
+                        case .moving: ProgressView().tint(Brand.ink)
+                        case .moved: Image(systemName: "checkmark.circle.fill").foregroundStyle(Brand.mint)
+                        case .waiting: Image(systemName: "clock").foregroundStyle(Brand.inkSoft)
+                        case .needsCode: Image(systemName: "qrcode.viewfinder").foregroundStyle(Brand.moon)
+                        }
+                    }
+                    .frame(width: 22, height: 20)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(old.name).font(.subheadline.weight(.semibold)).foregroundStyle(Brand.ink)
+                        Text(detail(old.state)).font(.footnote).foregroundStyle(Brand.inkSoft)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if model.oldMacs.contains(where: { $0.state == .waiting }), !model.isMovingNow {
+                Button("Try Again") { model.moveFromOldApp() }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Brand.moon)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Brand.glass, in: shape)
+        .overlay(shape.strokeBorder(Brand.glassEdge))
+    }
+
+    private func detail(_ state: OldMacMove.State) -> String {
+        switch state {
+        case .moving: "Moving over"
+        case .moved: "Moved over"
+        case .waiting: "Waiting for it. Make sure it's awake and running the latest Workbench."
+        case .needsCode: "Its pairing code has changed. Scan the new one to pair."
+        }
+    }
+}
+
+/// The welcome's main button: the website's, cream on the night sky with
+/// the horizon's glow under it.
+private struct WelcomeButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(Brand.onButton)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Capsule().fill(Brand.button).shadow(color: Brand.ember.opacity(0.45), radius: 16, y: 6))
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -51,7 +147,7 @@ struct PairSheet: View {
                 if let paired {
                     PairedCard(mac: paired) { dismiss() }
                 } else {
-                    Text("In Workbench on your Mac, open Settings, then Remote Access, and scan the code for the new app.")
+                    Text("In Workbench on your Mac, open Settings, then Remote Access. Choose Version 2.0 or later and scan the code.")
                         .font(.subheadline).foregroundStyle(palette.inkMuted).multilineTextAlignment(.center)
                     ZStack {
                         if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
@@ -116,7 +212,7 @@ private struct PairedCard: View {
                 row("globe", "Away", away)
             }
             .padding()
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: DK.Radius.card, style: .continuous))
+            .cardPlate(DK.Radius.card)
             Button("Done", action: done).buttonStyle(PrimaryButtonStyle())
             Spacer()
         }

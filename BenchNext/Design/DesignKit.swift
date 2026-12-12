@@ -30,6 +30,9 @@ enum DK {
         inkMuted: Color(light: Color(red: 0.43, green: 0.42, blue: 0.40), dark: Color(red: 0.60, green: 0.59, blue: 0.56)),
         hairline: Color(light: Color.black.opacity(0.07), dark: Color.white.opacity(0.08)))
 
+    /// The Mac's 40 point button, made 50 for a finger.
+    static let buttonScale: CGFloat = 1.25
+
     static let error = Color(light: Color(red: 0.80, green: 0.20, blue: 0.17), dark: Color(red: 0.96, green: 0.42, blue: 0.38))
     static let added = Color(light: Color(red: 0.10, green: 0.53, blue: 0.26), dark: Color(red: 0.2, green: 0.75, blue: 0.4))
 
@@ -146,8 +149,8 @@ struct Card<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: DK.Radius.card, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: DK.Radius.card, style: .continuous).strokeBorder(palette.hairline))
+            // The Mac's plate: solid, with a lit top edge and a soft shadow.
+            .cardPlate()
     }
 }
 
@@ -212,34 +215,24 @@ struct Pill: View {
     }
 }
 
-/// A full-width button in the accent color.
+/// A full-width button in the accent color: the Mac's shaped button
+/// (`BenchButtonStyle`), a quarter larger for a finger.
 struct PrimaryButtonStyle: ButtonStyle {
     var tint: Color?
     @Environment(\.companionPalette) private var palette
-    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .foregroundStyle(tint == nil ? palette.onAccent : .white)
-            .background((tint ?? palette.accent).opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4),
-                        in: RoundedRectangle(cornerRadius: DK.Radius.control, style: .continuous))
+        BenchButtonStyle.bench(.primary, .hero, fill: tint ?? palette.accent, ink: tint == nil ? palette.onAccent : .white,
+                               scale: DK.buttonScale, fullWidth: true)
+            .makeBody(configuration: configuration)
     }
 }
 
-/// A full-width button on the surface color.
+/// A full-width button beside or under the main one.
 struct SecondaryButtonStyle: ButtonStyle {
-    @Environment(\.companionPalette) private var palette
-
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .foregroundStyle(palette.ink)
-            .background(palette.raised.opacity(configuration.isPressed ? 0.7 : 1),
-                        in: RoundedRectangle(cornerRadius: DK.Radius.control, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: DK.Radius.control, style: .continuous).strokeBorder(palette.hairline))
+        BenchButtonStyle.bench(.secondary, .hero, scale: DK.buttonScale, fullWidth: true)
+            .makeBody(configuration: configuration)
     }
 }
 
@@ -264,14 +257,39 @@ struct EmptyMessage: View {
 }
 
 extension View {
-    /// The canvas color behind a whole screen.
-    func canvas() -> some View { modifier(CanvasBackground()) }
+    /// The Mac's plate behind a card or a row: solid, with a lit top edge
+    /// and a soft shadow.
+    func cardPlate(_ radius: CGFloat = DK.Radius.card) -> some View { modifier(CardPlate(radius: radius)) }
+
+    /// The canvas color behind a whole screen. The main screens also get
+    /// the forest along the foot, as the Mac's start page has.
+    func canvas(forest: Bool = false) -> some View { modifier(CanvasBackground(forest: forest)) }
+}
+
+private struct CardPlate: ViewModifier {
+    let radius: CGFloat
+    @Environment(\.companionPalette) private var palette
+    func body(content: Content) -> some View {
+        content.plate(over: palette.surface, ink: palette.ink, hairline: palette.hairline,
+                      in: RoundedRectangle(cornerRadius: radius, style: .continuous), level: .card)
+    }
 }
 
 private struct CanvasBackground: ViewModifier {
+    let forest: Bool
     @Environment(\.companionPalette) private var palette
     func body(content: Content) -> some View {
-        content.background(palette.canvas.ignoresSafeArea())
+        content.background {
+            ZStack {
+                palette.canvas
+                if forest {
+                    // Taller than the Mac's, so the treetops and the birches
+                    // stand clear of the tab bar and the New task field.
+                    ForestHint(palette: palette, tint: palette.accent, tallest: 330, share: 0.36, shortestPage: 520)
+                }
+            }
+            .ignoresSafeArea()
+        }
     }
 }
 

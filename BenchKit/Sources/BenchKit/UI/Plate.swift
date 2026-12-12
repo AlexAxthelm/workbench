@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 
 /// What floats over the Mac app's content sits on a plate: the message box
@@ -18,6 +17,9 @@ public struct Plate<S: InsettableShape>: ViewModifier {
         /// A whole window of its own, like an alert. The window casts the
         /// shadow, so the plate draws none.
         case window
+        /// One of many in a scrolling list, as on the iPhone: the same
+        /// plate under a lighter shadow, so a screen of them stays calm.
+        case card
     }
 
     let shape: S
@@ -34,11 +36,12 @@ public struct Plate<S: InsettableShape>: ViewModifier {
         content.background {
             ZStack {
                 shape.fill(base)
-                    .shadow(color: .black.opacity(shadow(dark)), radius: level == .mark ? 6 : 14, y: level == .mark ? 2 : 6)
+                    .shadow(color: .black.opacity(shadow(dark)), radius: level == .mark ? 6 : level == .card ? 8 : 14,
+                            y: level == .mark ? 2 : level == .card ? 3 : 6)
                 // A mark is shaded top to bottom like a button. A panel is
                 // flat, so the text on it sits on one color.
                 switch level {
-                case .panel, .window:
+                case .panel, .window, .card:
                     shape.fill(ink.opacity(dark ? 0.055 : 0.03))
                 case .mark:
                     shape.fill(LinearGradient(colors: [ink.opacity(dark ? 0.14 : 0.05), ink.opacity(dark ? 0.09 : 0.02)],
@@ -56,6 +59,7 @@ public struct Plate<S: InsettableShape>: ViewModifier {
         case .panel: dark ? 0.36 : 0.13
         case .mark: dark ? 0.3 : 0.12
         case .window: 0
+        case .card: dark ? 0.2 : 0.07
         }
     }
 }
@@ -73,4 +77,3 @@ extension View {
         modifier(Plate(shape: shape, base: base, ink: ink, hairline: hairline, level: level))
     }
 }
-#endif

@@ -57,7 +57,7 @@ struct TodayView: View {
             .padding(.horizontal, DK.Space.l)
             .padding(.bottom, 24)
         }
-        .canvas()
+        .canvas(forest: true)
         .navigationTitle("Today")
         .onAppear { watch() }
         .onChange(of: daysBack) { _, _ in watch() }

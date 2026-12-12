@@ -57,7 +57,7 @@ struct Composer: View {
                         .submitLabel(.return)
                 }
                 .padding(.horizontal, 12)
-                .background(palette.surface, in: RoundedRectangle(cornerRadius: DK.Radius.field, style: .continuous))
+                .cardPlate(DK.Radius.field)
                 .overlay(RoundedRectangle(cornerRadius: DK.Radius.field, style: .continuous).strokeBorder(palette.hairline))
 
                 trailingButton
@@ -163,7 +163,7 @@ struct Composer: View {
             }
             .frame(maxHeight: 220)
             .fixedSize(horizontal: false, vertical: true)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: DK.Radius.control, style: .continuous))
+            .cardPlate(DK.Radius.control)
             .overlay(RoundedRectangle(cornerRadius: DK.Radius.control, style: .continuous).strokeBorder(palette.hairline))
         }
     }

@@ -292,7 +292,7 @@ private struct PermissionCard: View {
             }
         }
         .padding(16)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .cardPlate(26)
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(palette.hairline))
         .shadow(color: .black.opacity(0.15), radius: 14, y: 5)
     }

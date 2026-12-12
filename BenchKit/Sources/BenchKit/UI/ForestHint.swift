@@ -1,37 +1,65 @@
-import BenchKit
 import SwiftUI
 
-/// A hint of the website's night forest along the foot of a start page: a
-/// mist in the project's color, pines cut out of it, a few birches at each
-/// side, and fireflies over them.
+/// A hint of the website's night forest along the foot of a page: a mist
+/// in the project's color, pines cut out of it, a few birches at each
+/// side, and fireflies over them. The Mac's start page has it, and so do
+/// the iPhone app's main screens.
 ///
 /// It's drawn from the theme's own colors, not from the site's painting, so
 /// it sits in a light theme as well as a dark one. The forest follows the
 /// time of year: fresh leaves and catkins in spring, full crowns and ferns
 /// in summer, gold leaves falling in autumn, and bare birches, snow-laden
 /// pines and falling snow in winter.
-struct StartPageForest: View {
+public struct ForestHint: View {
     let palette: CompanionPalette
     /// The project's color, which the mist takes.
     let tint: Color
-    var season: ForestSeason = .current()
+    var season: ForestSeason
+    /// How tall the forest stands at most. 230 is the design's own height.
+    let tallest: CGFloat
+    /// How much of the page's height it may take.
+    let share: CGFloat
+    /// A page shorter than this has no room for it.
+    let shortestPage: CGFloat
+
+    public init(palette: CompanionPalette, tint: Color, season: ForestSeason = .current(), tallest: CGFloat = 230,
+                share: CGFloat = 0.27, shortestPage: CGFloat = 440) {
+        self.palette = palette
+        self.tint = tint
+        self.season = season
+        self.tallest = tallest
+        self.share = share
+        self.shortestPage = shortestPage
+    }
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.motionLevel) private var motionLevel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isDark: Bool { colorScheme == .dark }
 
-    var body: some View {
+    public var body: some View {
         GeometryReader { proxy in
             // A short page has no room under its buttons.
-            if proxy.size.height >= 440 {
+            if proxy.size.height >= shortestPage {
                 ZStack {
                     Canvas { context, size in
                         draw(in: &context, size: size)
                     }
                     // The fireflies, flakes and leaves are small and slow
                     // enough to keep moving under Calm. Still stops them.
+                    #if os(macOS)
                     LayerMotion(kind: motion)
+                    #else
+                    // The iPhone has the fireflies. Its autumn leaves and
+                    // snow stay where they're drawn.
+                    if season == .spring || season == .summer {
+                        Fireflies(color: isDark ? RGB(hex: 0xFFE0A8).color : RGB(hex: 0xCFA048).color,
+                                  moving: motionLevel != .still && !reduceMotion,
+                                  zone: CGRect(x: 0, y: proxy.size.height - height(in: proxy.size) * 1.25,
+                                               width: proxy.size.width, height: height(in: proxy.size)))
+                    }
+                    #endif
                 }
             }
         }
@@ -39,6 +67,7 @@ struct StartPageForest: View {
         .accessibilityHidden(true)
     }
 
+    #if os(macOS)
     /// Fireflies on spring and summer nights, a few leaves coming down in
     /// autumn, and snow in winter.
     private var motion: LayerMotion.Kind {
@@ -55,6 +84,7 @@ struct StartPageForest: View {
             return .drift(NSColor(flake), count: 44, size: 3.2, moving: moving)
         }
     }
+    #endif
 
     private struct LeafPalette {
         let shadow: Color
@@ -108,8 +138,8 @@ struct StartPageForest: View {
     // MARK: Drawing
 
     /// The design is 230 points tall. A shorter page gets a smaller forest.
-    private static func height(in size: CGSize) -> CGFloat {
-        min(230, size.height * 0.27)
+    private func height(in size: CGSize) -> CGFloat {
+        min(tallest, size.height * share)
     }
 
     /// Layout of the six birches: three framing the left edge, three the right.
@@ -143,7 +173,7 @@ struct StartPageForest: View {
     }
 
     private func draw(in context: inout GraphicsContext, size: CGSize) {
-        let height = Self.height(in: size)
+        let height = height(in: size)
         let unit = height / 230
         let floor = size.height
 
@@ -1070,12 +1100,12 @@ struct StartPageForest: View {
 }
 
 /// The time of year the start page's forest dresses for.
-enum ForestSeason: String, CaseIterable {
+public enum ForestSeason: String, CaseIterable, Sendable {
     case spring, summer, fall, winter
 
     /// The season by the month, turned around south of the equator, which
     /// the time zone gives away.
-    static func current(at date: Date = Date(), in zone: TimeZone = .current) -> ForestSeason {
+    public static func current(at date: Date = Date(), in zone: TimeZone = .current) -> ForestSeason {
         #if DEBUG
         // For screenshots: launch with `-startPageSeason winter`.
         if let name = UserDefaults.standard.string(forKey: "startPageSeason"), let season = ForestSeason(rawValue: name) {
@@ -1111,6 +1141,39 @@ enum ForestSeason: String, CaseIterable {
         return southern.contains { zone.identifier.hasPrefix($0) }
     }
 }
+
+#if !os(macOS)
+/// A few fireflies over the trees, each glowing and fading in its own
+/// time and drifting a little. Core Animation runs them, so they cost
+/// next to nothing. Without motion they hold a faint steady glow.
+private struct Fireflies: View {
+    let color: Color
+    let moving: Bool
+    let zone: CGRect
+    @State private var lit = false
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<7, id: \.self) { index in
+                let random = Chance(index, 11)
+                let x = zone.minX + zone.width * random.next(0.06, 0.94)
+                let y = zone.minY + zone.height * random.next(0, 1)
+                let period = Double(random.next(3.2, 6.5)), delay = Double(random.next(0, 4))
+                let drift = random.next(-12, 12)
+                Circle()
+                    .fill(color)
+                    .frame(width: 3.5, height: 3.5)
+                    .shadow(color: color, radius: 5)
+                    .opacity(moving ? (lit ? 0.95 : 0.04) : 0.4)
+                    .offset(x: moving ? (lit ? drift : -drift) : 0, y: moving ? (lit ? -7 : 5) : 0)
+                    .position(x: x, y: y)
+                    .animation(moving ? .easeInOut(duration: period).repeatForever(autoreverses: true).delay(delay) : nil, value: lit)
+            }
+        }
+        .onAppear { lit = true }
+    }
+}
+#endif
 
 /// Numbers that look random but are the same every time for the same tree,
 /// so the forest doesn't change between one drawing and the next.

@@ -375,6 +375,10 @@ targets:
       - path: BenchNext
       - path: Bench/Resources/Fonts
         buildPhase: resources
+      # The website's Sunset, painted tall, behind the welcome (NightScene
+      # in BenchKit), as in the 1.x app.
+      - path: website/assets/img/sunset-portrait.webp
+        buildPhase: resources
       - path: bench-icon.icon
         buildPhase: resources
     dependencies:
