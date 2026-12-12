@@ -62,6 +62,7 @@ struct ProjectStartView<Icon: View>: View {
         ZStack {
             palette.canvas
             glow
+            StartPageForest(palette: palette, tint: tint ?? palette.accent)
             GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {

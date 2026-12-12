@@ -40,6 +40,9 @@ public struct LayerMotion: NSViewRepresentable {
         /// `count` of them evenly spaced. One lap takes `period` seconds.
         /// The border is a rounded rectangle of the view's corner radius.
         case beam(NSColor, lineWidth: CGFloat = 1.5, count: Int = 2, period: Double = 3.2)
+        /// A few fireflies low in the view and toward its sides, wandering
+        /// and blinking. Not `moving`, they sit still and lit.
+        case fireflies(NSColor, moving: Bool = true)
     }
 
     public let kind: Kind
@@ -110,7 +113,7 @@ public struct LayerMotion: NSViewRepresentable {
             layer.sublayers?.forEach { $0.removeFromSuperlayer() }
             layer.cornerRadius = cornerRadius
             switch kind {
-            case .sparkles, .breathing, .glow, .blink: layer.masksToBounds = true
+            case .sparkles, .breathing, .glow, .blink, .fireflies: layer.masksToBounds = true
             case .glyphs, .pulse, .arc, .beam: layer.masksToBounds = false
             }
             Self.build(kind, in: layer, size: bounds.size, scale: scale, cornerRadius: cornerRadius)
@@ -133,6 +136,69 @@ public struct LayerMotion: NSViewRepresentable {
             case let .beam(color, lineWidth, count, period):
                 beam(color, lineWidth: lineWidth, count: count, period: period, cornerRadius: cornerRadius,
                      in: layer, size: size, scale: scale)
+            case let .fireflies(color, moving): fireflies(color, moving: moving, in: layer, size: size)
+            }
+        }
+
+        /// Each firefly is a small soft dot of light. Most keep to the
+        /// sides of the lower half, where a start page has nothing else,
+        /// and a few stay along the bottom edge.
+        ///
+        /// They are slower than anything else here, so they are drawn less
+        /// often: a start page can sit open all day.
+        private static func fireflies(_ color: NSColor, moving: Bool, in layer: CALayer, size: CGSize) {
+            var seed: UInt64 = 0x2545F4914F6CDD1D
+            func between(_ low: Double, _ high: Double) -> Double {
+                seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                return low + (high - low) * Double(seed >> 33) / Double(1 << 31)
+            }
+            let zone = min(Double(size.height) * 0.5, 420)
+            let slow = CAFrameRateRange(minimum: 10, maximum: 24, preferred: 20)
+            let t = now
+            for index in 0..<11 {
+                let low = index >= 7
+                let side = between(0, 1) < 0.5 ? between(0.04, 0.3) : between(0.7, 0.96)
+                let across = low ? between(0.1, 0.9) : side
+                let up = low ? between(0.04, 0.2) : between(0.05, 1)
+                let home = CGPoint(x: across * Double(size.width), y: Double(size.height) - up * zone)
+                let brightness = between(0.55, 1)
+                let wander = between(28, 48), blink = between(7, 12), offset = between(0, 60)
+                let stops = (0..<3).map { _ in CGPoint(x: home.x + between(-34, 34), y: home.y + between(-40, 16)) }
+
+                let fly = CAGradientLayer()
+                fly.type = .radial
+                fly.bounds = CGRect(x: 0, y: 0, width: 16, height: 16)
+                fly.position = home
+                fly.colors = [1, 0.5, 0.12, 0].map { color.withAlphaComponent($0).cgColor }
+                fly.locations = [0, 0.16, 0.42, 1]
+                fly.startPoint = CGPoint(x: 0.5, y: 0.5)
+                fly.endPoint = CGPoint(x: 1, y: 1)
+                fly.opacity = Float(brightness * 0.7)
+                layer.addSublayer(fly)
+                guard moving else { continue }
+
+                // Out through three places and back the same way.
+                let path = CAKeyframeAnimation(keyPath: "position")
+                let route = [home] + stops
+                path.values = (route + route.dropLast().reversed()).map { NSValue(point: $0) }
+                path.calculationMode = .cubic
+                let move = repeating(path, period: wander, at: t + offset)
+                move.preferredFrameRateRange = slow
+                fly.add(move, forKey: "wander")
+
+                // Dark, then lit, a dip, lit again, and dark.
+                let glow = sampled("opacity", period: blink, steps: 48) { time in
+                    let marks: [(at: Double, level: Double)] = [(0, 0), (0.3, 1), (0.55, 0.35), (0.75, 1), (1, 0)]
+                    let phase = time / blink
+                    guard let next = marks.firstIndex(where: { $0.at >= phase }), next > 0 else { return 0 }
+                    let from = marks[next - 1], to = marks[next]
+                    let part = (phase - from.at) / (to.at - from.at)
+                    let eased = part * part * (3 - 2 * part)
+                    return brightness * (from.level + (to.level - from.level) * eased)
+                }
+                let light = repeating(glow, period: blink, at: t + offset)
+                light.preferredFrameRateRange = slow
+                fly.add(light, forKey: "blink")
             }
         }
 
