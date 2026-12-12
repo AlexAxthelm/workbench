@@ -123,7 +123,11 @@ struct TabChip<Badges: View>: View {
                 .buttonStyle(TabPressStyle(isHovering: isHovering && !isSelected && !embedded))
         }
         .overlay(alignment: .bottom) {
-            if !embedded { TabUnderline(isOpen: isSelected) }
+            // Under what shows, not under the room kept for a hidden
+            // close button, which left the line running long on the right.
+            if !embedded {
+                TabUnderline(isOpen: isSelected, trailingInset: canClose && !showsClose ? TabUnderline.inset + 16 : TabUnderline.inset)
+            }
         }
         .onHover { isHovering = $0 }
         .animation(Theme.Motion.hover, value: isHovering)
@@ -179,7 +183,10 @@ private struct TabStatusWord: View {
 
 /// The line under the open tab, along the row's bottom edge.
 struct TabUnderline: View {
+    /// How far the line stops short of each end of the tab.
+    static let inset: CGFloat = 4
     let isOpen: Bool
+    var trailingInset: CGFloat = TabUnderline.inset
 
     var body: some View {
         // Which tab is open changes at once, even while tabs slide to make
@@ -188,7 +195,8 @@ struct TabUnderline: View {
             Rectangle()
                 .fill(Theme.accent)
                 .frame(height: 2)
-                .padding(.horizontal, 4)
+                .padding(.leading, Self.inset)
+                .padding(.trailing, trailingInset)
                 .transition(.identity)
         }
     }
@@ -246,15 +254,19 @@ struct TabRow<Leading: View, Tabs: View, Trailing: View, End: View>: View {
     var body: some View {
         HStack(spacing: 2) {
             leading
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .bottom, spacing: 0) {
-                    tabs
+            // Only as wide as its tabs until they run out of room, so
+            // what follows sits right after the last tab.
+            TabsWidth {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .bottom, spacing: 0) {
+                        tabs
+                    }
+                    // A press on a tab drags the tab, never the window.
+                    .background(WindowHold())
+                    .padding(.horizontal, 6)
                 }
-                // A press on a tab drags the tab, never the window.
-                .background(WindowHold())
-                .padding(.horizontal, 6)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             trailing
             Spacer(minLength: 0)
             HStack(spacing: 4) {
@@ -268,6 +280,20 @@ struct TabRow<Leading: View, Tabs: View, Trailing: View, End: View>: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.Fill.hairline).frame(height: 1)
         }
+    }
+}
+
+/// A scroll view takes all the width it's offered. This gives it the
+/// width of what's in it, or what's offered when that's less.
+private struct TabsWidth: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let scroll = subviews.first else { return .zero }
+        let ideal = scroll.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height))
+        return CGSize(width: min(ideal.width, proposal.width ?? ideal.width), height: ideal.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
     }
 }
 
@@ -370,7 +396,9 @@ struct SplitTabPair<First: View, Second: View>: View {
             second
         }
         .padding(.horizontal, TabChipMetrics.sidePadding - 4)
-        .overlay(alignment: .bottom) { TabUnderline(isOpen: isOpen) }
+        // As far past the second title as it starts before the first
+        // icon: the second tab keeps room for a close button too.
+        .overlay(alignment: .bottom) { TabUnderline(isOpen: isOpen, trailingInset: TabUnderline.inset + 20) }
         .fixedSize()
         .animation(Theme.Motion.hover, value: isHovering)
     }
