@@ -26,6 +26,10 @@ settings:
 packages:
   BenchKit:
     path: BenchKit
+  # The new iPhone app's database (BenchNext/Store).
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    exactVersion: 7.5.0
   # Updates for the Mac app. Keep in step with scripts/sparkle-tools.sh.
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
@@ -360,6 +364,65 @@ targets:
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: bench-icon
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: icon-classic icon-ultraviolet icon-ember-ridge icon-lagoon icon-coral-pop
+
+  # The new iPhone and iPad app, built from scratch beside the current one
+  # (docs/sync-protocol.md). Its own bundle id, so both can be installed.
+  BenchNext:
+    type: application
+    platform: iOS
+    scheme: {}
+    sources:
+      - path: BenchNext
+      - path: Bench/Resources/Fonts
+        buildPhase: resources
+      - path: bench-icon.icon
+        buildPhase: resources
+    dependencies:
+      - package: BenchKit
+      - package: GRDB
+    info:
+      path: BenchNext/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSLocalNetworkUsageDescription: Workbench looks for your Mac on your home network.
+        NSBonjourServices:
+          - _workbench._tcp
+        UIBackgroundModes:
+          - remote-notification
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - $(BENCH_BUNDLE_PREFIX).BenchNext.refresh
+        CFBundleURLTypes:
+          - CFBundleURLName: $(BENCH_BUNDLE_PREFIX).BenchNext
+            CFBundleURLSchemes:
+              - workbench-next
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BENCH_BUNDLE_PREFIX).BenchNext
+        CODE_SIGN_ENTITLEMENTS: BenchNext/BenchNext.entitlements
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        PRODUCT_NAME: BenchNext
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: 6.0
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Workbench Next
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_NSCameraUsageDescription: "Workbench uses the camera to scan the pairing code shown in Workbench on your Mac."
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Workbench can ask for Face ID before opening, and before pushing or discarding work."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Workbench listens while you hold the talk button, to type what you say."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Workbench turns what you say into text on this device."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UIApplicationSupportsMultipleScenes: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: bench-icon
 
   # Opens sealed notifications from the Mac before they're shown.
   BenchPhoneNotifications:
