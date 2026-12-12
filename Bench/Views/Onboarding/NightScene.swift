@@ -53,11 +53,11 @@ enum Brand {
 }
 
 /// One of the website's night scenes, filling its view: the Sunset of the
-/// site's hero with its rising moon and shooting stars, or the lake the
-/// site ends on.
+/// site's hero with its rising moon and shooting stars, then the forest
+/// and the lake the site scrolls through.
 struct NightScene: View {
     enum Art: String {
-        case sunset, lake
+        case sunset, forest, lake
 
         /// How far the artwork is enlarged past filling the view, from its
         /// top edge. The Sunset is enlarged so its horizon sits under a
@@ -66,16 +66,21 @@ struct NightScene: View {
     }
 
     let art: Art
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.motionLevel) private var motionLevel
     @State private var risen = false
     @State private var began = Date.now
 
-    /// Both paintings are this shape.
+    /// Still when the Mac asks for less motion, or the app's own Motion
+    /// setting is turned down.
+    private var reduceMotion: Bool { systemReduceMotion || motionLevel != .full }
+
+    /// All the paintings are this shape.
     private static let aspect: CGFloat = 2
 
     private static let images: [Art: NSImage] = {
         var images: [Art: NSImage] = [:]
-        for art in [Art.sunset, .lake] {
+        for art in [Art.sunset, .forest, .lake] {
             if let url = Bundle.main.url(forResource: art.rawValue, withExtension: "webp") {
                 images[art] = NSImage(contentsOf: url)
             }

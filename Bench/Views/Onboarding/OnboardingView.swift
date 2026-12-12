@@ -17,9 +17,12 @@ private var continueButton: (fill: Color, ink: Color) {
 /// of the tools it uses, how you like to see Claude, your theme, your first
 /// projects, and your iPhone. Ends on your first project's start page.
 ///
-/// The first and last pages look like the website: its night scenes behind
-/// them, its display face and its cream button (`Brand`, `NightScene`). The
-/// pages in between are in your theme, since one of them is where you pick it.
+/// It looks like the website: one of its night scenes fills the window (the
+/// Sunset, then the forest, then the lake), with the site's display face
+/// and cream button (`Brand`, `NightScene`). The first and last pages sit
+/// right on the artwork. The pages in between sit on a card in your theme,
+/// like the app's window over the sky on the site, since one of them is
+/// where you pick the theme and they're full of the system's own controls.
 struct OnboardingView: View {
     enum Step: Int, CaseIterable {
         case welcome, setup, style, theme, projects, iPhone, done
@@ -42,31 +45,25 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            palette.canvas
-            ClaudeGlow(color: palette.accent, center: UnitPoint(x: 0.5, y: step == .welcome ? 0.38 : 0.0),
-                       reach: step == .welcome ? 0.5 : 0.65)
-                .animation(.smooth(duration: 0.8), value: step)
-            if let scene {
-                NightScene(art: scene)
-                    .id(scene)
-                    .transition(.opacity)
-            }
-            VStack(spacing: 0) {
-                ZStack {
-                    page
-                        .id(step)
-                        // With keyboard navigation on, AppKit drew a focus
-                        // ring where a control sat before its page slid in,
-                        // so it floated over the wrong thing. Return and
-                        // Escape still work through the footer's shortcuts.
-                        .focusEffectDisabled()
-                        .transition(pageTransition)
+            Brand.night
+            NightScene(art: scene)
+                .id(scene)
+                .transition(.opacity)
+            if isBookend {
+                page
+                    .id(step)
+                    .transition(pageTransition)
+            } else {
+                // Clear of the window's close, minimize and zoom buttons,
+                // and tighter in a small window, where the room is the
+                // page's.
+                GeometryReader { proxy in
+                    let edge: CGFloat = proxy.size.height < 720 || proxy.size.width < 860 ? 10 : 26
+                    card
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(EdgeInsets(top: 40, leading: edge, bottom: edge, trailing: edge))
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if step != .welcome && step != .done {
-                    footer
-                        .transition(.opacity)
-                }
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
             }
         }
         .foregroundStyle(palette.ink)
@@ -85,13 +82,57 @@ struct OnboardingView: View {
         }
     }
 
-    /// The artwork behind this page, on the two that have it.
-    private var scene: NightScene.Art? {
+    /// The artwork behind this page: the walk the website takes as you
+    /// scroll, from the Sunset through the forest to the lake.
+    private var scene: NightScene.Art {
         switch step {
         case .welcome: .sunset
         case .done: .lake
-        default: nil
+        default: .forest
         }
+    }
+
+    /// The first and last pages, which sit on the artwork with no card.
+    private var isBookend: Bool { step == .welcome || step == .done }
+
+    /// The pages in between, on a card in your theme with a rim of glass
+    /// around it, the way the site frames the app's window.
+    private var card: some View {
+        let inner = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let outer = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        return VStack(spacing: 0) {
+            // A page taller than the card scrolls inside it, and a shorter
+            // one sits in the middle.
+            GeometryReader { proxy in
+                ScrollView {
+                    ZStack {
+                        page
+                            .id(step)
+                            // With keyboard navigation on, AppKit drew a focus
+                            // ring where a control sat before its page slid in,
+                            // so it floated over the wrong thing. Return and
+                            // Escape still work through the footer's shortcuts.
+                            .focusEffectDisabled()
+                            .transition(pageTransition)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+            footer
+        }
+        .background {
+            ZStack {
+                palette.canvas
+                ClaudeGlow(color: palette.accent, center: UnitPoint(x: 0.5, y: 0), reach: 0.65)
+            }
+        }
+        .clipShape(inner)
+        .padding(6)
+        .background(outer.fill(Color.white.opacity(0.12)))
+        .overlay(outer.strokeBorder(Color.white.opacity(0.22)))
+        .shadow(color: .black.opacity(0.5), radius: 40, y: 24)
+        .frame(maxWidth: 900, maxHeight: 820)
     }
 
     /// What's missing, in words, for the Continue warning.
@@ -266,7 +307,8 @@ private struct StepHeader: View {
     var body: some View {
         VStack(spacing: 10) {
             Text(title)
-                .font(.ui(size: 30, weight: .bold))
+                .font(Brand.display(size: 34, weight: 600))
+                .tracking(Brand.displayTracking(size: 34))
                 .multilineTextAlignment(.center)
             Text(detail)
                 .font(.ui(size: 14))
@@ -1111,7 +1153,8 @@ private struct PhoneStep: View {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Take \(agentName) with you")
-                        .font(.ui(size: 30, weight: .bold))
+                        .font(Brand.display(size: 34, weight: 600))
+                        .tracking(Brand.displayTracking(size: 34))
                     Text("Workbench for iPhone shows every session as a chat. Answer your agent's questions, allow a command, or send a follow-up from the couch, and get a notification when it needs you.")
                         .font(.ui(size: 14))
                         .foregroundStyle(palette.inkMuted)
