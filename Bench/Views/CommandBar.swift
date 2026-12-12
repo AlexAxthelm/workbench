@@ -113,9 +113,9 @@ private struct CommandBarView: View {
                 }
             }
         }
-        // A solid plate in the window's color, so the results stay easy to
-        // read over busy text.
-        .plate(over: Color(nsColor: .windowBackgroundColor),
+        // A solid plate in the sidebar's color, so the results stay easy
+        // to read over busy text.
+        .plate(over: TerminalTheme.shared.panel ?? Color(nsColor: .windowBackgroundColor),
                in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
         .onChange(of: query) { _, _ in selectedID = nil }
     }

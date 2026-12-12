@@ -51,7 +51,7 @@ struct SidebarView: View {
                             .font(.ui(size: 12, weight: .medium))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .plate(over: Color(nsColor: .windowBackgroundColor), in: Capsule(), level: .mark)
+                            .plate(over: TerminalTheme.shared.panel ?? Color(nsColor: .windowBackgroundColor), in: Capsule(), level: .mark)
                             .padding(.bottom, 14)
                     }
                     .padding(6)

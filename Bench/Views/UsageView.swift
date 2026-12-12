@@ -414,7 +414,7 @@ private struct DayTooltip: View {
         .font(.ui(size: 11))
         .padding(10)
         .frame(width: 180)
-        .plate(over: Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous), level: .mark)
+        .plate(over: TerminalTheme.shared.panel ?? Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous), level: .mark)
     }
 
     private func value(_ tally: UsageTally) -> String {
