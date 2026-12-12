@@ -1529,6 +1529,8 @@ private struct RelayAddressField: View {
 
 private struct CompanionSettings: View {
     @Environment(Companion.self) private var companion
+    /// Which iPhone app the pairing code is for: 1.x until 2.0 is out.
+    @AppStorage("pairsNewPhoneApp") private var pairsNewApp = false
 
     var body: some View {
         @Bindable var companion = companion
@@ -1544,13 +1546,30 @@ private struct CompanionSettings: View {
         }
         if companion.isEnabled {
             SettingsGroup(title: "Pair Your iPhone or Another Mac") {
-                pairing
+                // One code at a time: the two apps read different codes,
+                // and two on screen invited scanning the wrong one.
+                SettingsRow(title: "Workbench on your iPhone is",
+                            detail: "The version is at the bottom of Settings in the iPhone app. Version 2.0 is in beta as Workbench Next.") {
+                    Picker("iPhone app version", selection: $pairsNewApp) {
+                        Text("Version 1.x").tag(false)
+                        Text("Version 2.0 or later").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                if pairsNewApp {
+                    NewAppPairing()
+                } else {
+                    pairing
+                }
             }
-            SettingsGroup(title: "Pair the New iPhone App (Beta)") {
-                NewAppPairing()
-            }
-            SettingsGroup(title: "Devices Paired by Key") {
-                PairedDevicesList()
+            // Devices on 2.0 each have their own key, so they're listed
+            // and removed one at a time.
+            if pairsNewApp || !companion.server.devices.devices.isEmpty {
+                SettingsGroup(title: "Devices on Version 2.0") {
+                    PairedDevicesList()
+                }
             }
             SettingsGroup(title: "How Devices Reach This Mac",
                           footer: "Workbench uses the first of these that answers. Your home network and Tailscale connect your devices straight to this Mac, with no server in between, and they always come first. The relay is an optional fallback: with it on, a device that can't reach this Mac directly connects through a relay server instead. Everything the relay carries is encrypted on your devices, and the relay never has the key.") {

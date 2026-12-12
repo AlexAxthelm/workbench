@@ -12,9 +12,9 @@ which only Macs built from this branch (or later) offer. A Mac running an
 older Workbench can't pair with it. The old protocol stays on the Mac for
 the current app, unchanged.
 
-To pair: Workbench on the Mac, Settings, Remote Access, "Pair the New iPhone
-App (Beta)", then scan the code. Paired devices are listed below it and can
-be removed there.
+To pair: Workbench on the Mac, Settings, Remote Access, choose "Version 2.0
+or later", then scan the code. Settings shows one code at a time, for 1.x or
+for 2.0. Paired devices are listed below it and can be removed there.
 
 ## Layout
 

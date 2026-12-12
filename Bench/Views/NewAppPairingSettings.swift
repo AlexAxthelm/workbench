@@ -1,7 +1,7 @@
 import BenchKit
 import SwiftUI
 
-/// Pairing for the new iPhone app (in beta beside the current one): a QR
+/// Pairing for the iPhone app from 2.0 (in beta beside 1.x for now): a QR
 /// code that holds a one-time code and this Mac's key, never a lasting
 /// secret, made fresh every two minutes and after each use.
 struct NewAppPairing: View {
@@ -19,7 +19,7 @@ struct NewAppPairing: View {
                         .padding(6)
                         .background(.white, in: RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Scan this code with the new Workbench app.")
+                        Text("Open Workbench on your iPhone and scan this code.")
                             .font(.ui(size: 13, weight: .medium))
                         Text("The code works once and for two minutes. Each device you pair gets its own key, and you can remove any one of them below without affecting the others.")
                             .font(.ui(size: 12))

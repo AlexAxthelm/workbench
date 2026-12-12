@@ -12,7 +12,7 @@ and `Bench/Companion/DeviceTrust.swift` (Mac).
 
 ### The pairing code
 
-The Mac's Settings show a QR code for the new app:
+The Mac's Settings show one QR code at a time. With "Version 2.0 or later" chosen, it's this one:
 
 ```
 bench://enroll?host=<tailnet name or local-only id>&key=<Mac key fingerprint>&code=<one-time code>&name=<Mac name>[&mac=<Bonjour id>&fp=<certificate pin>]
