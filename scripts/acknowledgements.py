@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds Bench/Resources/Acknowledgements.json from the license files of
-everything Bench ships: Sparkle, PostHog, libghostty, and the libraries and fonts
-compiled into libghostty. Run after scripts/build-ghostty.sh or a Sparkle
+everything Bench ships: Sparkle, PostHog, libghostty, the libraries and fonts
+compiled into libghostty, and the welcome's DM Sans. Run after scripts/build-ghostty.sh or a Sparkle
 update; the output is committed because vendor/ isn't."""
 import glob, json, os, sys
 
@@ -38,6 +38,7 @@ items = [
     ("Sparkle", "MIT", "https://sparkle-project.org", package("Sparkle")),
     ("PostHog", "MIT", "https://github.com/PostHog/posthog-ios", package("posthog-ios")),
     ("Dear ImGui", "MIT", "https://github.com/ocornut/imgui", find("N-V-__8AAEbOf*/LICENSE.txt")),
+    ("DM Sans", "SIL Open Font License 1.1", "https://github.com/googlefonts/dm-fonts", os.path.join(root, "Bench", "Resources", "Fonts", "DMSans-OFL.txt")),
     ("FreeType", "FreeType License", "https://freetype.org", find("N-V-__8AAKLKpwC4*/docs/FTL.TXT")),
     ("glslang", "BSD and others", "https://github.com/KhronosGroup/glslang", find("N-V-__8AABzkUgIS*/LICENSE.txt")),
     ("Highway", "Apache 2.0 or BSD 3-Clause", "https://github.com/google/highway", find("N-V-__8AAGmZhABb*/LICENSE-BSD3")),

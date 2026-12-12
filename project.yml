@@ -60,6 +60,12 @@ targets:
       # Icons people can switch to in Settings (AppIconChoice in BenchKit).
       - path: AppIcons
         buildPhase: resources
+      # The website's night scenes, behind the first and last pages of the
+      # welcome (NightScene). The same files the site serves.
+      - path: website/assets/img/sunset.webp
+        buildPhase: resources
+      - path: website/assets/img/lake.webp
+        buildPhase: resources
       # libghostty looks for these next to the app binary (Contents/Resources).
       - path: vendor/ghostty-resources/ghostty
         type: folder
