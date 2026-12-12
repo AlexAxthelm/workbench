@@ -1540,6 +1540,12 @@ private struct CompanionSettings: View {
             SettingsGroup(title: "Pair Your iPhone or Another Mac") {
                 pairing
             }
+            SettingsGroup(title: "Pair the New iPhone App (Beta)") {
+                NewAppPairing()
+            }
+            SettingsGroup(title: "Devices Paired by Key") {
+                PairedDevicesList()
+            }
             SettingsGroup(title: "How Devices Reach This Mac",
                           footer: "Workbench uses the first of these that answers. Your home network and Tailscale connect your devices straight to this Mac, with no server in between, and they always come first. The relay is an optional fallback: with it on, a device that can't reach this Mac directly connects through a relay server instead. Everything the relay carries is encrypted on your devices, and the relay never has the key.") {
                 SettingsRow(title: "1. Home network",
