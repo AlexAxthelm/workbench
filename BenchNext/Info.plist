@@ -6,6 +6,8 @@
 	<array>
 		<string>$(BENCH_BUNDLE_PREFIX).BenchNext.refresh</string>
 	</array>
+	<key>BenchSharedKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(BENCH_BUNDLE_PREFIX).BenchNext.shared</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleExecutable</key>

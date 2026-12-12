@@ -117,6 +117,7 @@ final class AppModel {
         mac.connection.stop()
         macs.removeAll { $0 === mac }
         if mac.id != DemoConnection.macKey { database.forget(mac: mac.id) }
+        if macs.isEmpty { GlanceFeed.clear() }
     }
 
     @discardableResult

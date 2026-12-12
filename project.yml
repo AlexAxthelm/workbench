@@ -380,9 +380,12 @@ targets:
     dependencies:
       - package: BenchKit
       - package: GRDB
+      - target: BenchNextWidgets
     info:
       path: BenchNext/Info.plist
       properties:
+        # Where the app leaves what the widgets show.
+        BenchSharedKeychainGroup: $(AppIdentifierPrefix)$(BENCH_BUNDLE_PREFIX).BenchNext.shared
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSLocalNetworkUsageDescription: Workbench looks for your Mac on your home network.
@@ -423,6 +426,39 @@ targets:
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_UIApplicationSupportsMultipleScenes: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: bench-icon
+
+  # The new app's widgets and Live Activity.
+  BenchNextWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: BenchNextWidgets
+      - path: BenchNext/Shared
+      - path: BenchPhoneWidgets/DashboardViews.swift
+    dependencies:
+      - package: BenchKit
+    info:
+      path: BenchNextWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Workbench Next
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        BenchSharedKeychainGroup: $(AppIdentifierPrefix)$(BENCH_BUNDLE_PREFIX).BenchNext.shared
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BENCH_BUNDLE_PREFIX).BenchNext.widgets
+        PRODUCT_NAME: BenchNextWidgets
+        CODE_SIGN_ENTITLEMENTS: BenchNextWidgets/BenchNextWidgets.entitlements
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: 6.0
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
 
   # Opens sealed notifications from the Mac before they're shown.
   BenchPhoneNotifications:

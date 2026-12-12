@@ -58,9 +58,11 @@ enum NotificationActions {
             if ref.session.activity == .waiting, was != .waiting { await post(ref) }
             if ref.session.activity == .done, was == .working || was == .remoteWorking { await post(ref) }
         }
+        GlanceFeed.update(model, force: true)
+        let foreground = UIApplication.shared.applicationState == .active
         for mac in model.macs {
             mac.saveNow()
-            mac.connection.stop()
+            if !foreground { mac.connection.stop() }
         }
         model.database.flush()
     }
@@ -104,7 +106,7 @@ enum NotificationActions {
     /// Sends what's waiting, when the app isn't open, and waits for the
     /// receipts.
     @MainActor
-    private static func deliver(_ mac: MacState) async {
+    static func deliver(_ mac: MacState) async {
         let wasConnected = mac.isConnected
         mac.connection.start()
         for _ in 0..<80 {

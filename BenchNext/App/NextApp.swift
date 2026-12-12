@@ -14,6 +14,12 @@ struct NextApp: App {
         let model = AppModel(demo: environment["BENCH_DEMO"] == "1")
         _model = State(initialValue: model)
         AppDelegate.model = model
+        GlanceActions.answer = { macID, session, request, allow in
+            guard let mac = model.mac(macID) else { return }
+            mac.perform(.answer(sessionID: session, requestID: request, allow: allow), chat: session)
+            await NotificationActions.deliver(mac)
+            GlanceFeed.update(model, force: true)
+        }
     }
 
     var body: some Scene {
@@ -47,7 +53,9 @@ struct NextApp: App {
             case .active:
                 model.becameActive()
                 lock.becameActive()
+                GlanceFeed.update(model, force: true)
             case .background:
+                GlanceFeed.update(model, force: true)
                 model.resignedActive()
                 lock.wentToBackground()
             default:
@@ -77,6 +85,7 @@ struct RootView: View {
         }
         .animation(.easeOut(duration: 0.2), value: lock.isCovered)
         .animation(.default, value: model.isPaired)
+        .onChange(of: GlanceFeed.signature(model), initial: true) { GlanceFeed.update(model) }
     }
 }
 
