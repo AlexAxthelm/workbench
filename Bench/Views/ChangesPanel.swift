@@ -890,18 +890,13 @@ private struct ActionsGrid: View {
         let isSuggested = item.id == suggested && !item.disabled
         let label = Button(action: item.perform) {
             Label(item.title, systemImage: item.symbol)
-                .lineLimit(1)
-                // The filled style pads its label itself; this keeps it as
-                // tall as the small bordered buttons beside it.
-                .frame(maxWidth: .infinity, maxHeight: isSuggested ? 14 : nil)
         }
-        .controlSize(.small)
         .disabled(item.disabled)
         .help(item.help)
         if isSuggested {
-            label.buttonStyle(.prominent)
+            label.buttonStyle(.prominent(.small, fullWidth: true))
         } else {
-            label.buttonStyle(.bordered)
+            label.buttonStyle(.secondary(.small, fullWidth: true))
         }
     }
 }

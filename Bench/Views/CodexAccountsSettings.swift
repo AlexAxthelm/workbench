@@ -187,6 +187,7 @@ struct CodexSignInSheet: View {
                 }
                 Spacer()
                 Button(signedIn ? "Done" : "Cancel", action: close)
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(signedIn ? .defaultAction : .cancelAction)
             }
         }
@@ -287,8 +288,10 @@ struct AddCodexAccountSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel", action: cancel)
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 Button("Continue", action: next)
+                    .buttonStyle(.prominent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(trimmedName.isEmpty)
             }
@@ -330,6 +333,7 @@ struct AddCodexAccountSheet: View {
                         .font(.ui(size: 12))
                         .foregroundStyle(Theme.Status.waiting)
                     Button("Sign In Again", action: retry)
+                        .buttonStyle(.secondary)
                 }
             }
             HStack {
@@ -343,9 +347,11 @@ struct AddCodexAccountSheet: View {
                 }
                 Spacer()
                 Button("Cancel", action: cancel)
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 if signedIn != nil {
                     Button("Continue", action: finishSignIn)
+                        .buttonStyle(.prominent)
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -440,6 +446,7 @@ struct AddCodexAccountSheet: View {
                     }
                     done()
                 }
+                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
             }
         }

@@ -465,6 +465,7 @@ struct PullRequestBriefView: View {
             let waits = pullRequests?.mergeWhenReady[project.id] != nil
             if pr.checks == .pending, waits {
                 Button("Cancel Merge") { pullRequests?.cancelMerge(project.id) }
+                    .buttonStyle(.secondary)
                     .help("Stop waiting to merge #\(pr.number)")
             } else if pr.checks == .pending {
                 Button("Merge When Ready") { pullRequests?.mergeWhenReady(project.id, prompt: prompt) }

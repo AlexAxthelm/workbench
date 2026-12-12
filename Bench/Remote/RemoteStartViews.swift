@@ -161,6 +161,7 @@ struct RemoteNewAgentSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 Button(isStarting ? "Starting…" : "Start Agent") {
                     isStarting = true

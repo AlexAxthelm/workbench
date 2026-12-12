@@ -93,8 +93,10 @@ struct ExportSettingsSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 Button("Export…", action: export)
+                    .buttonStyle(.prominent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(chosen.isEmpty)
             }
@@ -152,8 +154,10 @@ struct ImportSettingsSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 Button("Import and Restart", action: importAndRestart)
+                    .buttonStyle(.prominent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(chosen.isEmpty)
             }

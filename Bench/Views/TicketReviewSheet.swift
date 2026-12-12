@@ -36,6 +36,7 @@ struct TicketReviewSheet: View {
                 Spacer()
                 // Back to the list, ticks intact.
                 Button("Cancel") { model.chooseAgain() }
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.step == .starting)
                 Button(action: start) {

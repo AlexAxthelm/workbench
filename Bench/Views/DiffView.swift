@@ -387,6 +387,7 @@ private struct CommentEditor: View {
                 }
             HStack {
                 Button("Cancel", action: cancel)
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 Button("Add Comment", action: save)
                     .keyboardShortcut(.return, modifiers: .command)

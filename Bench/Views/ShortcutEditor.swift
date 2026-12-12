@@ -68,9 +68,11 @@ struct ShortcutEditor: View {
                         shortcuts.delete(shortcut.id)
                         dismiss()
                     }
+                    .buttonStyle(.destructive())
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 Button(isNew ? "Add" : "Save") {
                     shortcut.name = shortcut.name.trimmingCharacters(in: .whitespaces)
@@ -78,6 +80,7 @@ struct ShortcutEditor: View {
                     shortcuts.save(shortcut)
                     dismiss()
                 }
+                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canSave)
             }
@@ -156,9 +159,11 @@ struct ClaudeActionEditor: View {
             HStack {
                 if !isNew {
                     Button("Delete…", role: .destructive) { confirmDelete() }
+                        .buttonStyle(.destructive())
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 Button(isNew ? "Add" : "Save") {
                     action.name = action.name.trimmingCharacters(in: .whitespaces)
@@ -166,6 +171,7 @@ struct ClaudeActionEditor: View {
                     actions.save(action)
                     dismiss()
                 }
+                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canSave)
             }

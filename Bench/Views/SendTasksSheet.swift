@@ -70,6 +70,7 @@ struct SendTasksSheet: View {
             }
             Spacer()
             Button("Cancel") { dismiss() }
+                .buttonStyle(.secondary)
                 .keyboardShortcut(.cancelAction)
             Button("Split into Tasks") { model.split() }
                 .buttonStyle(.prominent)
@@ -144,6 +145,7 @@ struct SendTasksSheet: View {
             .disabled(model.step == .starting)
             Spacer()
             Button("Cancel") { dismiss() }
+                .buttonStyle(.secondary)
                 .keyboardShortcut(.cancelAction)
                 .disabled(model.step == .starting)
             Button(action: start) {

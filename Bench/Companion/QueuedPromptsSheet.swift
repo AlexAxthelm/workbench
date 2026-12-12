@@ -31,7 +31,7 @@ struct QueuedPromptsSheet: View {
             .frame(maxHeight: 420)
             HStack {
                 Spacer()
-                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Close") { dismiss() }.buttonStyle(.secondary).keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)

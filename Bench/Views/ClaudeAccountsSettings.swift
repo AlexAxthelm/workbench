@@ -453,8 +453,10 @@ struct AddAccountSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel", action: cancel)
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 Button("Continue", action: next)
+                    .buttonStyle(.prominent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(trimmedName.isEmpty)
             }
@@ -502,6 +504,7 @@ struct AddAccountSheet: View {
                         .font(.ui(size: 12))
                         .foregroundStyle(Theme.Status.waiting)
                     Button("Sign In Again", action: retry)
+                        .buttonStyle(.secondary)
                 }
             }
             HStack {
@@ -515,9 +518,11 @@ struct AddAccountSheet: View {
                 }
                 Spacer()
                 Button("Cancel", action: cancel)
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 if signedIn != nil {
                     Button("Continue") { finishSignIn() }
+                        .buttonStyle(.prominent)
                         .keyboardShortcut(.defaultAction)
                 }
             }
@@ -608,6 +613,7 @@ struct AddAccountSheet: View {
                     }
                     done()
                 }
+                .buttonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
             }
         }

@@ -99,6 +99,7 @@ struct NewAgentSheet: View {
                     .help("The folder the agent works in")
                 Spacer(minLength: 12)
                 Button("Cancel") { dismiss() }
+                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
                 // The button you pressed says what it's doing: its label
                 // rolls over to the work in progress, and it grows to fit.

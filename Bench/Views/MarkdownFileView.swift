@@ -187,7 +187,7 @@ struct MarkdownFileView: View {
             stepButton("chevron.up", help: "Previous match (⇧Return)") { step(forward: false) }
             stepButton("chevron.down", help: "Next match (Return)") { step(forward: true) }
             Button("Done", action: close)
-                .controlSize(.small)
+                .buttonStyle(.secondary(.small))
                 .help("Close the find bar (Esc)")
         }
         .padding(.horizontal, 10)
