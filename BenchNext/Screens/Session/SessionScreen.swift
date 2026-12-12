@@ -10,6 +10,7 @@ struct SessionScreen: View {
     @Environment(Router.self) private var router
     @Environment(AppLock.self) private var lock
     @Environment(\.companionPalette) private var palette
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var chat: ChatState?
     @State private var shown: ShownPicture?
     @State private var replyingInstead = false
@@ -23,8 +24,12 @@ struct SessionScreen: View {
                              detail: "It was closed on the Mac. Its conversation is in Past sessions.")
             }
         }
+        // A comfortable line length on iPad and the inner Duo screen.
+        .frame(maxWidth: 820)
+        .frame(maxWidth: .infinity)
         .canvas()
-        .toolbar(.hidden, for: .tabBar)
+        // On iPad the sidebar stays; on iPhone the tab bar steps aside.
+        .toolbar(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
         .onAppear { chat = mac.open(chat: sessionID) }
         .onDisappear { mac.close(chat: sessionID) }
         .overlay {

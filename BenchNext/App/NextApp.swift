@@ -48,6 +48,19 @@ struct NextApp: App {
                     #endif
                 }
         }
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Task") { router.newTask = Router.NewTaskRequest() }
+                    .keyboardShortcut("n", modifiers: .command)
+            }
+            CommandMenu("Go") {
+                Button("Now") { router.tab = .now }.keyboardShortcut("1", modifiers: .command)
+                Button("Projects") { router.tab = .projects }.keyboardShortcut("2", modifiers: .command)
+                Button("Today") { router.tab = .today }.keyboardShortcut("3", modifiers: .command)
+                Button("Settings") { router.tab = .settings }.keyboardShortcut(",", modifiers: .command)
+                Button("Search") { router.tab = .search }.keyboardShortcut("f", modifiers: .command)
+            }
+        }
         .onChange(of: phase) { _, phase in
             switch phase {
             case .active:
