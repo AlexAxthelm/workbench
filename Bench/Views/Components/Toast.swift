@@ -254,17 +254,15 @@ private struct ToastHost: View {
     }
 
     var body: some View {
-        GlassEffectContainer(spacing: 8) {
-            VStack(alignment: .trailing, spacing: 8) {
-                ForEach(visible) { toast in
-                    ToastCardView(toast: toast,
-                                  onHover: { toasts.setHovered($0, id: toast.id) },
-                                  onDismiss: { toasts.dismiss(toast.id) })
-                        .transition(cardTransition)
-                }
+        VStack(alignment: .trailing, spacing: 8) {
+            ForEach(visible) { toast in
+                ToastCardView(toast: toast,
+                              onHover: { toasts.setHovered($0, id: toast.id) },
+                              onDismiss: { toasts.dismiss(toast.id) })
+                    .transition(cardTransition)
             }
-            .frame(maxWidth: 340, alignment: .trailing)
         }
+        .frame(maxWidth: 340, alignment: .trailing)
         .padding(.top, topInset)
         .padding(.trailing, 14)
         .animation(reduceMotion ? .easeOut(duration: 0.16) : .snappy(duration: 0.24), value: visible)
@@ -334,10 +332,11 @@ private struct ToastCardView: View {
         .padding(.leading, 10)
         .padding(.trailing, 8)
         .padding(.vertical, 9)
-        // Border goes inside the glass so status tints render crisply, matching
-        // the chat composer dock.
+        // A solid card: whatever is behind a toast (a diff, a terminal) must
+        // never show through its words.
+        .background(shape.fill(TerminalTheme.shared.sheetField))
         .overlay(shape.strokeBorder(borderColor, lineWidth: 1))
-        .glassEffect(.regular.tint(Color(nsColor: .windowBackgroundColor).opacity(0.78)), in: shape)
+        .shadow(color: .black.opacity(0.22), radius: 12, y: 5)
         .scaleEffect(bumped ? 1.025 : 1)
         .contentShape(shape)
         .onHover { over in
