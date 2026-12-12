@@ -16,6 +16,10 @@ private var continueButton: (fill: Color, ink: Color) {
 /// The welcome a new user sees, filling the window: what Bench is, a check
 /// of the tools it uses, how you like to see Claude, your theme, your first
 /// projects, and your iPhone. Ends on your first project's start page.
+///
+/// The first and last pages look like the website: its night scenes behind
+/// them, its display face and its cream button (`Brand`, `NightScene`). The
+/// pages in between are in your theme, since one of them is where you pick it.
 struct OnboardingView: View {
     enum Step: Int, CaseIterable {
         case welcome, setup, style, theme, projects, iPhone, done
@@ -42,6 +46,11 @@ struct OnboardingView: View {
             ClaudeGlow(color: palette.accent, center: UnitPoint(x: 0.5, y: step == .welcome ? 0.38 : 0.0),
                        reach: step == .welcome ? 0.5 : 0.65)
                 .animation(.smooth(duration: 0.8), value: step)
+            if let scene {
+                NightScene(art: scene)
+                    .id(scene)
+                    .transition(.opacity)
+            }
             VStack(spacing: 0) {
                 ZStack {
                     page
@@ -73,6 +82,15 @@ struct OnboardingView: View {
             }
         } message: {
             Text(setupWarning.message)
+        }
+    }
+
+    /// The artwork behind this page, on the two that have it.
+    private var scene: NightScene.Art? {
+        switch step {
+        case .welcome: .sunset
+        case .done: .lake
+        default: nil
         }
     }
 
@@ -116,13 +134,13 @@ struct OnboardingView: View {
 
     @ViewBuilder private var page: some View {
         switch step {
-        case .welcome: WelcomeStep(palette: palette) { go(to: .setup) }
+        case .welcome: WelcomeStep { go(to: .setup) }
         case .setup: SetupStep(palette: palette)
         case .style: StyleStep(palette: palette)
         case .theme: ThemeStep()
         case .projects: ProjectsStep(palette: palette, picked: $picked)
         case .iPhone: PhoneStep(palette: palette)
-        case .done: DoneStep(palette: palette, projectName: firstProjectName, finish: complete)
+        case .done: DoneStep(projectName: firstProjectName, finish: complete)
         }
     }
 
@@ -260,6 +278,27 @@ private struct StepHeader: View {
     }
 }
 
+/// The big button on the first and last pages: the website's, cream on the
+/// night sky with the horizon's glow under it.
+private struct BrandButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.ui(size: 16, weight: .semibold))
+                .foregroundStyle(Brand.onButton)
+                .padding(.horizontal, 32)
+                .frame(height: 48)
+                .background(Capsule().fill(Brand.button).shadow(color: Brand.ember.opacity(0.45), radius: 18, y: 8))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressButtonStyle())
+        .keyboardShortcut(.defaultAction)
+    }
+}
+
 /// A rounded panel that sits on the canvas.
 private struct Panel<Content: View>: View {
     let palette: CompanionPalette
@@ -306,7 +345,6 @@ private extension View {
 // MARK: - Welcome
 
 private struct WelcomeStep: View {
-    let palette: CompanionPalette
     let start: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var floating = false
@@ -315,49 +353,44 @@ private struct WelcomeStep: View {
         VStack(spacing: 0) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
-                .frame(width: 148, height: 148)
-                .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
+                .frame(width: 132, height: 132)
+                .shadow(color: .black.opacity(0.45), radius: 30, y: 16)
                 .offset(y: floating ? -5 : 5)
                 .staggered(0, unhurried: true)
             Text("Welcome to Workbench")
-                .font(.ui(size: 44, weight: .bold))
-                .padding(.top, 26)
+                .font(Brand.display(size: 58))
+                .tracking(Brand.displayTracking(size: 58))
+                .foregroundStyle(Brand.ink)
+                .padding(.top, 22)
                 .staggered(1, unhurried: true)
             Text("A home for your coding agents. Run them in real terminals or a chat view, with your git changes beside them and your iPhone within reach.")
-                .font(.ui(size: 16))
-                .foregroundStyle(palette.inkMuted)
+                .font(.ui(size: 17))
+                .foregroundStyle(Brand.inkSoft)
+                .lineSpacing(2)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 460)
-                .padding(.top, 12)
+                .frame(maxWidth: 540)
+                .shadow(color: Brand.textShadow, radius: 5, y: 1)
+                .padding(.top, 14)
                 .staggered(2, unhurried: true)
             // The agents it works with, the one it's built for first.
             HStack(spacing: 10) {
                 Text("Works with")
                     .font(.ui(size: 12, weight: .medium))
-                    .foregroundStyle(palette.inkMuted)
+                    .foregroundStyle(Brand.inkSoft)
+                    .shadow(color: Brand.textShadow, radius: 5, y: 1)
                 ForEach(AgentSetup.all) { agent in
-                    Feature(symbol: agent.symbol, text: agent.product, tag: agent.isBeta ? "Beta" : nil, palette: palette)
+                    Feature(symbol: agent.symbol, text: agent.product, tag: agent.isBeta ? "Beta" : nil)
                 }
             }
-            // Three names are wider than the title above, and the column
+            // Three names are wider than the text above, and the column
             // is only as wide as that, so the row keeps its own width.
             .fixedSize()
             .accessibilityElement(children: .combine)
-            .padding(.top, 30)
+            .padding(.top, 28)
             .staggered(3, unhurried: true)
-            Button(action: start) {
-                Text("Get Started")
-                    .font(.ui(size: 15, weight: .semibold))
-                    .foregroundStyle(continueButton.ink)
-                    .padding(.horizontal, 30)
-                    .frame(height: 44)
-                    .background(Capsule().fill(continueButton.fill).shadow(color: palette.accent.opacity(0.4), radius: 16, y: 6))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(PressButtonStyle())
-            .keyboardShortcut(.defaultAction)
-            .padding(.top, 38)
-            .staggered(4, unhurried: true)
+            BrandButton(title: "Get Started", action: start)
+                .padding(.top, 36)
+                .staggered(4, unhurried: true)
         }
         .padding(40)
         .onAppear {
@@ -371,30 +404,29 @@ private struct WelcomeStep: View {
         let text: String
         /// A small label after the name, like "Beta".
         var tag: String?
-        let palette: CompanionPalette
 
         var body: some View {
             HStack(spacing: 7) {
                 Image(systemName: symbol)
                     .font(.ui(size: 11, weight: .semibold))
-                    .foregroundStyle(palette.accent)
+                    .foregroundStyle(Brand.ember)
                 Text(text)
                     .font(.ui(size: 12, weight: .medium))
-                    .foregroundStyle(palette.ink.opacity(0.85))
+                    .foregroundStyle(Brand.ink)
                 if let tag {
                     Text(tag)
                         .font(.ui(size: 10, weight: .semibold))
-                        .foregroundStyle(palette.inkMuted)
+                        .foregroundStyle(Brand.inkSoft)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(palette.ink.opacity(0.08)))
+                        .background(Capsule().fill(Brand.ink.opacity(0.12)))
                 }
             }
             .padding(.leading, 12)
             .padding(.trailing, tag == nil ? 12 : 7)
             .frame(height: 30)
-            .background(Capsule().fill(palette.ink.opacity(0.06)))
-            .overlay(Capsule().strokeBorder(palette.hairline))
+            .background(Capsule().fill(Brand.glass))
+            .overlay(Capsule().strokeBorder(Brand.glassEdge))
         }
     }
 }
@@ -1265,7 +1297,6 @@ private struct PhoneDrawing: View {
 // MARK: - Done
 
 private struct DoneStep: View {
-    let palette: CompanionPalette
     let projectName: String?
     let finish: () -> Void
     @State private var checked = false
@@ -1273,22 +1304,27 @@ private struct DoneStep: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                Circle().fill(palette.accent.opacity(0.15)).frame(width: 96, height: 96)
+                Circle().fill(Brand.glass).frame(width: 96, height: 96)
+                    .overlay(Circle().strokeBorder(Brand.glassEdge))
                     .scaleEffect(checked ? 1 : 0.6)
                 Image(systemName: "checkmark")
                     .font(.ui(size: 40, weight: .bold))
-                    .foregroundStyle(palette.accent)
+                    .foregroundStyle(Brand.moon)
                     .symbolEffect(.bounce, value: checked)
                     .scaleEffect(checked ? 1 : 0.3)
                     .opacity(checked ? 1 : 0)
             }
             Text("You're all set")
-                .font(.ui(size: 38, weight: .bold))
-                .padding(.top, 24)
+                .font(Brand.display(size: 50))
+                .tracking(Brand.displayTracking(size: 50))
+                .foregroundStyle(Brand.ink)
+                .shadow(color: Brand.textShadow.opacity(0.8), radius: 8, y: 1)
+                .padding(.top, 22)
                 .staggered(1, unhurried: true)
             Text("A few keys worth knowing:")
-                .font(.ui(size: 14))
-                .foregroundStyle(palette.inkMuted)
+                .font(.ui(size: 15))
+                .foregroundStyle(Brand.inkSoft)
+                .shadow(color: Brand.textShadow, radius: 5, y: 1)
                 .padding(.top, 8)
                 .staggered(2, unhurried: true)
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 10) {
@@ -1300,31 +1336,22 @@ private struct DoneStep: View {
                 tip("⌘/", "See every keyboard shortcut")
             }
             .padding(20)
-            .background(RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous).fill(palette.surface.opacity(0.7)))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous).strokeBorder(palette.hairline))
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous).fill(Brand.glass))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous).strokeBorder(Brand.glassEdge))
             .padding(.top, 22)
             .staggered(3, unhurried: true)
             Text("Workbench shares anonymous counts of what you use to help improve it. Never your code, prompts, or project names. You can turn this off in Settings > General.")
                 .font(.ui(size: 11))
-                .foregroundStyle(palette.inkMuted)
+                .foregroundStyle(Brand.inkSoft)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
                 .fixedSize(horizontal: false, vertical: true)
+                .shadow(color: Brand.textShadow, radius: 5, y: 1)
                 .padding(.top, 18)
                 .staggered(4, unhurried: true)
-            Button(action: finish) {
-                Text(projectName.map { "Open \($0)" } ?? "Start Using Workbench")
-                    .font(.ui(size: 15, weight: .semibold))
-                    .foregroundStyle(continueButton.ink)
-                    .padding(.horizontal, 30)
-                    .frame(height: 44)
-                    .background(Capsule().fill(continueButton.fill).shadow(color: palette.accent.opacity(0.4), radius: 16, y: 6))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(PressButtonStyle())
-            .keyboardShortcut(.defaultAction)
-            .padding(.top, 32)
-            .staggered(5, unhurried: true)
+            BrandButton(title: projectName.map { "Open \($0)" } ?? "Start Using Workbench", action: finish)
+                .padding(.top, 30)
+                .staggered(5, unhurried: true)
         }
         .padding(40)
         .onAppear {
@@ -1336,13 +1363,14 @@ private struct DoneStep: View {
         GridRow {
             Text(keys)
                 .font(.ui(size: 12, weight: .semibold, design: .rounded))
+                .foregroundStyle(Brand.ink)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).fill(palette.ink.opacity(0.08)))
+                .background(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).fill(Brand.ink.opacity(0.14)))
                 .gridColumnAlignment(.trailing)
             Text(text)
                 .font(.ui(size: 13))
-                .foregroundStyle(palette.ink.opacity(0.85))
+                .foregroundStyle(Brand.ink.opacity(0.9))
         }
     }
 }
