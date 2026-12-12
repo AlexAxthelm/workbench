@@ -104,7 +104,7 @@ struct PairView: View {
                     .multilineTextAlignment(.center)
                     Text(isSheet
                          ? "Open Workbench on the other Mac, choose Workbench › Settings › Remote Access, and scan the code it shows. You can switch between Macs from the project list."
-                         : "It connects to Workbench on your Mac over Tailscale, so only your own devices can reach it.")
+                         : "Workbench connects to your Mac over Tailscale, so only your own devices can reach it.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(inkMuted)
                         .shadow(color: isSheet ? .clear : Brand.textShadow, radius: 5, y: 1)
@@ -113,7 +113,7 @@ struct PairView: View {
                 if !isSheet {
                     VStack(alignment: .leading, spacing: 14) {
                         PairStep(number: 1, text: "Install Tailscale on your Mac and \(Device.name), signed in to the same account.")
-                        PairStep(number: 2, text: "In Workbench on your Mac, turn on Let my iPhone connect. It's in the welcome, or Settings › Remote Access.")
+                        PairStep(number: 2, text: "In Workbench on your Mac, turn on Let my iPhone connect. You'll find it in the welcome or in Settings › Remote Access.")
                         PairStep(number: 3, text: "Scan the code it shows.")
                     }
                     .padding(18)

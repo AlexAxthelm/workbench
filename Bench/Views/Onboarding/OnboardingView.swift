@@ -138,7 +138,7 @@ struct OnboardingView: View {
     /// What's missing, in words, for the Continue warning.
     private var setupWarning: (title: String, message: String) {
         let check = SetupCheck.shared
-        let later = "You can finish setting it up later in Settings > Setup & Updates."
+        let later = "You can finish later in Settings > Setup & Updates."
         let gitMissing = check.toolItems.contains { item in item.id == "git" && { if case .missing = item.status { true } else { false } }() }
         let noAgent = check.readyAgents.isEmpty
         if noAgent, gitMissing {
@@ -149,10 +149,10 @@ struct OnboardingView: View {
             let signedOut = check.agents.filter { $0.state == .signedOut }
             if let agent = signedOut.first {
                 return ("\(agent.product) isn't signed in",
-                        "Agent tabs won't be able to start until you sign in. \(later)")
+                        "Agent tabs can't start until you sign in. \(later)")
             }
             return ("Claude Code isn't installed",
-                    "Workbench runs Claude Code in its agent tabs (or Codex or Antigravity, in beta), so they won't work until one is installed. \(later)")
+                    "Agent tabs run Claude Code (or Codex or Antigravity, in beta), so they won't work until one is installed. \(later)")
         }
         return ("git isn't installed",
                 "Workbench uses git to show changes, branches, and agents. Those won't work until Apple's command line tools are installed. \(later)")
@@ -405,7 +405,7 @@ private struct WelcomeStep: View {
                 .foregroundStyle(Brand.ink)
                 .padding(.top, 22)
                 .staggered(1, unhurried: true)
-            Text("A home for your coding agents. Run them in real terminals or a chat view, with your git changes beside them and your iPhone within reach.")
+            Text("One place for your coding agents. Run them in a real terminal or as a chat, review their changes, and keep up from your iPhone.")
                 .font(.ui(size: 17))
                 .foregroundStyle(Brand.inkSoft)
                 .lineSpacing(2)
@@ -488,20 +488,20 @@ private struct SetupStep: View {
     /// What the page says, once it knows which agents are here. Workbench
     /// is built for Claude Code; Codex and Antigravity work too, in beta.
     private var detail: String {
-        guard check.hasChecked else { return "Workbench runs the tools you already have. Looking for them now." }
+        guard check.hasChecked else { return "Workbench runs the tools you already have. Checking for them now." }
         let ready = check.readyAgents
         guard let first = ready.first else {
-            return "Workbench is built for Claude Code, and you can install it right here. It also works with Codex and Antigravity, which are in beta."
+            return "Workbench is built for Claude Code, which you can install right here. Codex and Antigravity work too, in beta."
         }
         if ready.count > 1 {
             let beta = Self.list(ready.filter(\.isBeta).map(\.product))
             let two = ready.count == 2
             let builtFor = beta.isEmpty ? "" : " Workbench is built for Claude Code, and \(beta) support is in beta."
-            return "\(Self.list(ready.map(\.product))) are \(two ? "both" : "all") set up.\(builtFor) Use \(two ? "either" : "any of them"), tab by tab."
+            return "\(Self.list(ready.map(\.product))) are \(two ? "both" : "all") ready.\(builtFor) Each tab can use \(two ? "either one" : "any of them")."
         }
         return first.isBeta
-            ? "\(first.product) is set up, so you're ready to go. \(first.product) support is in beta. Workbench is built for Claude Code, which you can add here any time."
-            : "\(first.product) is already set up, so you're ready to go. Workbench also works with Codex and Antigravity, in beta, if you ever want to add one."
+            ? "\(first.product) is ready. Its support is in beta, and Workbench is built for Claude Code, which you can add here any time."
+            : "\(first.product) is ready, so you're good to go. Codex and Antigravity work too, in beta, if you want to add one later."
     }
 
     var body: some View {
@@ -523,7 +523,7 @@ private struct SetupStep: View {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("New tabs start with").font(.ui(size: 13, weight: .semibold))
-                                Text("You can open a tab with \(check.readyAgents.count > 2 ? "any of them" : "the other one") any time, and change this in Settings.")
+                                Text("You can still open a tab with \(check.readyAgents.count > 2 ? "any of them" : "the other one"). Change this any time in Settings.")
                                     .font(.ui(size: 11))
                                     .foregroundStyle(palette.inkMuted)
                             }
@@ -740,7 +740,7 @@ private struct StyleStep: View {
     var body: some View {
         VStack(spacing: 30) {
             StepHeader(title: "How do you like to see \(agentName)?",
-                       detail: "Your agent always runs in a real terminal. You can watch it there, or read the same session as a conversation. Pick what new agent tabs show.",
+                       detail: "Your agent always runs in a real terminal. Watch it there, or read the same session as a chat. Pick what new agent tabs open with.",
                        palette: palette)
                 .staggered(0)
             HStack(spacing: 18) {
@@ -748,7 +748,7 @@ private struct StyleStep: View {
                     TerminalPreview()
                 }
                 .staggered(1)
-                option(chat: true, title: "Chat", detail: "The same session as a conversation, with cards for edits and questions.") {
+                option(chat: true, title: "Chat", detail: "The same session as a chat, with cards for edits and questions.") {
                     ChatPreview(palette: palette)
                 }
                 .staggered(2)
@@ -874,7 +874,7 @@ private struct ThemeStep: View {
         let palette = theme.chatPalette
         VStack(spacing: 22) {
             StepHeader(title: "Make it yours",
-                       detail: "Use your Ghostty theme, so the sidebars, chat, and diffs look like part of your terminal, or pick one of Workbench's own themes for a light and a dark look.",
+                       detail: "Match your Ghostty theme so the sidebars, chat, and diffs look like your terminal. Or pick a Workbench theme for light mode and one for dark.",
                        palette: palette)
                 .staggered(0)
             WindowPreview(palette: palette, panel: theme.panel)
@@ -981,7 +981,7 @@ private struct ProjectsStep: View {
         VStack(spacing: 26) {
             StepHeader(title: "Add your projects",
                        detail: suggestions?.isEmpty == false
-                           ? "These are folders you've already used a coding agent in, newest first. Pick the ones you want in your sidebar."
+                           ? "Folders you've already used a coding agent in, newest first. Pick the ones you want in your sidebar."
                            : "Choose the folders you work in. Each one gets its own agent tabs, terminals, and changes.",
                        palette: palette)
                 .staggered(0)
@@ -1155,7 +1155,7 @@ private struct PhoneStep: View {
                     Text("Take \(agentName) with you")
                         .font(Brand.display(size: 34, weight: 600))
                         .tracking(Brand.displayTracking(size: 34))
-                    Text("Workbench for iPhone shows every session as a chat. Answer your agent's questions, allow a command, or send a follow-up from the couch, and get a notification when it needs you.")
+                    Text("Workbench for iPhone shows every session as a chat. Answer questions, allow commands, and send follow-ups from the couch. You'll get a notification when your agent needs you.")
                         .font(.ui(size: 14))
                         .foregroundStyle(palette.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1188,7 +1188,7 @@ private struct PhoneStep: View {
 
     @ViewBuilder private var pairing: some View {
         if !companion.isEnabled {
-            Text("At home it connects over your Wi-Fi, and away from home over Tailscale. Both are just your own devices talking to each other. If you'd rather not set up Tailscale, the optional Workbench relay reaches your Mac from anywhere, encrypted so the relay can't read it. You can do this later in Settings > Remote Access.")
+            Text("At home your iPhone connects over Wi-Fi, and away from home over Tailscale. Either way, it's only your own devices talking to each other. If you'd rather not set up Tailscale, the optional Workbench relay reaches your Mac from anywhere, encrypted so the relay can't read it. You can set this up later in Settings > Remote Access.")
                 .font(.ui(size: 12))
                 .foregroundStyle(palette.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1364,7 +1364,7 @@ private struct DoneStep: View {
                 .shadow(color: Brand.textShadow.opacity(0.8), radius: 8, y: 1)
                 .padding(.top, 22)
                 .staggered(1, unhurried: true)
-            Text("A few keys worth knowing:")
+            Text("A few shortcuts worth knowing:")
                 .font(.ui(size: 15))
                 .foregroundStyle(Brand.inkSoft)
                 .shadow(color: Brand.textShadow, radius: 5, y: 1)

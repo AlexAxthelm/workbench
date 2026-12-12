@@ -125,7 +125,7 @@ struct PhoneWelcome<Pair: View>: View {
                     .minimumScaleFactor(0.8)
                     .padding(.horizontal, 24)
                     .padding(.top, 28)
-                Text("Your coding agent sessions, in your pocket. Keep things moving while your agent works on your Mac.")
+                Text("Your coding agents, in your pocket. Keep things moving while they work on your Mac.")
                     .font(.body)
                     .foregroundStyle(Brand.inkSoft)
                     .multilineTextAlignment(.center)
@@ -155,10 +155,10 @@ struct PhoneWelcome<Pair: View>: View {
                               detail: "Pick an option, allow a command, or stop the agent mid-step.")
                     Highlight(symbol: "bell.badge.fill", tint: Brand.sky,
                               title: "Know when it needs you",
-                              detail: "A notification and a Live Activity when your agent finishes or has a question.")
-                    Highlight(symbol: "arrow.triangle.branch", tint: PhoneTheme.done,
-                              title: "Changes and agents",
-                              detail: "Browse diffs and start an agent on its own branch.")
+                              detail: "Get a notification and a Live Activity when your agent finishes or has a question.")
+                    Highlight(symbol: "arrow.triangle.branch", tint: Brand.mint,
+                              title: "Review and hand off",
+                              detail: "Browse the diffs, or start an agent on its own branch.")
                 }
                 Spacer(minLength: footerHeight / 2)
                 Spacer(minLength: footerHeight / 2)
