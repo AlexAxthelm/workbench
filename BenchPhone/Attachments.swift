@@ -68,7 +68,7 @@ struct AttachmentControls: View {
                 .font(.body.weight(.semibold))
                 .foregroundStyle(PhoneTheme.ink)
                 .frame(width: 42, height: 42)
-                .glassEffect(.regular.interactive(), in: .circle)
+                .phonePlate(in: Circle())
         }
         .photosPicker(isPresented: $showsPhotos, selection: $picked, maxSelectionCount: 4, matching: .images)
         .fileImporter(isPresented: $showsFiles, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in

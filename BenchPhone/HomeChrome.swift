@@ -29,8 +29,8 @@ final class HomeUI {
 /// The phone's list of every project, pushed from the menu.
 struct ProjectsListRoute: Hashable {}
 
-/// A round glass button's face: Back, the menu, a session's details.
-struct GlassCircle: View {
+/// A round button's face on a plate: Back, the menu, a session's details.
+struct PlateCircle: View {
     let symbol: String
     var tint: Color = PhoneTheme.ink
     var size: CGFloat = 44
@@ -40,7 +40,7 @@ struct GlassCircle: View {
             .font(.body.weight(.semibold))
             .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .glassEffect(.regular.interactive(), in: .circle)
+            .phonePlate(in: Circle())
             .contentShape(Circle())
     }
 }
@@ -66,7 +66,7 @@ struct HomeHeader: View {
                 }
                 .foregroundStyle(PhoneTheme.ink)
                 .frame(width: 44, height: 44)
-                .glassEffect(.regular.interactive(), in: .circle)
+                .phonePlate(in: Circle())
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -136,7 +136,7 @@ struct UsagePill: View {
                     .padding(.leading, 11)
                     .padding(.trailing, 14)
                     .frame(height: 44)
-                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .phonePlate(in: Capsule())
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -199,7 +199,7 @@ struct HomeBar: View {
         .padding(.leading, 18)
         .padding(.trailing, 8)
         .frame(minHeight: 56)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .phonePlate(in: Capsule())
         .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 8)

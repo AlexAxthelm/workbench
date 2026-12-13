@@ -126,6 +126,19 @@ struct SessionView: View {
         _attachments = State(initialValue: Drafts.load("\(sessionID).attachments") ?? [])
     }
 
+    /// The phone's type sizes, with your messages in the Mac's bubble: a
+    /// soft tint of the accent with the corner tucked in.
+    static let turnStyle: ChatTurnStyle = {
+        var style = ChatTurnStyle.phone
+        style.userBubble = .tail(radius: 20, tailRadius: 6)
+        return style
+    }()
+
+    static let dockCards = DockCardStyle(
+        radius: PhoneTheme.Radius.card, borderWidth: 1,
+        title: .subheadline.weight(.semibold), heading: .body, body: .callout, caption: .caption, action: .body,
+        compactActions: false)
+
     /// How wide the conversation gets on an iPad, so lines stay readable.
     static let column: CGFloat = 760
 
@@ -219,7 +232,7 @@ struct SessionView: View {
                 .padding(.top, 10)
                 .padding(.bottom, 8)
                 .background {
-                    // Text scrolls under the glass; fade it so the note
+                    // Text scrolls under the message box; fade it so the note
                     // above the field stays readable.
                     LinearGradient(colors: [PhoneTheme.canvas.opacity(0), PhoneTheme.canvas], startPoint: .top, endPoint: .init(x: 0.5, y: 0.35))
                         .ignoresSafeArea(edges: .bottom)
@@ -230,6 +243,9 @@ struct SessionView: View {
                 .animation(ChatMotion.dock, value: session?.checklist?.isEmpty ?? true)
                 .animation(ChatMotion.dock, value: session?.pinnedAgents == nil)
                 .animation(ChatMotion.dock, value: client.sideQuestions[sessionID]?.id)
+                // The cards above the message box share the Mac's corners and
+                // thin border, in the phone's type sizes.
+                .environment(\.dockCardStyle, Self.dockCards)
             }
             .background(PhoneTheme.canvas)
             .imageDrop(enabled: session?.canReply ?? false) { attachments += $0 }
@@ -320,6 +336,7 @@ struct SessionView: View {
                              earlier: client.earlierPages[sessionID] ?? .none,
                              loadEarlier: { client.requestEarlier(sessionID: sessionID) })
                 .equatable()
+                .environment(\.chatTurnStyle, Self.turnStyle)
                 // A finished turn lists the files it changed. Tapping one
                 // goes to the project's changes, where its diff is.
                 .environment(\.turnReview, turnReview)
@@ -609,7 +626,7 @@ struct ChangesButton: View {
             .font(.body.weight(.semibold))
             .foregroundStyle(on ? PhoneTheme.accent : PhoneTheme.ink)
             .frame(width: 44, height: 44)
-            .glassEffect(.regular.interactive(), in: .circle)
+            .phonePlate(in: Circle())
             .contentShape(Circle())
     }
 }
@@ -622,7 +639,7 @@ private struct SessionBackButton: View {
 
     var body: some View {
         Button { if let toggleSidebar { toggleSidebar() } else { dismiss() } } label: {
-            GlassCircle(symbol: toggleSidebar == nil ? "chevron.left" : "sidebar.left")
+            PlateCircle(symbol: toggleSidebar == nil ? "chevron.left" : "sidebar.left")
         }
         .buttonStyle(.plain)
         .accessibilityLabel(toggleSidebar == nil ? "Back" : "Show or Hide Projects")
@@ -776,13 +793,13 @@ private struct SessionHeader: View {
             .padding(.leading, 6)
             .padding(.trailing, 16)
             .frame(height: 44)
-            .glassEffect(.regular, in: .capsule)
+            .phonePlate(in: Capsule())
             .accessibilityElement(children: .combine)
             .layoutPriority(1)
             Spacer(minLength: 0)
             if inspector != nil { ChangesButton(project: project) }
             NavigationLink(value: SessionDetailsRoute(projectID: project.id, sessionID: session.id)) {
-                GlassCircle(symbol: "ellipsis")
+                PlateCircle(symbol: "ellipsis")
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Details")
@@ -1181,7 +1198,7 @@ private struct FileSuggestions: View {
             }
         }
         .padding(.vertical, 4)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .phonePlate(in: RoundedRectangle(cornerRadius: 20, style: .continuous), level: .panel)
     }
 }
 
@@ -1348,7 +1365,7 @@ struct ChecklistBar: View {
     }
 }
 
-/// The ⋯ menu as a glass button, for the custom header.
+/// The ⋯ menu as a round button, for the custom header.
 private struct ProjectMenuButton: View {
     @Environment(CompanionClient.self) private var client
     let projectID: UUID
@@ -1559,7 +1576,7 @@ private struct ProjectMenuList: View, Equatable {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(PhoneTheme.ink)
                     .frame(width: 36, height: 36)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .phonePlate(in: Circle())
                     .touchArea(horizontal: 4, vertical: 4)
             }
         }
@@ -1700,7 +1717,7 @@ private struct ComposeBar: View {
                                 .foregroundStyle(PhoneTheme.ink)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
-                                .glassEffect(.regular.interactive(), in: .capsule)
+                                .phonePlate(in: Capsule())
                                 .touchArea(horizontal: 4, vertical: 8)
                         }
                         .buttonStyle(.plain)
@@ -1725,7 +1742,7 @@ private struct ComposeBar: View {
                         .lineLimit(1)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .phonePlate(in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1877,7 +1894,7 @@ private struct ComposeBar: View {
                     sendButton
             }
             .padding(8)
-            // Inside the glass: drawn after it, a border doesn't show.
+            // Inside the plate: drawn after it, a border doesn't show.
             .overlay {
                 if isShellCommand {
                     RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(shellTint.opacity(0.55))
@@ -1885,7 +1902,7 @@ private struct ComposeBar: View {
                     RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(PhoneTheme.accent.opacity(0.55))
                 }
             }
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .phonePlate(in: RoundedRectangle(cornerRadius: 28, style: .continuous), level: .panel)
             .sheet(isPresented: $showsSheet) {
                 ComposerSheet(session: session, switchingModel: switchingModel, mode: mode, setMode: setMode) { action in
                     switch action {
@@ -2263,7 +2280,7 @@ private struct ModelPicker: View {
             effortRow
         }
         .padding(.vertical, 4)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .phonePlate(in: RoundedRectangle(cornerRadius: 20, style: .continuous), level: .panel)
     }
 
     /// Effort, as five steps to tap. A tap sets it right away.
@@ -2301,13 +2318,10 @@ private struct ModelPicker: View {
 }
 
 private extension View {
-    /// A glass list above the message box coming and going. Glass can't
-    /// fade (the conversation shows through it until the fade lands), so
-    /// the list grows a little out of the box, in a glass group of its own
-    /// so the glass and what's on it move as one piece.
+    /// A list above the message box coming and going: it grows a little out
+    /// of the box, as the Mac's do.
     func glassList(from corner: UnitPoint = .bottom) -> some View {
-        GlassEffectContainer { self }
-            .transition(ChatMotion.glassList(from: corner))
+        transition(ChatMotion.glassList(from: corner))
     }
 }
 
@@ -2352,7 +2366,7 @@ private struct CommandSuggestions: View {
             }
         }
         .padding(.vertical, 4)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .phonePlate(in: RoundedRectangle(cornerRadius: 20, style: .continuous), level: .panel)
     }
 }
 

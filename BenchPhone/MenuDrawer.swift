@@ -247,7 +247,7 @@ struct MenuContent: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: 4)
             Button { home.afterMenu { home.showsSettings = true } } label: {
-                GlassCircle(symbol: "gearshape")
+                PlateCircle(symbol: "gearshape")
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")

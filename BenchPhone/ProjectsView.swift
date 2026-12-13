@@ -463,7 +463,7 @@ struct BoardList: View {
     /// The iPad's list of projects has no bar of its own to go back from.
     private var projectsHeader: some View {
         HStack(spacing: 12) {
-            Button { home.showsProjects = false } label: { GlassCircle(symbol: "chevron.left") }
+            Button { home.showsProjects = false } label: { PlateCircle(symbol: "chevron.left") }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Back to Sessions")
             Text("Projects")
