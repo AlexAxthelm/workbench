@@ -183,6 +183,7 @@ final class ChatListController: UIViewController, UICollectionViewDelegate {
     func update(turns new: [TranscriptTurn], liveID: String?, environment: ChatEnvironment, hasMore: Bool, footer: AnyView?) {
         let oldOrder = order
         let oldTurns = turns
+        let hadFooter = self.footer != nil
         let liveChanged = liveID != self.liveID
         let oldLive = self.liveID
         let old = self.environment
@@ -218,7 +219,10 @@ final class ChatListController: UIViewController, UICollectionViewDelegate {
         if old?.queueActions != environment.queueActions {
             for id in order where turns[id]?.isQueued == true && !changed.contains(id) { changed.append(id) }
         }
-        snapshot.reconfigureItems(changed.map { .turn($0) } + (footer != nil && oldOrder == order ? [.footer] : []))
+        // The footer is redrawn every time it stays, even when turns were
+        // added above it. Otherwise it keeps what it showed first, and a
+        // reply that has since landed stays stuck at the bottom.
+        snapshot.reconfigureItems(changed.map { .turn($0) } + (footer != nil && hadFooter ? [.footer] : []))
 
         // Earlier messages arrived above: keep what's on screen still.
         let prepended = !oldOrder.isEmpty && order.count > oldOrder.count && order.last == oldOrder.last && order.first != oldOrder.first
