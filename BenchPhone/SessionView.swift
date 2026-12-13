@@ -815,10 +815,6 @@ private struct SessionHeader: View {
                     .lineLimit(1)
                 }
                 bypassPill(compact: true, bare: true)
-                if let tokens = session.contextTokens, let window = session.contextWindow {
-                    ContextRing(tokens: tokens, window: window)
-                        .padding(.leading, 2)
-                }
             }
             .padding(.leading, 6)
             .padding(.trailing, 16)
@@ -828,11 +824,8 @@ private struct SessionHeader: View {
             .layoutPriority(1)
             Spacer(minLength: 0)
             if inspector != nil { ChangesButton(project: project) }
-            NavigationLink(value: SessionDetailsRoute(projectID: project.id, sessionID: session.id)) {
-                PlateCircle(symbol: "ellipsis")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Details")
+            // The Mac's session menu. Details is the first thing in it.
+            ProjectMenuButton(projectID: project.id, session: session)
         }
         .padding(.horizontal, 12)
         .padding(.top, 6)
@@ -1316,7 +1309,10 @@ private struct ProjectMenuButton: View {
     /// back to the top, so the menu redraws only when this changes.
     private var menuModel: ProjectMenuModel {
         ProjectMenuModel(
+            sessionID: session.id,
             canRunCommand: session.canRunCommand,
+            canStop: client.canInterrupt && session.activity == .working,
+            canBrowseFiles: client.canBrowseFiles,
             agentName: session.agentTitle,
             quickCommands: session.agentCatalog.quickCommands,
             canListArtifacts: client.canListArtifacts,
@@ -1366,6 +1362,8 @@ private struct ProjectMenuButton: View {
         switch request {
         case .command(let command):
             if command.confirmation != nil { confirming = command } else { run(command) }
+        case .stop:
+            client.interrupt(sessionID: session.id)
         case .artifacts:
             showsArtifacts = true
         case .runShortcut(let id):
@@ -1386,7 +1384,11 @@ private struct ProjectMenuButton: View {
 }
 
 private struct ProjectMenuModel: Equatable {
+    var sessionID: UUID
     var canRunCommand: Bool
+    /// True while the agent works and can be stopped from here.
+    var canStop: Bool
+    var canBrowseFiles: Bool
     /// What to call the session's agent, and its quick commands.
     var agentName: String
     var quickCommands: [QuickCommand]
@@ -1403,6 +1405,7 @@ private struct ProjectMenuModel: Equatable {
 
 private enum ProjectMenuRequest {
     case command(QuickCommand)
+    case stop
     case artifacts
     case runShortcut(String)
     case stopShortcut(String)
@@ -1428,10 +1431,16 @@ private struct ProjectMenuList: View, Equatable {
 
     var body: some View {
         Menu {
+            NavigationLink(value: SessionDetailsRoute(projectID: projectID, sessionID: model.sessionID)) {
+                Label("Session Details", systemImage: "info.circle")
+            }
             Section(model.canRunCommand ? model.agentName : "\(model.agentName) (once it finishes)") {
                 ForEach(model.quickCommands) { command in
                     Button(command.title, systemImage: command.symbol) { perform(.command(command)) }
                         .disabled(!model.canRunCommand)
+                }
+                if model.canStop {
+                    Button("Stop", systemImage: "stop.circle", role: .destructive) { perform(.stop) }
                 }
             }
             if model.canListArtifacts, inspector == nil {
@@ -1444,6 +1453,11 @@ private struct ProjectMenuList: View, Equatable {
                 if inspector == nil {
                     NavigationLink(value: ChangesRoute(projectID: projectID)) {
                         Label("Changes", systemImage: "plus.forwardslash.minus")
+                    }
+                }
+                if model.canBrowseFiles, inspector == nil {
+                    NavigationLink(value: FilesRoute(projectID: projectID)) {
+                        Label("Files", systemImage: "folder")
                     }
                 }
                 NavigationLink(value: PastSessionsRoute(projectID: projectID)) {
@@ -1491,7 +1505,7 @@ private struct ProjectMenuList: View, Equatable {
                 Image(systemName: "ellipsis")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(PhoneTheme.ink)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 44, height: 44)
                     .phonePlate(in: Circle())
                     .touchArea(horizontal: 4, vertical: 4)
             }
@@ -1704,6 +1718,11 @@ private struct ComposeBar: View {
                 HStack(spacing: 6) {
                     plusButton
                     if showsPills { pills } else { Spacer(minLength: 0) }
+                    // How full the context is, beside Send as on the Mac.
+                    if let tokens = session.contextTokens, let window = session.contextWindow, window > 0 {
+                        ContextRing(tokens: tokens, window: window)
+                            .padding(.horizontal, 4)
+                    }
                     sendButton
                 }
             }
