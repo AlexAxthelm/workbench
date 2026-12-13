@@ -193,7 +193,7 @@ struct SessionScreen: View {
                 // message: the conversation never shows it.
                 if text.hasPrefix("/"), !text.contains("\n") { return false }
                 // Shown until the conversation has it.
-                return Date.now.timeIntervalSince(delivery.created) < 60 && !chat.messages.suffix(6).contains { $0.role == .user && $0.text == text }
+                return Date.now.timeIntervalSince(delivery.created) < 60 && !delivery.landed(in: chat.messages)
             }
             return true
         }

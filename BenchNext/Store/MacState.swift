@@ -25,6 +25,26 @@ struct Delivery: Identifiable, Equatable {
     var text: String?
     var state: State
     var created: Date
+    /// Pictures or files went with it, so the conversation's copy carries
+    /// them and may not read the same as what was typed.
+    var hasAttachments = false
+
+    /// True once the conversation shows this as yours, sent around when
+    /// this was. It looks through the whole conversation, not just the last
+    /// few messages: Claude's steps after it would push it out of view, and
+    /// the reply would show a second time under them. The two minutes of
+    /// slack cover the Mac's clock being off from the phone's.
+    func landed(in messages: [TranscriptMessage]) -> Bool {
+        guard let text else { return false }
+        let since = created.addingTimeInterval(-120)
+        return messages.contains { message in
+            guard message.role == .user, (message.at ?? .distantFuture) >= since else { return false }
+            if message.text == text { return true }
+            // With attachments, the words the Mac added (or none at all,
+            // shown as "2 attached") don't have to match.
+            return hasAttachments && (!message.images.isEmpty || message.text.contains(text))
+        }
+    }
 }
 
 /// One conversation as the phone holds it, loaded when it's opened.
@@ -143,11 +163,13 @@ final class MacState: Identifiable, SyncStore {
         for stored in database.commands(since: .now.addingTimeInterval(-86_400)) where stored.mac == pairing.id {
             if let receipt = stored.receipt {
                 deliveries[stored.command.id] = Delivery(id: stored.command.id, chat: stored.chat, text: stored.command.text,
-                                                         state: receipt.deliveryState, created: stored.created)
+                                                         state: receipt.deliveryState, created: stored.created,
+                                                         hasAttachments: stored.command.hasAttachments)
             } else {
                 pending[stored.command.id] = stored.command
                 deliveries[stored.command.id] = Delivery(id: stored.command.id, chat: stored.chat, text: stored.command.text,
-                                                         state: .waiting, created: stored.created)
+                                                         state: .waiting, created: stored.created,
+                                                         hasAttachments: stored.command.hasAttachments)
             }
         }
         connection.onMessage = { [weak self] message in self?.receive(message) }
@@ -292,7 +314,8 @@ final class MacState: Identifiable, SyncStore {
     func perform(_ body: SyncCommandBody, chat: UUID? = nil, text: String? = nil) -> String {
         let command = SyncCommand(id: UUID().uuidString, body: body)
         pending[command.id] = command
-        deliveries[command.id] = Delivery(id: command.id, chat: chat, text: text ?? command.text, state: .waiting, created: .now)
+        deliveries[command.id] = Delivery(id: command.id, chat: chat, text: text ?? command.text, state: .waiting, created: .now,
+                                          hasAttachments: command.hasAttachments)
         database.save(command, mac: id, chat: chat)
         connection.session.flush()
         if isConnected, var delivery = deliveries[command.id] {
@@ -414,5 +437,10 @@ extension SyncCommand {
         case .message(.reply(_, let text)), .message(.replyWithAttachments(_, let text, _)): text
         default: nil
         }
+    }
+
+    var hasAttachments: Bool {
+        if case .message(.replyWithAttachments) = body { return true }
+        return false
     }
 }
