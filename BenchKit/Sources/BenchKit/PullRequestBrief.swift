@@ -248,7 +248,7 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
     /// a file comes in the diff doesn't decide whether it's read.
     public static func input(title: String, branch: String?, base: String?, commits: [String], diff: String,
                              request: Request? = nil, earlier: [Concern] = [],
-                             budget: Int = 240_000, perFile: Int = 30_000) -> Input {
+                             budget: Int = 240_000, perFile: Int = 80_000) -> Input {
         var result = Input(text: "")
         var listing: [String] = []
         var shown: [FileDiff] = []
