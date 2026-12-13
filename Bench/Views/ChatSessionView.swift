@@ -1943,6 +1943,10 @@ private struct Composer: View {
         let stopper = $stopper
         let sideQuestionCloser = $sideQuestionCloser
         pasteMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [focused = $focused] event in
+            // A sheet over the chat (New Agent, ...) has the keyboard, even
+            // though this box still counts as focused underneath it. Its keys
+            // are the sheet's, so a pasted picture doesn't land here.
+            if event.window?.isSheet == true { return event }
             let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             // While dictating: Space (with the key held) goes hands-free,
             // and Escape throws the recording away.
