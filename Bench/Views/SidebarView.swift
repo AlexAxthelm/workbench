@@ -1428,7 +1428,7 @@ struct FinishedDetail: View {
         VStack(alignment: .leading, spacing: 2) {
             if let at {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    pill
+                    pill.padding(.vertical, -TicketPill.padding)
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         Text("Finished " + Self.ago(at, now: context.date))
                             .foregroundStyle(.tertiary)

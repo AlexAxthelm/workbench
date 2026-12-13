@@ -83,6 +83,22 @@ struct GitHubLinkTests {
         #expect(try JSONDecoder().decode(Project.self, from: saved).github == project.github)
     }
 
+    @Test func aLinkSavedBeforeTitlesWereKeptStillLoads() throws {
+        let old = Data(#"{"id":"11111111-1111-4111-8111-111111111111","path":"/tmp/acme","tabs":[],"github":{"kind":"issue","number":41,"url":"https://github.com/o/r/issues/41"},"linear":{"identifier":"ENG-412","url":"https://linear.app/acme/issue/ENG-412/x"}}"#.utf8)
+        let project = try JSONDecoder().decode(Project.self, from: old)
+        #expect(project.github?.number == 41)
+        #expect(project.github?.title == nil)
+        #expect(project.linear?.identifier == "ENG-412")
+        #expect(project.linear?.title == nil)
+    }
+
+    @Test func aLinkKeepsItsTitle() throws {
+        var project = Project(path: "/tmp/acme/fix-41")
+        project.github = GitHubLink(kind: .issue, number: 41, url: URL(string: "https://github.com/o/r/issues/41")!, title: "Timer keeps running")
+        let back = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(project))
+        #expect(back.github?.title == "Timer keeps running")
+    }
+
     @Test func projectsSavedBeforeGitHubStillLoad() throws {
         let old = Data(#"{"id":"11111111-1111-4111-8111-111111111111","path":"/tmp/acme","tabs":[]}"#.utf8)
         #expect(try JSONDecoder().decode(Project.self, from: old).github == nil)

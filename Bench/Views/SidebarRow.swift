@@ -412,7 +412,9 @@ struct SidebarRowBody: View {
     private func pillLine<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         if let pill = detailPill {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                pill
+                // Taller than the text beside it by its own padding,
+                // which mustn't make the row taller than one without.
+                pill.padding(.vertical, -TicketPill.padding)
                 content()
             }
         } else {

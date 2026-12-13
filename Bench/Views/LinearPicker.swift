@@ -120,6 +120,8 @@ struct TicketPill: View {
     var open: (() -> Void)?
     /// The room on each side of the ticket inside the pill.
     static let inset: CGFloat = 6
+    /// The room above and below it.
+    static let padding: CGFloat = 1.5
 
     var body: some View {
         Button { open?() } label: {
@@ -128,7 +130,7 @@ struct TicketPill: View {
                 .font(.ui(size: Theme.TypeScale.meta, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, Self.inset)
-                .padding(.vertical, 1.5)
+                .padding(.vertical, Self.padding)
                 .background(Color.primary.opacity(0.08), in: Capsule())
                 .contentShape(Capsule())
         }
