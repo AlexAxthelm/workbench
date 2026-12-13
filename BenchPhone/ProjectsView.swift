@@ -132,9 +132,6 @@ struct ProjectsView: View {
         .environment(\.isSplitLayout, isSplit)
         .environment(home)
         .tint(PhoneTheme.ink)
-        .sheet(isPresented: $home.showsDay) {
-            DayView()
-        }
         .sheet(isPresented: $home.showsSettings) {
             PhoneSettings()
         }
@@ -179,7 +176,7 @@ struct ProjectsView: View {
             }
             try? await Task.sleep(for: .seconds(1.5))
             switch env["BENCH_OPEN_SCREEN"] {
-            case "day": home.showsDay = true
+            case "day": navigator.openOverview(isSplit: isSplit)
             case "menu": home.menuShown = true
             case "usage": home.showsUsage = true
             case "projects":
@@ -223,10 +220,15 @@ struct ProjectsView: View {
             ProjectScreen(projectID: id, sessionID: navigator.selectedSession, newTab: navigator.newTabFor == id)
                 .id(id)
         } else {
-            EmptyStateScaffold(title: "Pick a session", message: "Choose a session to see what your agent is up to.") {
-                ProjectsEmptyIllustration(appeared: $0)
+            // Nothing picked: the Overview, as the Mac shows.
+            if client.canShowDay {
+                DayView(inSheet: false)
+            } else {
+                EmptyStateScaffold(title: "Pick a session", message: "Choose a session to see what your agent is up to.") {
+                    ProjectsEmptyIllustration(appeared: $0)
+                }
+                    .background(PhoneTheme.canvas)
             }
-                .background(PhoneTheme.canvas)
         }
     }
 }
@@ -434,7 +436,7 @@ struct BoardList: View {
                     // As on the Mac: Overview first, then every project in
                     // its section, a busy one as a card saying what's up.
                     if mode == .home, !saved, query.isEmpty, !board.isEmpty {
-                        OverviewRow { home.showsDay = true }
+                        OverviewRow { navigator.openOverview(isSplit: isSplit) }
                             .bannerRow()
                     }
                     quietSection(board)
@@ -1504,6 +1506,7 @@ extension View {
         navigationDestination(for: UUID.self) { ProjectScreen(projectID: $0) }
             .navigationDestination(for: SessionRoute.self) { SessionView(projectID: $0.projectID, sessionID: $0.sessionID).id($0.sessionID) }
             .navigationDestination(for: NewTabRoute.self) { ProjectScreen(projectID: $0.projectID, newTab: true) }
+            .navigationDestination(for: OverviewRoute.self) { _ in DayView(inSheet: false) }
             .navigationDestination(for: ChangesRoute.self) { ChangesView(projectID: $0.projectID) }
             .navigationDestination(for: DiffRoute.self) { DiffScreen(projectID: $0.projectID, change: $0.change) }
             .navigationDestination(for: CommitRoute.self) { CommitScreen(route: $0) }

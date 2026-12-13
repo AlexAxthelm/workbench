@@ -10,7 +10,6 @@ final class HomeUI {
     var menuShown = false
     var showsSettings = false
     var showsUsage = false
-    var showsDay = false
     /// On an iPad the sidebar swaps to the list of every project in
     /// place. A phone pushes it instead.
     var showsProjects = false

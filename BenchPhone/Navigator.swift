@@ -53,6 +53,22 @@ final class Navigator {
         inspectorDepth = nil
     }
 
+    /// Opens the Overview: pushed on a phone, and on an iPad what the
+    /// main area shows with no project picked, as on the Mac.
+    func openOverview(isSplit: Bool) {
+        if isSplit {
+            selected = nil
+            selectedSession = nil
+            newTabFor = nil
+            detailPath = NavigationPath()
+            inspectorDepth = nil
+            return
+        }
+        var path = NavigationPath()
+        path.append(OverviewRoute())
+        self.path = path
+    }
+
     /// Opens a project's New Tab page, beside its tabs: on the phone's
     /// stack it takes the open tab's place, as switching tabs does.
     func newTab(projectID: UUID, isSplit: Bool) {

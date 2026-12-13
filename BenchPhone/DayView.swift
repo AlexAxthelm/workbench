@@ -1,10 +1,17 @@
 import BenchKit
 import SwiftUI
 
-/// The day your Mac's agents have had: a few totals, a timeline with a row
-/// per project, the latest news, and where the time went. The Mac reads it
-/// from its session files and sends it over.
+/// The phone's place on the stack for the Overview.
+struct OverviewRoute: Hashable {}
+
+/// The Mac's Overview: what's going on right now, then the day your Mac's
+/// agents have had (a few totals, a timeline with a row per project, the
+/// latest news, and where the time went). The Mac reads the day from its
+/// session files and sends it over.
 struct DayView: View {
+    /// In a sheet of its own, with Done. Otherwise it's a screen on the
+    /// stack, or the iPad's main area with no project picked.
+    var inSheet = true
     @Environment(CompanionClient.self) private var client
     @Environment(Navigator.self) private var navigator
     @Environment(\.dismiss) private var dismiss
@@ -17,9 +24,50 @@ struct DayView: View {
     private var day: CompanionDay? { client.days[daysBack] }
 
     var body: some View {
-        NavigationStack {
+        if inSheet {
+            NavigationStack {
+                content
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                    }
+            }
+        } else {
+            content
+        }
+    }
+
+    /// The projects with something going on, the ones that need you
+    /// first, as the list's cards.
+    private var busy: [CompanionProject] {
+        let projects = client.snapshot?.projects ?? []
+        return projects.enumerated()
+            .compactMap { index, project in project.leadSession.map { (project, $0.urgency, index) } }
+            .sorted { ($0.1, $0.2) < ($1.1, $1.2) }
+            .map(\.0)
+    }
+
+    @ViewBuilder
+    private var rightNow: some View {
+        let busy = busy
+        if !busy.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                heading("Right now")
+                ForEach(busy) { project in
+                    ProjectCard(project: project, icon: client.icons[project.parentID ?? project.id],
+                                selected: false, nested: false,
+                                canAnswer: !client.isShowingSaved && client.status == .connected) { session in
+                        if inSheet { dismiss() }
+                        navigator.open(projectID: project.id, sessionID: session.id)
+                    }
+                }
+            }
+        }
+    }
+
+    private var content: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    rightNow
                     Picker("Day", selection: $daysBack) {
                         Text("Today").tag(0)
                         Text("Yesterday").tag(1)
@@ -35,15 +83,17 @@ struct DayView: View {
                     }
                 }
                 .padding(16)
+                // On an iPad it stays a comfortable column.
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
             .background(PhoneTheme.canvas)
             .navigationTitle("Overview")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: inSheet ? .topBarLeading : .topBarTrailing) {
                     Button("How this is counted", systemImage: "info.circle") { showsExplanation = true }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .sheet(isPresented: $showsExplanation) { DayExplanation() }
             .task(id: daysBack) {
@@ -52,7 +102,6 @@ struct DayView: View {
                     try? await Task.sleep(for: .seconds(20))
                 }
             }
-        }
     }
 
     private var quiet: some View {
@@ -430,7 +479,7 @@ struct DayView: View {
     private func open(_ row: CompanionDay.Row) {
         // Only projects still on the Mac's list can be opened.
         guard client.snapshot?.projects.contains(where: { $0.id == row.id }) == true else { return }
-        dismiss()
+        if inSheet { dismiss() }
         navigator.open(projectID: row.id, sessionID: nil)
     }
 }

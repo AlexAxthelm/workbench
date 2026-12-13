@@ -148,8 +148,8 @@ struct MenuContent: View {
                         }
                     }
                     if client.canShowDay {
-                        MenuRow(symbol: "chart.bar.xaxis", title: "Today") {
-                            home.afterMenu { home.showsDay = true }
+                        MenuRow(symbol: "square.grid.2x2", title: "Overview") {
+                            home.afterMenu { navigator.openOverview(isSplit: isSplit) }
                         }
                     }
                     if client.canSendTasks, !client.isShowingSaved {
