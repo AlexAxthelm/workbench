@@ -5,8 +5,6 @@
   version.py set 0.3 7        sets them
   version.py --phone get      the same for the iPhone app and its extensions
   version.py --phone set 0.1.0 4
-  version.py --next get       the same for the new iPhone app and its widgets
-  version.py --next set 2.0 3
 """
 import re
 import sys
@@ -15,8 +13,6 @@ args = sys.argv[1:]
 which = "mac"
 if args[:1] == ["--phone"]:
     which, args = "phone", args[1:]
-elif args[:1] == ["--next"]:
-    which, args = "next", args[1:]
 
 PATH = "project.yml"
 text = open(PATH).read()
@@ -25,7 +21,6 @@ text = open(PATH).read()
 # its name to the next target's (or the end of the file).
 TARGETS = {
     "phone": ["BenchPhone", "BenchPhoneNotifications", "BenchPhoneWidgets"],
-    "next": ["BenchNext", "BenchNextWidgets"],
 }
 
 
