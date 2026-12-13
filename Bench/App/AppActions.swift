@@ -125,6 +125,69 @@ struct AppActions {
 
     var canToggleChat: Bool { store.selectedProject?.selectedTab?.kind == .agent }
 
+    /// Where ⌘I puts the cursor: a Claude tab of the project on screen, or
+    /// a chat on another Mac.
+    private enum ComposerTarget {
+        case local(project: Project, tab: TabRecord)
+        case remote(session: UUID)
+    }
+
+    /// The chat ⌘I goes to. Nil when none is on screen: a page (Overview,
+    /// Settings), the start page, or a tab that isn't Claude's.
+    private func composerTarget(macs: RemoteMacs) -> ComposerTarget? {
+        guard !store.showsPage else { return nil }
+        if let remote = store.selectedRemote {
+            // The tab the remote project shows: the one last opened, or
+            // its first session when none has been picked yet.
+            let sessions = macs.client(for: remote.host)?.snapshot?.projects.first { $0.id == remote.projectID }?.sessions ?? []
+            switch macs.openTabs[RemoteMacs.key(host: remote.host, projectID: remote.projectID)] {
+            case .session(let id): return sessions.contains { $0.id == id } ? .remote(session: id) : nil
+            case nil: return sessions.first.map { .remote(session: $0.id) }
+            default: return nil
+            }
+        }
+        guard let project = store.selectedProject, !store.showsStartPage(project),
+              let tab = project.selectedTab else { return nil }
+        if canShowChat(tab) { return .local(project: project, tab: tab) }
+        // From the other pane of a split (a shell, a browser page), it
+        // goes to the chat beside it.
+        if let partnerID = project.partner(of: tab.id), let partner = project.tabs.first(where: { $0.id == partnerID }),
+           partner.showsChat == true, canShowChat(partner) {
+            return .local(project: project, tab: partner)
+        }
+        return nil
+    }
+
+    /// Whether a tab can be shown as a chat: Claude's, running on this Mac.
+    private func canShowChat(_ tab: TabRecord) -> Bool {
+        tab.kind == .agent && terminals.existingSession(tab.id)?.remoteHost == nil
+    }
+
+    /// Puts the cursor in the message box of the chat on screen. A tab
+    /// showing its terminal turns to the chat first, which takes the
+    /// cursor by itself. A chat already on screen is asked for it with
+    /// `.focusComposer`, since its cursor may have gone elsewhere, like
+    /// the sidebar. A chat in the other pane of a split becomes the
+    /// current tab, and takes the cursor as the keys arrive.
+    func focusComposer(macs: RemoteMacs) {
+        switch composerTarget(macs: macs) {
+        case .remote(let session):
+            NotificationCenter.default.post(name: .focusComposer, object: nil, userInfo: [ComposerFocus.tabsKey: [session]])
+        case .local(let project, let tab):
+            if project.selectedTab?.id != tab.id {
+                store.selectTab(tab.id, in: project.id)
+            } else if tab.showsChat != true {
+                toggleChat()
+                return
+            }
+            NotificationCenter.default.post(name: .focusComposer, object: nil, userInfo: [ComposerFocus.tabsKey: [tab.id]])
+        case nil:
+            break
+        }
+    }
+
+    func canFocusComposer(macs: RemoteMacs) -> Bool { composerTarget(macs: macs) != nil }
+
     /// The Claude tab on screen that's working: the current tab, or the
     /// other half of its split.
     private var workingClaudeTab: UUID? {
@@ -302,6 +365,10 @@ struct AppActions {
                                             shortcut: "⌘T", keywords: ["page", "start", "recent"]) { newTab() })
             actions.append(CommandBarAction(id: "new-claude-tab", title: "New \(Agents.standard.name) Tab", symbol: "sparkle",
                                             keywords: ["session", "start"]) { newTab(.agent) })
+            if canFocusComposer(macs: macs) {
+                actions.append(CommandBarAction(id: "focus-message-box", title: "Focus Message Box", symbol: "square.and.pencil",
+                                                shortcut: "⌘I", keywords: ["chat", "type", "compose", "cursor"]) { focusComposer(macs: macs) })
+            }
             actions.append(CommandBarAction(id: "new-shell-tab", title: "New Shell Tab", symbol: "terminal",
                                             shortcut: "⇧⌘T", keywords: ["terminal"]) { newTab(.shell) })
             if canOpenBrowserTab {
@@ -363,6 +430,20 @@ struct AppActions {
                                         shortcut: "⌘,", keywords: ["preferences"]) { openSettings() })
         return actions
     }
+}
+
+extension Notification.Name {
+    /// ⌘I: asks the message boxes of the named tabs for the cursor.
+    /// Posted rather than called, because the chats live in views of
+    /// their own (kept ones outside the pane hierarchy), which the menu
+    /// can't reach.
+    static let focusComposer = Notification.Name("BenchFocusComposer")
+}
+
+/// The user info key naming the tabs whose message box should take the
+/// cursor: an array of tab IDs.
+enum ComposerFocus {
+    static let tabsKey = "tabs"
 }
 
 /// One action row in the command bar.

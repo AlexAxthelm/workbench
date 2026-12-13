@@ -1664,6 +1664,13 @@ private struct Composer: View {
                     .onChange(of: pictureClosings) {
                         Task { await takeFocus() }
                     }
+                    // ⌘I: the cursor back in the box, on request from the
+                    // menu or the command bar.
+                    .onReceive(NotificationCenter.default.publisher(for: .focusComposer)) { note in
+                        guard let tabs = note.userInfo?[ComposerFocus.tabsKey] as? [UUID],
+                              tabs.contains(session.id) else { return }
+                        Task { await takeFocus() }
+                    }
                     // Past eight lines the box scrolls. Fade whichever edge has
                     // more text past it, so it's clear there's more.
                     .background(ScrollEdgesWatcher(text: draft, isFocused: focused, caret: NSColor(isShellCommand ? shellTint : palette.ink), report: { edges in
