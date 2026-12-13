@@ -340,6 +340,11 @@ struct TalkButton: View {
             .accessibilityAction(named: dictation.isListening ? "Stop listening" : "Start listening") {
                 if dictation.isListening { dictation.stop() } else { willStart(); dictation.start() }
             }
+            .alert("Can't listen", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(dictation.problem ?? "")
+            }
     }
 }
 
@@ -354,22 +359,30 @@ final class Dictation {
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
 
+    /// True from the press until the finger lifts. Asking for permission
+    /// takes a while the first time, and by then the hold may be over.
+    @ObservationIgnored private var isHeld = false
+
     func start() {
-        guard !isListening else { return }
+        guard !isListening, !isHeld else { return }
+        isHeld = true
+        problem = nil
         Task {
-            let speech = await withCheckedContinuation { continuation in
-                SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
-            }
-            guard speech == .authorized, await AVAudioApplication.requestRecordPermission() else {
-                problem = "Allow the microphone and speech recognition in Settings to talk to Workbench."
+            guard await Self.speechAllowed(), await AVAudioApplication.requestRecordPermission() else {
+                isHeld = false
+                problem = "Allow the microphone and speech recognition for Workbench in Settings, then try again."
                 return
             }
-            begin()
+            if isHeld { begin() }
         }
     }
 
     private func begin() {
-        guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else { return }
+        guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
+            isHeld = false
+            problem = "Speech recognition isn't available right now."
+            return
+        }
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.record, mode: .measurement, options: .duckOthers)
         try? session.setActive(true, options: .notifyOthersOnDeactivation)
@@ -380,11 +393,24 @@ final class Dictation {
         request.addsPunctuation = true
         let engine = AVAudioEngine()
         let input = engine.inputNode
-        input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
-            request.append(buffer)
+        let format = input.outputFormat(forBus: 0)
+        // No microphone to hear (a call in progress, a simulator without
+        // one): a tap with an empty format raises an exception.
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            problem = "The microphone isn't available right now."
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            return
         }
+        Self.tap(input, format: format, into: request)
         engine.prepare()
-        do { try engine.start() } catch { return }
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            problem = "The microphone isn't available right now."
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            return
+        }
         self.engine = engine
         self.request = request
         text = ""
@@ -400,7 +426,27 @@ final class Dictation {
         }
     }
 
+    // The system calls these two back on its own threads. They're kept
+    // off the main actor, since a closure made on it checks that it's
+    // called there and stops the app when it isn't.
+
+    private nonisolated static func speechAllowed() async -> Bool {
+        await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { @Sendable status in
+                continuation.resume(returning: status == .authorized)
+            }
+        }
+    }
+
+    private nonisolated static func tap(_ input: AVAudioInputNode, format: AVAudioFormat, into request: SFSpeechAudioBufferRecognitionRequest) {
+        nonisolated(unsafe) let request = request
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable buffer, _ in
+            request.append(buffer)
+        }
+    }
+
     func stop() {
+        isHeld = false
         request?.endAudio()
         engine?.stop()
         engine?.inputNode.removeTap(onBus: 0)
