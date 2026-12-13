@@ -54,9 +54,8 @@ struct NextApp: App {
                     .keyboardShortcut("n", modifiers: .command)
             }
             CommandMenu("Go") {
-                Button("Now") { router.tab = .now }.keyboardShortcut("1", modifiers: .command)
-                Button("Projects") { router.tab = .projects }.keyboardShortcut("2", modifiers: .command)
-                Button("Today") { router.tab = .today }.keyboardShortcut("3", modifiers: .command)
+                Button("Projects") { router.tab = .home }.keyboardShortcut("1", modifiers: .command)
+                Button("Today") { router.tab = .today }.keyboardShortcut("2", modifiers: .command)
                 Button("Settings") { router.tab = .settings }.keyboardShortcut(",", modifiers: .command)
                 Button("Search") { router.tab = .search }.keyboardShortcut("f", modifiers: .command)
             }
@@ -111,17 +110,12 @@ struct AppTabs: View {
     var body: some View {
         @Bindable var router = router
         TabView(selection: $router.tab) {
-            Tab("Now", systemImage: "bolt.horizontal.circle", value: AppTab.now) {
-                NavigationStack(path: $router.now) {
-                    NowView().routes()
+            Tab("Projects", systemImage: "square.grid.2x2", value: AppTab.home) {
+                NavigationStack(path: $router.home) {
+                    HomeView().routes()
                 }
             }
             .badge(needsYouCount)
-            Tab("Projects", systemImage: "square.grid.2x2", value: AppTab.projects) {
-                NavigationStack(path: $router.projects) {
-                    ProjectsView().routes()
-                }
-            }
             Tab("Today", systemImage: "calendar.day.timeline.left", value: AppTab.today) {
                 NavigationStack(path: $router.today) {
                     TodayView().routes()

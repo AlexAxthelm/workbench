@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 enum AppTab: String, Hashable, Codable {
-    case now, projects, today, settings, search
+    case home, today, settings, search
 }
 
 /// Every screen that can be pushed, by what it shows rather than how it
@@ -25,17 +25,15 @@ enum Route: Hashable, Codable {
 @MainActor
 @Observable
 final class Router {
-    var tab: AppTab = .now { didSet { save() } }
-    var now: [Route] = [] { didSet { save() } }
-    var projects: [Route] = [] { didSet { save() } }
+    var tab: AppTab = .home { didSet { save() } }
+    var home: [Route] = [] { didSet { save() } }
     var today: [Route] = [] { didSet { save() } }
     var settings: [Route] = []
     var search: [Route] = []
     /// The open tab's navigation path.
     var currentPath: [Route] {
         switch tab {
-        case .now: now
-        case .projects: projects
+        case .home: home
         case .today: today
         case .settings: settings
         case .search: search
@@ -61,8 +59,7 @@ final class Router {
 
     private struct Saved: Codable {
         var tab: AppTab
-        var now: [Route]
-        var projects: [Route]
+        var home: [Route]
         var today: [Route]
     }
 
@@ -72,8 +69,7 @@ final class Router {
         restoring = true
         if let data = UserDefaults.standard.data(forKey: "router"), let saved = try? JSONDecoder().decode(Saved.self, from: data) {
             tab = saved.tab
-            now = saved.now
-            projects = saved.projects
+            home = saved.home
             today = saved.today
         }
         restoring = false
@@ -81,25 +77,33 @@ final class Router {
 
     private func save() {
         guard !restoring else { return }
-        let saved = Saved(tab: tab == .search || tab == .settings ? .now : tab, now: now, projects: projects, today: today)
+        let saved = Saved(tab: tab == .search || tab == .settings ? .home : tab, home: home, today: today)
         UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: "router")
     }
 
-    /// Shows a screen: on top of the current tab, or from the Now tab when
-    /// it comes from outside the app.
+    /// Shows a screen: on top of the current tab, or from the Projects tab
+    /// when it comes from outside the app.
     func open(_ route: Route, fromOutside: Bool = false) {
         if fromOutside || tab == .settings || tab == .search {
-            tab = .now
-            now = [route]
+            tab = .home
+            home = [route]
             return
         }
         switch tab {
-        case .now: now.append(route)
-        case .projects: projects.append(route)
+        case .home: home.append(route)
         case .today: today.append(route)
         case .settings: settings.append(route)
         case .search: search.append(route)
         }
+    }
+
+    /// Shows several screens at once, the last on top: a session with its
+    /// project behind it, so Back from the conversation lands on the
+    /// project. Screens already at the top of the stack aren't repeated.
+    func open(_ routes: [Route]) {
+        var routes = routes[...]
+        if let first = routes.first, routes.count > 1, currentPath.last == first { routes = routes.dropFirst() }
+        for route in routes { open(route) }
     }
 
     /// `workbench-next://session/<mac>/<id>`, `…/project/<mac>/<id>`,
@@ -115,8 +119,8 @@ final class Router {
             let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "text" }?.value
             newTask = NewTaskRequest(text: text ?? "")
         case "now":
-            tab = .now
-            now = []
+            tab = .home
+            home = []
         case "today":
             tab = .today
         default:
@@ -126,8 +130,7 @@ final class Router {
 
     /// Drops screens for things that no longer exist (a closed session).
     func prune(_ exists: (Route) -> Bool) {
-        now = now.prefix { exists($0) }.map { $0 }
-        projects = projects.prefix { exists($0) }.map { $0 }
+        home = home.prefix { exists($0) }.map { $0 }
         today = today.prefix { exists($0) }.map { $0 }
     }
 }

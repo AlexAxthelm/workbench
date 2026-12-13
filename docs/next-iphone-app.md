@@ -22,7 +22,8 @@ for 2.0. Paired devices are listed below it and can be removed there.
   Mac adapter. The connection itself is `MacLink` in BenchKit.
 - `BenchNext/Store`: the GRDB database (`AppDatabase`), one `MacState` per
   Mac (the sync store plus the outbox), and `AppModel` across Macs.
-- `BenchNext/Screens`: Now, Projects, Session (chat list, message box,
+- `BenchNext/Screens`: Home (the Projects tab, laid out like the Mac's
+  sidebar: `HomeView`), the project page, Session (chat list, message box,
   cards), Review (changes, diffs, commits, files, artifacts), Start (new
   task, split, tickets), Today, Search, Settings, pairing.
 - `BenchNext/Shared`: compiled into the app and the widget extension.
@@ -33,7 +34,8 @@ for 2.0. Paired devices are listed below it and can be removed there.
 
 - `BENCH_DEMO=1` starts with the demo Mac.
 - Debug only: `BENCH_PAIR_URL` pairs at launch, `BENCH_OPEN_URL` opens a
-  `workbench-next://` link, `BENCH_TAB` picks a tab, and
+  `workbench-next://` link, `BENCH_TAB` picks a tab (`home`, `today`,
+  `settings`, `search`), and
   `BENCH_DEMO_GLANCE=1` lets the demo fill the widgets and Live Activity.
 - A Debug Mac test copy with `BENCH_TEST_COMPANION_PORT` set writes a fresh
   pairing link to `<support>/test-enroll-url` at launch and after each

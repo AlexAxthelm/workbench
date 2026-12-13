@@ -2,90 +2,15 @@ import BenchKit
 import PhotosUI
 import SwiftUI
 
-/// Every project on every Mac, the way each Mac arranges them: its groups,
-/// then pinned, active, recent and inactive.
-struct ProjectsView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.companionPalette) private var palette
-    @State private var showsInactive = false
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: DK.Space.s) {
-                StaleBanner()
-                ForEach(model.macs) { mac in
-                    if model.macs.count > 1 {
-                        Text(mac.name).font(DK.display(22)).foregroundStyle(palette.ink).padding(.top, DK.Space.m)
-                    }
-                    MacProjects(mac: mac, showsInactive: showsInactive)
-                }
-                Button(showsInactive ? "Hide inactive projects" : "Show inactive projects") {
-                    withAnimation { showsInactive.toggle() }
-                }
-                .font(.subheadline)
-                .padding(.top, DK.Space.m)
-            }
-            .padding(.horizontal, DK.Space.l)
-            .padding(.bottom, 24)
-        }
-        .refreshable { for mac in model.macs { mac.connection.nudge() } }
-        .canvas(forest: true)
-        .navigationTitle("Projects")
-    }
-}
-
-private struct MacProjects: View {
-    let mac: MacState
-    let showsInactive: Bool
-
-    var body: some View {
-        let snapshot = mac.snapshot
-        let top = snapshot.topLevel
-        if top.isEmpty {
-            EmptyMessage(symbol: "folder", title: "No projects yet", detail: "Projects you add in Workbench on \(mac.name) show up here.")
-        }
-        if let grouped = snapshot.grouped {
-            ForEach(grouped.sections) { section in
-                SectionTitle(title: section.group.name, count: section.projects.count)
-                ForEach(section.projects) { ProjectRow(mac: mac, project: $0) }
-            }
-            if !grouped.ungrouped.isEmpty {
-                SectionTitle(title: "Other")
-                ForEach(grouped.ungrouped) { ProjectRow(mac: mac, project: $0) }
-            }
-        } else {
-            ForEach(CompanionSection.allCases, id: \.self) { section in
-                let projects = top.filter { ($0.section ?? .active) == section }
-                if !projects.isEmpty, section != .inactive || showsInactive {
-                    SectionTitle(title: section.title, count: projects.count)
-                    ForEach(projects) { ProjectRow(mac: mac, project: $0) }
-                }
-            }
-        }
-    }
-}
-
 struct ProjectIcon: View {
     let mac: MacState
     let project: CompanionProject
     var size: CGFloat = 36
-    @Environment(\.companionPalette) private var palette
 
     var body: some View {
-        Group {
-            if let data = mac.icons[project.id], let image = UIImage(data: data) {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                Text(String(project.name.prefix(1)).uppercased())
-                    .font(DK.display(size * 0.45))
-                    .foregroundStyle(palette.ink)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(palette.raised)
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
-        .accessibilityHidden(true)
+        // The Mac's own icon, or the tile the Mac would draw for it.
+        CompanionProjectIcon(project: project, icon: mac.icons[project.id], size: size, outlined: false)
+            .accessibilityHidden(true)
     }
 }
 
