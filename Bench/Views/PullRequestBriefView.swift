@@ -3,9 +3,11 @@ import SwiftUI
 
 /// A pull request's page: what merging it does, in plain words, for
 /// someone who let their agent do the work and wants to know what they're
-/// about to merge. One column, read top to bottom: the gist, how risky it
-/// is, what changes for the people using the product, then a card for
-/// each thing worth a look, with the real lines of the diff beside it.
+/// about to merge. It's laid out around that decision: the gist, a line
+/// that says what's left to do, then the things to try, each with the
+/// real lines of the diff beside it. What is simply true of the pull
+/// request (its checks, its tests, where the change is, what it left
+/// alone) sits in a rail to the right, or underneath in a narrow tab.
 ///
 /// The words come from `PullRequestBriefs`, which writes them once when
 /// you ask and keeps them with the commit they describe.
@@ -25,8 +27,14 @@ struct PullRequestBriefView: View {
     @Environment(ClaudeActions.self) private var actions: ClaudeActions?
 
     @State private var diff: ReviewDiff?
-    /// Minor concerns opened to show their details.
-    @State private var opened: Set<Int> = []
+    /// The commit `diff` ends on, so an updated brief gets its own.
+    @State private var diffCommit: String?
+    /// What the diff says on its own, for the rail.
+    @State private var facts: PullRequestFacts?
+    /// Concerns you've opened or closed yourself. The rest follow
+    /// `isOpen`: only the first thing still to try starts open.
+    @State private var toggled: [Int: Bool] = [:]
+    @State private var pageWidth: CGFloat = 0
     /// How many commits the pull request has gained since the brief.
     @State private var newCommits: Int?
     /// Why a button's message didn't reach the agent.
@@ -50,7 +58,7 @@ struct PullRequestBriefView: View {
             if let saved {
                 ScrollView {
                     page(saved)
-                        .frame(maxWidth: 680, alignment: .leading)
+                        .frame(maxWidth: isWide ? 940 : 680, alignment: .leading)
                         .padding(.horizontal, 36)
                         .padding(.top, 24)
                         .padding(.bottom, 28)
@@ -63,8 +71,15 @@ struct PullRequestBriefView: View {
             }
         }
         .background(TerminalTheme.shared.canvas)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         .task(id: LoadKey(commit: saved?.commit, head: pullRequest?.headCommit)) { await load() }
     }
+
+    /// Room for the rail beside the page.
+    private var isWide: Bool { pageWidth >= 900 }
+
+    private var shownDiff: ReviewDiff? { previewDiff ?? diff }
+    private var shownFacts: PullRequestFacts? { facts ?? previewDiff.map { PullRequestFacts(diff: $0) } }
 
     private struct LoadKey: Equatable {
         var commit: String?
@@ -111,16 +126,45 @@ struct PullRequestBriefView: View {
 
     private func page(_ saved: PullRequestBriefs.Saved) -> some View {
         let brief = saved.brief
-        return VStack(alignment: .leading, spacing: 22) {
+        return VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 8) {
                 meta(saved)
                 Text(brief.headline)
-                    .font(Theme.TypeScale.font(21, weight: .semibold))
+                    .font(Theme.TypeScale.font(19, weight: .semibold))
                     .lineSpacing(3)
                     .textSelection(.enabled)
             }
             if isStale || (isWriting && pullRequest != nil) { staleBanner }
-            riskBanner(brief)
+            verdictBanner(saved)
+            if isWide {
+                HStack(alignment: .top, spacing: 28) {
+                    main(saved).frame(maxWidth: .infinity, alignment: .leading)
+                    rail(saved).frame(width: 250, alignment: .leading)
+                }
+            } else {
+                main(saved)
+                Divider()
+                rail(saved)
+            }
+        }
+        .font(Theme.TypeScale.font(Theme.TypeScale.ui))
+        .lineSpacing(2)
+    }
+
+    /// What you do: the things to try, what changes, and what's good to know.
+    private func main(_ saved: PullRequestBriefs.Saved) -> some View {
+        let brief = saved.brief
+        let todos = brief.concerns.filter { $0.level == .check }
+        let minors = brief.concerns.filter { $0.level == .minor }
+        return VStack(alignment: .leading, spacing: 22) {
+            section("Before you merge") {
+                if todos.isEmpty {
+                    Text("Nothing you need to try.").foregroundStyle(.secondary)
+                }
+                ForEach(todos) { concern in
+                    card(concern, saved: saved)
+                }
+            }
             if !brief.changes.isEmpty {
                 section("What changes for people using it") {
                     ForEach(Array(brief.changes.enumerated()), id: \.offset) { _, change in
@@ -131,27 +175,14 @@ struct PullRequestBriefView: View {
                     }
                 }
             }
-            section("Worth a look before you merge") {
-                if brief.concerns.isEmpty {
-                    Text("Nothing stood out.").foregroundStyle(.secondary)
+            if !minors.isEmpty {
+                section("Good to know") {
+                    ForEach(minors) { concern in
+                        card(concern, saved: saved)
+                    }
                 }
-                ForEach(brief.concerns) { concern in
-                    card(concern, saved: saved)
-                }
-            }
-            if !brief.untouched.isEmpty {
-                section("Not touched") {
-                    Text(brief.untouched).foregroundStyle(.secondary).textSelection(.enabled)
-                }
-            }
-            if let note = Self.unreadNote(saved) {
-                Text(note)
-                    .font(Theme.TypeScale.font(Theme.TypeScale.bodySmall))
-                    .foregroundStyle(.secondary)
             }
         }
-        .font(Theme.TypeScale.font(Theme.TypeScale.ui))
-        .lineSpacing(2)
     }
 
     private func meta(_ saved: PullRequestBriefs.Saved) -> some View {
@@ -180,16 +211,21 @@ struct PullRequestBriefView: View {
         "\(files) \(files == 1 ? "file" : "files"), \(commits) \(commits == 1 ? "commit" : "commits")"
     }
 
-    /// "Not read: package-lock.json and 2 more." for what the model wasn't shown.
-    static func unreadNote(_ saved: PullRequestBriefs.Saved) -> String? {
+    /// "Read 6 of 7 files in full. Skipped: package-lock.json." for how
+    /// much of the pull request the model was shown.
+    static func readNote(_ saved: PullRequestBriefs.Saved) -> String {
         func list(_ paths: [String]) -> String {
             let names = paths.prefix(2).map { ($0 as NSString).lastPathComponent }.joined(separator: ", ")
             return paths.count > 2 ? "\(names) and \(paths.count - 2) more" : names
         }
-        var parts: [String] = []
-        if !saved.skipped.isEmpty { parts.append("Not read (lockfiles, generated files and pictures): \(list(saved.skipped)).") }
-        if !saved.shortened.isEmpty { parts.append("This is a big pull request, so these were read only in part: \(list(saved.shortened)).") }
-        return parts.isEmpty ? nil : parts.joined(separator: " ")
+        guard !saved.skipped.isEmpty || !saved.shortened.isEmpty else {
+            return saved.files == 1 ? "Read its 1 file in full." : "Read all \(saved.files) files in full."
+        }
+        let full = max(0, saved.files - saved.skipped.count - saved.shortened.count)
+        var parts = ["Read \(full) of \(saved.files) \(saved.files == 1 ? "file" : "files") in full."]
+        if !saved.shortened.isEmpty { parts.append("Read in part, because it's a big pull request: \(list(saved.shortened)).") }
+        if !saved.skipped.isEmpty { parts.append("Skipped (lockfiles, generated files and pictures): \(list(saved.skipped)).") }
+        return parts.joined(separator: " ")
     }
 
     private var staleBanner: some View {
@@ -219,21 +255,29 @@ struct PullRequestBriefView: View {
         }
     }
 
-    private func riskBanner(_ brief: PullRequestBrief) -> some View {
+    // MARK: The verdict
+
+    /// The line that answers "can I merge this?": how many things are
+    /// left to try, in the risk's color, then why.
+    private func verdictBanner(_ saved: PullRequestBriefs.Saved) -> some View {
+        let brief = saved.brief
         let color = Self.color(brief.risk)
-        let level = switch brief.risk { case .low: 1; case .some: 2; case .high: 3 }
-        return HStack(alignment: .firstTextBaseline, spacing: 12) {
-            HStack(spacing: 3) {
-                ForEach(1...3, id: \.self) { step in
-                    Capsule().fill(step <= level ? AnyShapeStyle(color) : AnyShapeStyle(Color.primary.opacity(0.15)))
-                        .frame(width: 18, height: 6)
-                }
-            }
-            .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
-            .accessibilityElement()
-            .accessibilityLabel("Risk level \(level) of 3")
-            (Text(Self.title(brief.risk)).fontWeight(.semibold).foregroundStyle(color) + Text(brief.riskNote.isEmpty ? "" : " " + brief.riskNote))
+        let progress = Self.progress(saved)
+        return HStack(alignment: .firstTextBaseline, spacing: 14) {
+            (Text(Self.verdict(todo: progress.todo, left: progress.todo - progress.done, risk: brief.risk))
+                .fontWeight(.semibold).foregroundStyle(color)
+             + Text(brief.riskNote.isEmpty ? "" : " " + brief.riskNote))
                 .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 2) {
+                if progress.todo > 0 {
+                    Text("\(progress.done) of \(progress.todo) done").fontWeight(.semibold).monospacedDigit()
+                }
+                Text(Self.title(brief.risk))
+                    .font(Theme.TypeScale.font(Theme.TypeScale.meta))
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize()
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
@@ -242,11 +286,30 @@ struct PullRequestBriefView: View {
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(color.opacity(0.28)))
     }
 
+    /// How many things there are to try, and how many are ticked off.
+    static func progress(_ saved: PullRequestBriefs.Saved) -> (todo: Int, done: Int) {
+        let todos = saved.brief.concerns.filter { $0.level == .check }
+        return (todos.count, todos.count { saved.looked.contains($0.id) })
+    }
+
+    static func verdict(todo: Int, left: Int, risk: PullRequestBrief.Risk) -> String {
+        if todo == 0 {
+            switch risk {
+            case .low: return "Nothing to try before you merge."
+            case .some: return "Nothing specific to try, but give it a read."
+            case .high: return "Nothing specific to try, but read this closely."
+            }
+        }
+        if left <= 0 { return "You've tried everything here." }
+        if left == todo { return left == 1 ? "1 thing to try before you merge." : "\(left) things to try before you merge." }
+        return left == 1 ? "1 more thing to try before you merge." : "\(left) more things to try before you merge."
+    }
+
     static func title(_ risk: PullRequestBrief.Risk) -> String {
         switch risk {
-        case .low: "Low risk."
-        case .some: "Some risk."
-        case .high: "High risk."
+        case .low: "Low risk"
+        case .some: "Some risk"
+        case .high: "High risk"
         }
     }
 
@@ -268,45 +331,212 @@ struct PullRequestBriefView: View {
         }
     }
 
+    // MARK: The rail
+
+    /// What's true of the pull request whatever anyone thinks of it.
+    private func rail(_ saved: PullRequestBriefs.Saved) -> some View {
+        let facts = shownFacts
+        let checks = pullRequest.flatMap(Self.checks)
+        return VStack(alignment: .leading, spacing: 16) {
+            if checks != nil || facts != nil {
+                section("Backing it up") {
+                    if let checks { fact(checks.text, tone: checks.tone) }
+                    if let facts {
+                        let tests = Self.tests(facts)
+                        fact(tests.text, tone: tests.tone)
+                    }
+                }
+                Divider()
+            }
+            // What it changed goes with the change, and what it didn't
+            // goes under "Left alone".
+            let leftAlone = facts.map { [Self.dependencies($0), Self.deleted($0)] } ?? []
+            section("Where the change is") {
+                if let facts {
+                    let most = max(1, facts.areas.map(\.size).max() ?? 1)
+                    ForEach(facts.areas) { area in
+                        areaRow(area, most: most, saved: saved)
+                    }
+                }
+                ForEach(leftAlone.filter { $0.tone != .good }, id: \.text) { fact($0.text, tone: $0.tone) }
+                Text(Self.readNote(saved))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+            if leftAlone.contains(where: { $0.tone == .good }) || !saved.brief.untouched.isEmpty {
+                Divider()
+                section("Left alone") {
+                    ForEach(leftAlone.filter { $0.tone == .good }, id: \.text) { fact($0.text, tone: $0.tone) }
+                    if !saved.brief.untouched.isEmpty {
+                        Text(saved.brief.untouched).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                }
+            }
+        }
+        .font(Theme.TypeScale.font(Theme.TypeScale.bodySmall))
+    }
+
+    /// How a fact reads: fine, worth knowing, wrong, or neither.
+    enum Tone { case good, note, bad, plain }
+
+    private func fact(_ text: String, tone: Tone) -> some View {
+        let (symbol, color): (String, Color) = switch tone {
+        case .good: ("checkmark", Theme.Status.done)
+        case .note: ("exclamationmark", Theme.Status.waiting)
+        case .bad: ("xmark", Theme.Status.failed)
+        case .plain: ("minus", .secondary)
+        }
+        return HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: symbol)
+                .font(.ui(size: 9, weight: .bold))
+                .foregroundStyle(color)
+                .frame(width: 11)
+                .accessibilityHidden(true)
+            Text(text).textSelection(.enabled)
+        }
+    }
+
+    /// "All 3 checks passed", or nil with no checks to speak of.
+    static func checks(_ pr: PullRequestInfo) -> (text: String, tone: Tone)? {
+        switch pr.checks {
+        case .none: nil
+        case .pending: ("Checks running: \(pr.passedCount) of \(pr.totalCount) passed so far", .plain)
+        case .passing: (pr.totalCount == 1 ? "Its check passed" : "All \(pr.totalCount) checks passed", .good)
+        case .failing: ("Failing: " + pr.failingNames.joined(separator: ", "), .bad)
+        }
+    }
+
+    static func tests(_ facts: PullRequestFacts) -> (text: String, tone: Tone) {
+        func count(_ number: Int) -> String { "\(number) \(number == 1 ? "test" : "tests")" }
+        if facts.testsAdded > 0, facts.testsRemoved > 0 {
+            return ("\(count(facts.testsAdded)) added, \(facts.testsRemoved) removed", .note)
+        }
+        if facts.testsAdded > 0 { return ("\(count(facts.testsAdded)) added, none removed", .good) }
+        if facts.testsRemoved > 0 { return ("\(count(facts.testsRemoved)) removed, none added", .note) }
+        if facts.testFiles > 0 {
+            return ("Tests changed in \(facts.testFiles) \(facts.testFiles == 1 ? "file" : "files")", .plain)
+        }
+        return ("No tests added or changed", .plain)
+    }
+
+    static func dependencies(_ facts: PullRequestFacts) -> (text: String, tone: Tone) {
+        guard !facts.dependencyFiles.isEmpty else { return ("No dependency changes", .good) }
+        return ("Dependencies changed: " + names(facts.dependencyFiles), .note)
+    }
+
+    static func deleted(_ facts: PullRequestFacts) -> (text: String, tone: Tone) {
+        guard !facts.deletedFiles.isEmpty else { return ("No files deleted", .good) }
+        let count = facts.deletedFiles.count
+        return ("\(count) \(count == 1 ? "file" : "files") deleted: " + names(facts.deletedFiles), .note)
+    }
+
+    private static func names(_ paths: [String]) -> String {
+        let names = paths.prefix(2).map { ($0 as NSString).lastPathComponent }.joined(separator: ", ")
+        return paths.count > 2 ? "\(names) and \(paths.count - 2) more" : names
+    }
+
+    /// One area of the change: its name, how big it is beside the rest,
+    /// and whether something to try is in it. Opens the diff there.
+    private func areaRow(_ area: PullRequestFacts.Area, most: Int, saved: PullRequestBriefs.Saved) -> some View {
+        let todos = saved.brief.concerns.filter { concern in
+            concern.level == .check && !saved.looked.contains(concern.id)
+                && concern.file.map { file in area.paths.contains { PullRequestFacts.same($0, file) } } == true
+        }
+        // The file with something to try in it, or the first.
+        let target = todos.first?.file.flatMap { file in area.paths.first { PullRequestFacts.same($0, file) } } ?? area.paths.first
+        let tint = Theme.Status.waiting
+        return Button {
+            if let target { showDiff(target) }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(area.name).lineLimit(1).truncationMode(.head)
+                    if !todos.isEmpty {
+                        Text("\(todos.count) to try").foregroundStyle(tint).fontWeight(.semibold).fixedSize()
+                    }
+                    Spacer(minLength: 6)
+                    Text(Self.size(area)).foregroundStyle(.secondary).monospacedDigit().fixedSize()
+                }
+                Capsule().fill(Theme.Fill.hairline).frame(height: 5)
+                    .overlay(alignment: .leading) {
+                        GeometryReader { proxy in
+                            Capsule().fill(todos.isEmpty ? AnyShapeStyle(.secondary) : AnyShapeStyle(tint))
+                                .frame(width: max(4, proxy.size.width * CGFloat(area.size) / CGFloat(most)))
+                        }
+                    }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(store == nil)
+        .help("Show this part of the diff")
+        .accessibilityLabel("\(area.name), \(Self.size(area))\(todos.isEmpty ? "" : ", \(todos.count) to try")")
+    }
+
+    /// "4 files · +312 −9".
+    static func size(_ area: PullRequestFacts.Area) -> String {
+        var text = "\(area.paths.count) \(area.paths.count == 1 ? "file" : "files") · +\(area.additions)"
+        if area.deletions > 0 { text += " −\(area.deletions)" }
+        return text
+    }
+
     // MARK: Concerns
 
-    /// One thing to look at. The ones to check start open; a minor one
-    /// is a line you can open.
+    /// Whether a concern shows its details. Until you open or close one
+    /// yourself, only the first thing still to try is open.
+    private func isOpen(_ concern: PullRequestBrief.Concern, saved: PullRequestBriefs.Saved) -> Bool {
+        if let chosen = toggled[concern.id] { return chosen }
+        let next = saved.brief.concerns.first { $0.level == .check && !saved.looked.contains($0.id) }
+        return next?.id == concern.id
+    }
+
+    /// One concern. Something to try leads with what to do and has a box
+    /// to tick; a minor one is a line you can open.
     private func card(_ concern: PullRequestBrief.Concern, saved: PullRequestBriefs.Saved) -> some View {
         let isCheck = concern.level == .check
         let looked = saved.looked.contains(concern.id)
-        let hasMore = !concern.why.isEmpty || !concern.howToCheck.isEmpty || concern.file != nil
-        let isOpen = isCheck ? !looked || opened.contains(concern.id) : opened.contains(concern.id)
+        // What to do comes first when the brief says what that is.
+        let leadsWithAction = isCheck && !concern.howToCheck.isEmpty
+        let hasMore = !concern.what.isEmpty || !concern.why.isEmpty || !concern.howToCheck.isEmpty || concern.file != nil
+        let isOpen = hasMore && isOpen(concern, saved: saved)
         let tint = Theme.Status.waiting
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Button {
-                briefs.setLooked(!looked, concern: concern.id, for: project, number: number)
-            } label: {
-                Image(systemName: looked ? "checkmark.square.fill" : "square")
-                    .font(.ui(size: 15))
-                    .foregroundStyle(looked ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
-                    .contentShape(Rectangle())
+            if isCheck {
+                Button {
+                    briefs.setLooked(!looked, concern: concern.id, for: project, number: number)
+                } label: {
+                    Image(systemName: looked ? "checkmark.square.fill" : "square")
+                        .font(.ui(size: 15))
+                        .foregroundStyle(looked ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .help(looked ? "Mark as not tried" : "Mark as tried")
+                .accessibilityLabel(looked ? "Tried" : "Not tried")
             }
-            .buttonStyle(.pressable)
-            .help(looked ? "Mark as not looked at" : "Mark as looked at")
-            .accessibilityLabel(looked ? "Looked at" : "Not looked at")
             VStack(alignment: .leading, spacing: 0) {
                 Button {
                     guard hasMore else { return }
-                    if opened.contains(concern.id) { opened.remove(concern.id) } else { opened.insert(concern.id) }
+                    toggled[concern.id] = !isOpen
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        (Text(concern.title).fontWeight(.semibold)
-                         + Text(isOpen || concern.what.isEmpty ? "" : "  " + concern.what).foregroundStyle(.secondary))
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(isCheck ? "Check" : "Minor")
-                            .font(.ui(size: Theme.TypeScale.micro, weight: .semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .foregroundStyle(isCheck ? AnyShapeStyle(tint) : AnyShapeStyle(.secondary))
-                            .background(RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)
-                                .fill(isCheck ? Theme.Status.fill(tint) : Theme.Fill.hairline))
+                        Group {
+                            if leadsWithAction {
+                                Text(concern.howToCheck).fontWeight(.semibold)
+                            } else {
+                                Text(concern.title).fontWeight(.semibold)
+                                    + Text(isOpen || concern.what.isEmpty ? "" : "  " + concern.what).foregroundStyle(.secondary)
+                            }
+                        }
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if hasMore {
+                            Image(systemName: "chevron.right")
+                                .font(.ui(size: 9, weight: .bold))
+                                .foregroundStyle(.tertiary)
+                                .rotationEffect(.degrees(isOpen ? 90 : 0))
+                                .accessibilityHidden(true)
+                        }
                     }
                     .contentShape(Rectangle())
                 }
@@ -315,7 +545,7 @@ struct PullRequestBriefView: View {
                 // The gap above the details is theirs, so a closed card
                 // has none of it.
                 Fold(isOpen: isOpen) {
-                    details(concern).padding(.top, 10)
+                    details(concern, saved: saved, leadsWithAction: leadsWithAction).padding(.top, 10)
                 }
             }
         }
@@ -328,14 +558,26 @@ struct PullRequestBriefView: View {
             .strokeBorder(isCheck && !looked ? tint.opacity(0.3) : Theme.Fill.hairline))
     }
 
-    private func details(_ concern: PullRequestBrief.Concern) -> some View {
+    private func details(_ concern: PullRequestBrief.Concern, saved: PullRequestBriefs.Saved, leadsWithAction: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
-                row("What", concern.what)
-                row("Why it matters", concern.why)
-                row("How to check", concern.howToCheck)
+            if leadsWithAction {
+                // The action is the card's first line, so the rest reads
+                // as one paragraph under it: what it is, then why.
+                (Text(Self.sentence(concern.title)).fontWeight(.semibold)
+                 + Text([concern.what, concern.why].filter { !$0.isEmpty }.map { " " + $0 }.joined()))
+                    .textSelection(.enabled)
+            } else {
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
+                    row("What", concern.what)
+                    row("Why it matters", concern.why)
+                    row("How to check", concern.howToCheck)
+                }
             }
-            if let lines = (previewDiff ?? diff).flatMap({ PullRequestBrief.excerpt(for: concern, in: $0) }), let file = concern.file {
+            if let file = concern.file, saved.shortened.contains(where: { PullRequestFacts.same($0, file) }) {
+                Text("Only part of this file was read, so there may be more to it.")
+                    .foregroundStyle(Theme.Status.waiting)
+            }
+            if let lines = shownDiff.flatMap({ PullRequestBrief.excerpt(for: concern, in: $0) }), let file = concern.file {
                 excerpt(lines, file: file)
             }
             let showsDiff = concern.file != nil && store != nil
@@ -353,6 +595,12 @@ struct PullRequestBriefView: View {
                 .controlSize(.small)
             }
         }
+    }
+
+    /// A title as a sentence: with a full stop when it has no ending of its own.
+    static func sentence(_ text: String) -> String {
+        guard let last = text.last else { return text }
+        return ".!?".contains(last) ? text : text + "."
     }
 
     @ViewBuilder private func row(_ label: String, _ text: String) -> some View {
@@ -411,8 +659,8 @@ struct PullRequestBriefView: View {
                 }
                 if let sendProblem {
                     Text(sendProblem).foregroundStyle(Theme.Status.failed)
-                } else if let pr = pullRequest, let checks = Self.status(pr) {
-                    Text(checks)
+                } else if let pr = pullRequest, let state = Self.state(pr) {
+                    Text(state)
                 }
             }
             .font(Theme.TypeScale.font(Theme.TypeScale.bodySmall))
@@ -429,6 +677,13 @@ struct PullRequestBriefView: View {
                 Button("Ask \(agentName) About This") { ask() }
                     .help("Starts a message to the agent about this pull request, for you to finish")
             }
+            if let pr = pullRequest, pr.state == .open || pr.state == .draft, Self.progress(saved).todo > 0 {
+                let progress = Self.progress(saved)
+                Text("\(progress.done) of \(progress.todo) tried")
+                    .font(Theme.TypeScale.font(Theme.TypeScale.bodySmall))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
             mergeButton
         }
         .padding(.horizontal, 16)
@@ -443,19 +698,13 @@ struct PullRequestBriefView: View {
         return formatter.localizedString(for: date, relativeTo: now)
     }
 
-    /// "All 3 checks passed", "Merged", or nil with nothing to say.
-    static func status(_ pr: PullRequestInfo) -> String? {
+    /// "Merged", or nil for a pull request that's open and ready.
+    static func state(_ pr: PullRequestInfo) -> String? {
         switch pr.state {
-        case .merged: return "Merged."
-        case .closed: return "Closed without merging."
-        case .draft: return "A draft: mark it ready on GitHub to merge it."
-        case .open: break
-        }
-        switch pr.checks {
-        case .none: return nil
-        case .pending: return "Checks running: \(pr.passedCount) of \(pr.totalCount) passed so far."
-        case .passing: return pr.totalCount == 1 ? "Its check passed." : "All \(pr.totalCount) checks passed."
-        case .failing: return "Failing: " + pr.failingNames.joined(separator: ", ")
+        case .merged: "Merged."
+        case .closed: "Closed without merging."
+        case .draft: "A draft: mark it ready on GitHub to merge it."
+        case .open: nil
         }
     }
 
@@ -528,8 +777,14 @@ struct PullRequestBriefView: View {
         guard previewDiff == nil, let saved else { return }
         let root = project.url
         let baseRef = monitor.snapshot?.baseRef ?? project.baseRef
-        if diff == nil, let source = await PullRequestBriefs.source(root: root, head: saved.commit, baseRef: baseRef) {
-            diff = await Task.detached { ReviewDiff(parsing: source.diff) }.value
+        if diffCommit != saved.commit, let source = await PullRequestBriefs.source(root: root, head: saved.commit, baseRef: baseRef) {
+            let read = await Task.detached {
+                let diff = ReviewDiff(parsing: source.diff)
+                return (diff, PullRequestFacts(diff: diff))
+            }.value
+            diff = read.0
+            facts = read.1
+            diffCommit = saved.commit
         }
         if let head = pullRequest?.headCommit, head != saved.commit {
             let count = await GitClient(root: root).optionalString(["rev-list", "--count", "\(saved.commit)..\(head)"])
@@ -555,6 +810,42 @@ enum PullRequestBriefPreview {
         +        try encoder.encode(Saved(recipes: recipes, list: list.items)).write(to: file)
              }
          }
+        diff --git a/Recipes/List/ShoppingList.swift b/Recipes/List/ShoppingList.swift
+        new file mode 100644
+        --- /dev/null
+        +++ b/Recipes/List/ShoppingList.swift
+        @@ -0,0 +1,6 @@
+        +final class ShoppingList {
+        +    var items: [Item] = []
+        +    func add(_ recipe: Recipe) { items += recipe.ingredients.map(Item.init) }
+        +    func remove(_ recipe: Recipe) { items.removeAll { $0.recipe == recipe.id } }
+        +    func toggle(_ item: Item) { item.isChecked.toggle() }
+        +}
+        diff --git a/Recipes/List/ShoppingListView.swift b/Recipes/List/ShoppingListView.swift
+        new file mode 100644
+        --- /dev/null
+        +++ b/Recipes/List/ShoppingListView.swift
+        @@ -0,0 +1,5 @@
+        +struct ShoppingListView: View {
+        +    var body: some View {
+        +        List(list.items) { ItemRow(item: $0) }
+        +    }
+        +}
+        diff --git a/RecipesTests/ShoppingListTests.swift b/RecipesTests/ShoppingListTests.swift
+        new file mode 100644
+        --- /dev/null
+        +++ b/RecipesTests/ShoppingListTests.swift
+        @@ -0,0 +1,4 @@
+        +@Test func addingARecipeAddsItsIngredients() {}
+        +@Test func removingARecipeRemovesItsItems() {}
+        +@Test func checkedItemsStayChecked() {}
+        +@Test func theListIsSavedWithTheRecipes() {}
+        diff --git a/package-lock.json b/package-lock.json
+        --- a/package-lock.json
+        +++ b/package-lock.json
+        @@ -1,2 +1,2 @@
+        -  "version": "1.0.0",
+        +  "version": "1.1.0",
         """
 
     static let brief = PullRequestBrief(
@@ -574,7 +865,7 @@ enum PullRequestBriefPreview {
                   what: "Deleting a recipe clears its list items, checked or not.", why: "Someone could lose a list they were using."),
             .init(id: 2, level: .minor, title: "The new screen has no tests", what: "The list's logic has 6 tests. The screen itself has none."),
         ],
-        untouched: "Sync, recipe editing, search and settings are unchanged. No new dependencies, and nothing was deleted.")
+        untouched: "Sync, recipe editing, search and settings are unchanged.")
 
     static func render(to folder: URL) {
         _ = NSApplication.shared
@@ -582,17 +873,17 @@ enum PullRequestBriefPreview {
         let monitor = RepoMonitor(project: project)
         let briefs = PullRequestBriefs(file: folder.appendingPathComponent("pr-briefs-preview.json"))
         briefs.setForTesting(.init(key: PullRequestBriefs.key(root: project.url, number: 42), number: 42, commit: "abc", brief: brief,
-                                   writtenAt: Date().addingTimeInterval(-120), writer: "Claude", files: 7, commits: 5,
-                                   skipped: ["package-lock.json"], looked: [1]))
+                                   writtenAt: Date().addingTimeInterval(-120), writer: "Claude", files: 5, commits: 5,
+                                   skipped: ["package-lock.json"]))
         var pr = PullRequestInfo(number: 42, title: "Add a shopping list", url: URL(string: "https://github.com")!, state: .open, checks: .passing)
         pr.totalCount = 3
         pr.passedCount = 3
-        for (name, head) in [("", "abc"), ("-stale", "def")] {
+        for (name, head, width) in [("", "abc", 1040.0), ("-stale", "def", 1040.0), ("-narrow", "abc", 720.0)] {
             pr.headCommit = head
             // Light only: drawn on its own, the page's background comes from
             // the terminal theme, which a dark window here wouldn't match.
             for (mode, appearance) in [("light", NSAppearance.Name.aqua)] {
-                let size = NSSize(width: 760, height: 860)
+                let size = NSSize(width: width, height: 900)
                 let view = PullRequestBriefView(project: project, monitor: monitor, number: 42, briefs: briefs,
                                                 previewPullRequest: pr, previewDiff: ReviewDiff(parsing: diff))
                 let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height))

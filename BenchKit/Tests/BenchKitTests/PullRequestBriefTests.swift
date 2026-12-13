@@ -115,3 +115,48 @@ Here you go:
     wrong.quote = "try everything.delete()"
     #expect(PullRequestBrief.excerpt(for: wrong, in: review) == nil)
 }
+
+@Test func theDiffSaysWhereTheChangeIsAndWhatItDidToTests() {
+    let more = diff + """
+
+    diff --git a/RecipesTests/ShoppingListTests.swift b/RecipesTests/ShoppingListTests.swift
+    new file mode 100644
+    --- /dev/null
+    +++ b/RecipesTests/ShoppingListTests.swift
+    @@ -0,0 +1,3 @@
+    +@Test func addingARecipeAddsItsIngredients() {}
+    +    func testCheckedItemsStayChecked() {}
+    +let notATest = 1
+    diff --git a/Recipes/Old.swift b/Recipes/Old.swift
+    deleted file mode 100644
+    --- a/Recipes/Old.swift
+    +++ /dev/null
+    @@ -1,2 +0,0 @@
+    -struct Old {}
+    -struct Older {}
+    """
+    let facts = PullRequestFacts(diff: ReviewDiff(parsing: more))
+    // The lockfile is no part of the change; the picture sits at the top.
+    #expect(facts.areas.map(\.name) == ["Recipes", "Tests", "Top level"])
+    #expect(facts.areas[0].paths.count == 3)
+    #expect(facts.areas[0].additions == 4)
+    #expect(facts.areas[0].deletions == 3)
+    #expect(facts.testsAdded == 2)
+    #expect(facts.testsRemoved == 0)
+    #expect(facts.dependencyFiles == ["package-lock.json"])
+    #expect(facts.deletedFiles == ["Recipes/Old.swift"])
+    #expect(facts.area(of: "RecipeStore.swift")?.name == "Recipes")
+}
+
+@Test func manyFoldersBecomeAFewAreas() {
+    let paths = ["App/Views/A.swift", "App/Views/Detail/B.swift", "App/Model/C.swift", "App/Git/D.swift",
+                 "App/Remote/E.swift", "App/Terminal/F.swift"]
+    let text = paths.enumerated().map { index, path in
+        "diff --git a/\(path) b/\(path)\n--- a/\(path)\n+++ b/\(path)\n@@ -0,0 +1,\(index + 1) @@\n"
+            + Array(repeating: "+line", count: index + 1).joined(separator: "\n")
+    }.joined(separator: "\n")
+    let facts = PullRequestFacts(diff: ReviewDiff(parsing: text))
+    // The three biggest by lines changed, with the folder they share left off.
+    #expect(facts.areas.map(\.name) == ["Terminal", "Remote", "Git", "Elsewhere"])
+    #expect(facts.areas[3].paths.count == 3)
+}

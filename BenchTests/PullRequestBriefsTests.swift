@@ -103,8 +103,34 @@ struct PullRequestBriefsTests {
         #expect(PullRequestBriefView.staleText(nil) == "This pull request has changed since this was written.")
         #expect(PullRequestBriefView.counts(files: 1, commits: 2) == "1 file, 2 commits")
         var saved = sample("k")
-        #expect(PullRequestBriefView.unreadNote(saved) == nil)
+        #expect(PullRequestBriefView.readNote(saved) == "Read all 2 files in full.")
+        saved.files = 5
         saved.skipped = ["a/package-lock.json", "icon.png", "b.png"]
-        #expect(PullRequestBriefView.unreadNote(saved) == "Not read (lockfiles, generated files and pictures): package-lock.json, icon.png and 1 more.")
+        #expect(PullRequestBriefView.readNote(saved)
+                == "Read 2 of 5 files in full. Skipped (lockfiles, generated files and pictures): package-lock.json, icon.png and 1 more.")
+    }
+
+    @Test func theVerdictCountsWhatIsLeftToTry() {
+        #expect(PullRequestBriefView.verdict(todo: 0, left: 0, risk: .low) == "Nothing to try before you merge.")
+        #expect(PullRequestBriefView.verdict(todo: 2, left: 2, risk: .some) == "2 things to try before you merge.")
+        #expect(PullRequestBriefView.verdict(todo: 2, left: 1, risk: .some) == "1 more thing to try before you merge.")
+        #expect(PullRequestBriefView.verdict(todo: 2, left: 0, risk: .some) == "You've tried everything here.")
+        var saved = sample("k")
+        #expect(PullRequestBriefView.progress(saved) == (1, 0))
+        saved.looked = [0]
+        #expect(PullRequestBriefView.progress(saved) == (1, 1))
+    }
+
+    @Test func theRailSaysWhatTheDiffShows() {
+        var facts = PullRequestFacts(diff: ReviewDiff(parsing: ""))
+        #expect(PullRequestBriefView.tests(facts).text == "No tests added or changed")
+        #expect(PullRequestBriefView.dependencies(facts).text == "No dependency changes")
+        #expect(PullRequestBriefView.deleted(facts).text == "No files deleted")
+        facts.testsAdded = 6
+        facts.dependencyFiles = ["web/package.json"]
+        facts.deletedFiles = ["a.swift", "b.swift", "c.swift"]
+        #expect(PullRequestBriefView.tests(facts).text == "6 tests added, none removed")
+        #expect(PullRequestBriefView.dependencies(facts).text == "Dependencies changed: package.json")
+        #expect(PullRequestBriefView.deleted(facts).text == "3 files deleted: a.swift, b.swift and 1 more")
     }
 }
