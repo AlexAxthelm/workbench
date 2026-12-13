@@ -1,3 +1,4 @@
+import BenchKit
 import Foundation
 import Observation
 import SwiftUI
@@ -12,8 +13,10 @@ import SwiftUI
 /// two layouts stays on the same project.
 @Observable
 final class Navigator {
-    /// The phone's stack.
-    var path = NavigationPath()
+    /// The phone's stack. Back at the list, there's no place to reopen.
+    var path = NavigationPath() {
+        didSet { if path.isEmpty, oldValue.count > 0 { Self.forgetPlace() } }
+    }
     /// The project picked in the iPad's sidebar.
     var selected: UUID?
     /// A session to show straight away for the selected project, when a
@@ -37,6 +40,7 @@ final class Navigator {
     private var inspectorDepth: (detail: Int, phone: Int)?
 
     func open(projectID: UUID, sessionID: UUID?) {
+        Self.remember(projectID: projectID, sessionID: sessionID)
         var path = NavigationPath()
         // Straight to the session, as a row in the list would: the project
         // screen underneath would open the same conversation a second time.
@@ -56,6 +60,7 @@ final class Navigator {
     /// Opens the Overview: pushed on a phone, and on an iPad what the
     /// main area shows with no project picked, as on the Mac.
     func openOverview(isSplit: Bool) {
+        Self.forgetPlace()
         if isSplit {
             selected = nil
             selectedSession = nil
@@ -67,6 +72,43 @@ final class Navigator {
         var path = NavigationPath()
         path.append(OverviewRoute())
         self.path = path
+    }
+
+    // MARK: Where you left off
+
+    private static let placeKey = "phone.lastPlace"
+    private var hasRestored = false
+
+    /// The project (and tab) open last, to reopen at launch, and each
+    /// project's last tab, to go back to when the project is tapped.
+    private static func remember(projectID: UUID, sessionID: UUID?) {
+        let defaults = UserDefaults.standard
+        defaults.set([projectID.uuidString, sessionID?.uuidString].compactMap(\.self), forKey: placeKey)
+        if let sessionID { defaults.set(sessionID.uuidString, forKey: "phone.tab.\(projectID)") }
+    }
+
+    private static func forgetPlace() {
+        UserDefaults.standard.removeObject(forKey: placeKey)
+    }
+
+    /// The tab last open in a project, if it's still open.
+    static func lastTab(in project: CompanionProject) -> UUID? {
+        guard let id = UserDefaults.standard.string(forKey: "phone.tab.\(project.id)").flatMap(UUID.init(uuidString:)) else { return nil }
+        return project.sessions.contains { $0.id == id } ? id : nil
+    }
+
+    /// Reopens where you were, once, at launch: the project and tab open
+    /// when you last left the app, if they're still there. Nothing happens
+    /// when something else (a notification) already opened a screen.
+    func restore(in snapshot: ProjectsSnapshot) {
+        guard !hasRestored else { return }
+        hasRestored = true
+        guard path.isEmpty, selected == nil,
+              let saved = UserDefaults.standard.stringArray(forKey: Self.placeKey),
+              let projectID = saved.first.flatMap(UUID.init(uuidString:)),
+              let project = snapshot.projects.first(where: { $0.id == projectID }) else { return }
+        let sessionID = saved.dropFirst().first.flatMap(UUID.init(uuidString:))
+        open(projectID: projectID, sessionID: project.sessions.contains { $0.id == sessionID } ? sessionID : nil)
     }
 
     /// Opens a project's New Tab page, beside its tabs: on the phone's
@@ -94,6 +136,7 @@ final class Navigator {
     /// the new one takes the old one's place, so Back still goes where it
     /// did before.
     func switchTab(projectID: UUID, sessionID: UUID, isSplit: Bool) {
+        Self.remember(projectID: projectID, sessionID: sessionID)
         guard !isSplit, !path.isEmpty else { return open(projectID: projectID, sessionID: sessionID) }
         var path = path
         path.removeLast()
@@ -112,6 +155,7 @@ final class Navigator {
 
     /// Picks a project in the iPad's sidebar.
     func select(_ projectID: UUID) {
+        Self.remember(projectID: projectID, sessionID: nil)
         selected = projectID
         selectedSession = nil
         newTabFor = nil

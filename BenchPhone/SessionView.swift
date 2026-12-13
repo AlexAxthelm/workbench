@@ -60,11 +60,11 @@ struct ProjectScreen: View {
         }
     }
 
-    /// The tab asked for, else the one that most needs a look, else the
-    /// first. Nil with no tabs open.
+    /// The tab asked for, else the one open here last, else the one that
+    /// most needs a look, else the first. Nil with no tabs open.
     private func shownSession(in project: CompanionProject) -> UUID? {
         if let sessionID, project.sessions.contains(where: { $0.id == sessionID }) { return sessionID }
-        return (project.leadSession ?? project.sessions.first)?.id
+        return Navigator.lastTab(in: project) ?? (project.leadSession ?? project.sessions.first)?.id
     }
 }
 

@@ -101,6 +101,13 @@ struct BenchPhoneApp: App {
             .onChange(of: client.path) { _, path in
                 if let path { Analytics.connectionPath("\(path)") }
             }
+            // Back where you left off, once the Mac's projects are in.
+            .onChange(of: client.snapshot != nil && !client.isShowingSaved, initial: true) { _, live in
+                guard live, let snapshot = client.snapshot,
+                      ProcessInfo.processInfo.environment["BENCH_OPEN_PROJECT"] == nil,
+                      ProcessInfo.processInfo.environment["BENCH_OPEN_SCREEN"] == nil else { return }
+                navigator.restore(in: snapshot)
+            }
             .onChange(of: client.started?.sessionID) { _, _ in
                 if let started = client.started {
                     navigator.open(projectID: started.projectID, sessionID: started.sessionID)
