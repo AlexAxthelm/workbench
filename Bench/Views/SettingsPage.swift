@@ -326,7 +326,9 @@ struct SettingsPage: View {
         case .notifications: NotificationSettings()
         case .claude: ClaudeSettings()
         case .accounts: ClaudeAccountsSettings()
-        case .integrations: LinearSettings()
+        case .integrations:
+            GitHubSettings()
+            LinearSettings()
         case .shortcuts: ShortcutsSettings()
         case .dictation: DictationSettings()
         case .iphone: CompanionSettings()

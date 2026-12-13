@@ -87,6 +87,7 @@ enum SettingsIndex {
         .init(page: .accounts, title: "Add a folder yourself", keywords: "claude_config_dir account", isAdvanced: true),
 
         // Integrations
+        .init(page: .integrations, title: "GitHub", keywords: "gh cli issues pull requests prs review connect sign in"),
         .init(page: .integrations, title: "Linear", keywords: "api key tickets issues connect"),
 
         // Shortcuts
