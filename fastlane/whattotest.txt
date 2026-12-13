@@ -1,9 +1,3 @@
-New in 1.2.8:
-• The welcome has a new look to match the website.
-• iPad: Shift+Return adds a new line in the message box.
-• Antigravity questions show up as questions in chat (beta).
-• Usage rings turn yellow or orange only when you're ahead of pace.
-• Code blocks in chat show their language.
-• Questions and permission requests now replace the message box.
-• Antigravity sessions from your Mac show up in chat (beta).
-• Smoother chat scrolling and a snappier message box.
+New in 1.3:
+• Buttons, cards and the message box sit on solid plates, like the Mac.
+• Your messages use the Mac's tinted chat bubble.
