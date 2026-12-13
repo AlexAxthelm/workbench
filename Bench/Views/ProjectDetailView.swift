@@ -97,6 +97,9 @@ private struct TabContent: View {
         } else if tab.kind == .file, let path = tab.filePath {
             FileView(project: project, path: path, monitor: files.monitor(for: project), tabID: tab.id, isFocused: isFocused)
                 .id("\(tab.id)\(path)")
+        } else if tab.kind == .github {
+            GitHubPage(project: project)
+                .id(tab.id)
         } else if tab.kind == .review, let number = tab.review?.pullRequest {
             PullRequestBriefView(project: project, monitor: monitors.monitor(for: project), number: number)
                 .id(tab.id)
@@ -322,6 +325,10 @@ private struct LocalProjectStart: View {
     let project: Project
     @State private var recents: [ProjectStartView<ProjectIcon>.Recent]?
     @State private var openTabs: [String: UUID] = [:]
+    @State private var repos = GitHubRepos.shared
+
+    /// The repo's own project, whose remotes say whether it's on GitHub.
+    private var home: Project { store.project(store.rootID(of: project.id)) ?? project }
 
     var body: some View {
         ProjectStartView(
@@ -341,12 +348,18 @@ private struct LocalProjectStart: View {
                       help: "New Agent on a Branch: its own branch and worktree") {
                     store.startNewAgent(from: project.id)
                 },
-            ],
+            ] + (repos.isOnGitHub(home.url) ? [
+                .init(title: "GitHub", symbol: "arrow.triangle.pull",
+                      help: "GitHub: this repo's open issues and pull requests, to start agents on") {
+                    store.openGitHub(in: project.id)
+                },
+            ] : []),
             shortcuts: shortcutActions,
             editsShortcuts: true,
             recents: recents,
             resume: resume,
             tint: icons.tint(for: project))
+        .task(id: project.id) { await repos.look(at: home.url) }
         .task(id: project.id) {
             openTabs = AgentSessions.openSessions()
             let sessions = await SessionHistory.load(projectPath: project.path)
@@ -890,6 +903,7 @@ private struct TabButton: View {
         case .preview: .teal
         case .file: .indigo
         case .review: .purple
+        case .github: GitHubColors.open
         case .shell: .secondary
         }
     }

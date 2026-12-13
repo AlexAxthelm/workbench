@@ -609,6 +609,8 @@ struct BenchCommands: Commands {
             Button("Brain Dump…") { actions.startSendTasks() }
                 .keyboardShortcut("n", modifiers: [.command, .option])
             Button("Linear Tickets") { store.showsTickets = true }
+            Button("GitHub Issues and Pull Requests") { actions.openGitHub() }
+                .disabled(!actions.canOpenGitHub)
             Divider()
             Button("Add Project…") { ProjectPicker.present(store: store) }
                 .keyboardShortcut("o")

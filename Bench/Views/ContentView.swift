@@ -313,10 +313,10 @@ struct ContentView: View {
         }
         .sheet(isPresented: Binding(
             get: { store.newAgentParentID != nil },
-            set: { if !$0 { store.newAgentParentID = nil } }
+            set: { if !$0 { store.newAgentParentID = nil; store.newAgentIssue = nil } }
         )) {
             if let id = store.newAgentParentID, let parent = store.project(id) {
-                NewAgentSheet(parent: parent)
+                NewAgentSheet(parent: parent, issue: store.newAgentIssue)
             }
         }
         .sheet(isPresented: Binding(

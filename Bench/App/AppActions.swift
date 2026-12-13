@@ -19,6 +19,15 @@ struct AppActions {
         store.addTab(kind, to: id)
     }
 
+    /// A project on this Mac is on screen, to show the GitHub page of.
+    var canOpenGitHub: Bool { store.selectedRemote == nil && store.selectedProjectID != nil }
+
+    /// Shows the open issues and pull requests of the project on screen.
+    func openGitHub() {
+        guard store.selectedRemote == nil, let id = store.selectedProjectID else { return }
+        store.openGitHub(in: id)
+    }
+
     /// ⌘T and the + button: the New Tab page, where every kind of tab is
     /// a click away. From that page it starts Claude, so ⌘T twice is
     /// still a new Claude tab. Another Mac's project has no such page,
@@ -326,6 +335,10 @@ struct AppActions {
         actions.append(CommandBarAction(id: "pick-up-tickets", title: "Linear Tickets",
                                         symbol: "ticket",
                                         keywords: ["linear", "tickets", "issues", "agents", "assigned", "backlog"]) { store.showsTickets = true })
+        if canOpenGitHub {
+            actions.append(CommandBarAction(id: "github", title: "GitHub Issues and Pull Requests", symbol: "arrow.triangle.pull",
+                                            keywords: ["github", "issues", "pull requests", "prs", "review", "agents", "gh"]) { openGitHub() })
+        }
         actions.append(CommandBarAction(id: "add-project", title: "Add Project…", symbol: "folder.badge.plus",
                                         shortcut: "⌘O", keywords: ["open", "folder"]) { ProjectPicker.present(store: store) })
         actions.append(CommandBarAction(id: "overview", title: "Overview", symbol: "square.grid.2x2",

@@ -11,6 +11,8 @@ enum TabKind: String, Codable, CaseIterable {
     case preview
     case file
     case review
+    /// The project's GitHub repo: its open issues and pull requests.
+    case github
 
     var defaultTitle: String {
         switch self {
@@ -20,6 +22,7 @@ enum TabKind: String, Codable, CaseIterable {
         case .preview: "Browser"
         case .file: "File"
         case .review: "Review"
+        case .github: "GitHub"
         }
     }
 
@@ -31,6 +34,7 @@ enum TabKind: String, Codable, CaseIterable {
         case .preview: "globe"
         case .file: "doc.text"
         case .review: "checklist"
+        case .github: "arrow.triangle.pull"
         }
     }
 }
@@ -220,6 +224,15 @@ struct LinearLink: Codable, Hashable {
     var url: URL
 }
 
+/// The GitHub issue or pull request an agent was started from.
+struct GitHubLink: Codable, Hashable {
+    enum Kind: String, Codable { case issue, pullRequest }
+
+    var kind: Kind
+    var number: Int
+    var url: URL
+}
+
 struct Project: Codable, Identifiable, Hashable {
     var id = UUID()
     var path: String
@@ -263,6 +276,9 @@ struct Project: Codable, Identifiable, Hashable {
     /// For an agent started from a Linear ticket: which ticket, for the
     /// badge on its row. nil for every other project.
     var linear: LinearLink?
+    /// For an agent started from a GitHub issue or pull request: which
+    /// one, so its page can say an agent is on it. nil for the rest.
+    var github: GitHubLink?
 
     /// Pairs of tabs (terminals, or a page beside one) shown side by side or stacked. A tab is in
     /// at most one pair. nil when there are none.

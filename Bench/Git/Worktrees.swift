@@ -50,7 +50,11 @@ nonisolated enum Worktrees {
 
     /// Makes a worktree for `branch`, creating the branch from `base` if it
     /// doesn't exist yet. Returns its folder.
-    static func create(repo: URL, branch: String, base: String?) async throws -> URL {
+    ///
+    /// With `pullRequest`, the branch is that pull request's instead:
+    /// the GitHub CLI checks it out in the new folder, which fetches it
+    /// (from a fork too) and sets it up to pull and push where it lives.
+    static func create(repo: URL, branch: String, base: String?, pullRequest: Int? = nil) async throws -> URL {
         let git = GitClient(root: repo)
         let branch = branch.trimmingCharacters(in: .whitespaces)
         guard !branch.isEmpty, await git.optionalString(["check-ref-format", "--branch", branch]) != nil else {
@@ -69,6 +73,20 @@ nonisolated enum Worktrees {
             throw Failure(message: "There's already a folder at \(folder.path).")
         }
         try FileManager.default.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let pullRequest {
+            do {
+                _ = try await git.run(["worktree", "add", "--detach", folder.path])
+            } catch {
+                throw Failure(message: String(describing: error))
+            }
+            if case .failure(let problem) = await GitHubCLI.ask(["pr", "checkout", "\(pullRequest)", "--branch", branch], in: folder) {
+                // Nothing of a half-made worktree is left behind.
+                _ = try? await git.run(["worktree", "remove", "--force", folder.path])
+                removeIfEmpty(folder.deletingLastPathComponent())
+                throw Failure(message: "Couldn't check out pull request #\(pullRequest). \(problem.message)")
+            }
+            return folder
+        }
         let exists = await git.optionalString(["rev-parse", "--verify", "-q", "refs/heads/\(branch)"]) != nil
         do {
             if exists {

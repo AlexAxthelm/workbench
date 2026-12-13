@@ -115,6 +115,8 @@ struct LinearIssueRow: View {
 /// in the sidebar. A click opens the ticket in Linear.
 struct TicketPill: View {
     let ticket: String
+    /// Where a click opens it: "Linear" or "GitHub".
+    var service = "Linear"
     var open: (() -> Void)?
 
     var body: some View {
@@ -131,7 +133,7 @@ struct TicketPill: View {
         .buttonStyle(.plain)
         .allowsHitTesting(open != nil)
         .fixedSize()
-        .help("Open \(ticket) in Linear")
-        .accessibilityLabel("Open \(ticket) in Linear")
+        .help("Open \(ticket) \(service == "GitHub" ? "on" : "in") \(service)")
+        .accessibilityLabel("Open \(ticket) \(service == "GitHub" ? "on" : "in") \(service)")
     }
 }

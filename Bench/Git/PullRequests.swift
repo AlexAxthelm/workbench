@@ -89,7 +89,7 @@ final class PullRequests {
     private static let maxInFlight = 3
     @ObservationIgnored private var timer: Timer?
 
-    nonisolated static var ghPath: String? { Tools.path("gh") }
+    nonisolated static var ghPath: String? { GitHubCLI.path }
 
     init() {
         timer = Timer.repeating(every: 15) { [weak self] _ in

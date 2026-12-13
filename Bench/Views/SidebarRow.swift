@@ -39,6 +39,8 @@ struct SidebarRowModel {
     /// For an agent started from a Linear ticket: the ticket, like
     /// "ENG-412", in a pill after the name.
     var ticket: String?
+    /// Where the ticket lives, "Linear" or "GitHub", for its tooltip.
+    var ticketService = "Linear"
     var notifiesPhone = false
     /// The number shown while Command is held, in place of the activity mark.
     var shortcut: Int?
@@ -385,7 +387,7 @@ struct SidebarRowBody: View {
                 MacNamePill(name: macName)
             }
             if let ticket = model.ticket {
-                TicketPill(ticket: ticket, open: actions.openTicket)
+                TicketPill(ticket: ticket, service: model.ticketService, open: actions.openTicket)
             }
         }
     }

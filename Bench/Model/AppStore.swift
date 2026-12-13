@@ -214,6 +214,9 @@ final class AppStore {
         || ProcessInfo.processInfo.environment["BENCH_WELCOME_STEP"] != nil
     /// The project whose New Agent sheet is open.
     var newAgentParentID: UUID?
+    /// The GitHub issue the New Agent sheet opens already started from,
+    /// when it was opened from the repo's GitHub page.
+    var newAgentIssue: GitHubIssue?
     /// True while the Send Tasks sheet is open.
     var showsSendTasks = false
     /// Asks Settings > Claude Accounts to open its Add Account sheet.
@@ -234,12 +237,13 @@ final class AppStore {
 
     /// Opens the New Agent sheet for a project, or for the project a
     /// worktree came from.
-    func startNewAgent(from projectID: UUID? = nil) {
+    func startNewAgent(from projectID: UUID? = nil, issue: GitHubIssue? = nil) {
         if projectID == nil, selectedRemote != nil {
             pendingRemoteAction = .newAgent
             return
         }
         guard let id = projectID ?? selectedProjectID else { return }
+        newAgentIssue = issue
         newAgentParentID = rootID(of: id)
     }
 
@@ -1079,6 +1083,11 @@ final class AppStore {
         onWorktreeLookNeeded?()
     }
 
+    /// Notes the GitHub issue or pull request an agent was started from.
+    func setGitHub(_ link: GitHubLink?, for projectID: UUID) {
+        update(projectID) { $0.github = link }
+    }
+
     /// Notes the Linear ticket an agent was started from.
     func setLinear(_ link: LinearLink?, for projectID: UUID) {
         update(projectID) { $0.linear = link }
@@ -1263,6 +1272,26 @@ final class AppStore {
                 return
             }
             let tab = TabRecord(review: target)
+            let current = project.tabs.firstIndex { $0.id == project.selectedTab?.id }
+            project.tabs.insert(tab, at: current.map { $0 + 1 } ?? project.tabs.endIndex)
+            project.selectedTabID = tab.id
+        }
+    }
+
+    /// Shows the project's GitHub page, its open issues and pull requests:
+    /// in the tab already showing it, or a new one after the current tab.
+    func openGitHub(in projectID: UUID) {
+        showsOverview = false
+        showsTickets = false
+        showsUsage = false
+        settingsSection = nil
+        selectedProjectID = projectID
+        update(projectID) { project in
+            if let existing = project.tabs.first(where: { $0.kind == .github }) {
+                project.selectedTabID = existing.id
+                return
+            }
+            let tab = TabRecord(kind: .github)
             let current = project.tabs.firstIndex { $0.id == project.selectedTab?.id }
             project.tabs.insert(tab, at: current.map { $0 + 1 } ?? project.tabs.endIndex)
             project.selectedTabID = tab.id

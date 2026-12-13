@@ -893,7 +893,8 @@ private struct ProjectRow: View {
                                     icon: .local(project, icons.image(for: project)), activity: activity)
         model.shortcut = shortcut
         model.notifiesPhone = notifiesPhone
-        model.ticket = project.linear?.identifier
+        model.ticket = project.linear?.identifier ?? Self.issuePill(project.github)
+        model.ticketService = project.linear == nil ? "GitHub" : "Linear"
         if store.renamingProjectID == project.id {
             model.rename = .init(placeholder: project.folderName, name: project.name)
         }
@@ -961,7 +962,15 @@ private struct ProjectRow: View {
             cleanUp: { cleaner.cleanUp(project) },
             rename: { name in finishRenaming(name) },
             newAgent: newAgent,
-            openTicket: project.linear.map { link in { NSWorkspace.shared.open(link.url) } })
+            openTicket: (project.linear?.url ?? (Self.issuePill(project.github) == nil ? nil : project.github?.url))
+                .map { url in { NSWorkspace.shared.open(url) } })
+    }
+
+    /// "#412" for an agent started from a GitHub issue. A pull request's
+    /// agent has none: its row already shows the pull request.
+    private static func issuePill(_ link: GitHubLink?) -> String? {
+        guard let link, link.kind == .issue else { return nil }
+        return "#\(link.number)"
     }
 
     /// Answers the permission question the way Return and Escape do in the
@@ -1052,6 +1061,9 @@ private struct ProjectRowMenu: View {
         if let link = project.linear {
             Button("Open \(link.identifier) in Linear") { NSWorkspace.shared.open(link.url) }
         }
+        if let link = project.github, link.kind == .issue {
+            Button("Open Issue #\(link.number) on GitHub") { NSWorkspace.shared.open(link.url) }
+        }
         // The same groups, in the same order, as a project's menu: new
         // work, Show in Finder, then what removes things last.
         Button("New Agent on a Branch…") { store.startNewAgent(from: project.id) }
@@ -1094,6 +1106,7 @@ private struct ProjectRowMenu: View {
         phoneToggle
         Divider()
         Button("New Agent on a Branch…") { store.startNewAgent(from: project.id) }
+        Button("GitHub Issues and Pull Requests") { store.openGitHub(in: project.id) }
         Menu(ProjectAccountMenuItems.title) { ProjectAccountMenuItems(projectID: project.id) }
         Divider()
         Button("Rename…") { store.renamingProjectID = project.id }

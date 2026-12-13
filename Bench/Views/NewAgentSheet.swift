@@ -47,11 +47,14 @@ struct NewAgentSheet: View {
     @Environment(ProjectIcons.self) private var icons
 
     /// The words and pictures are only passed in to draw the sheet filled in.
-    init(parent: Project, prompt: String = "", attachments: [RemoteAttachment] = []) {
+    /// An `issue` opens the sheet already started from it, as picking it
+    /// from the list here would.
+    init(parent: Project, prompt: String = "", attachments: [RemoteAttachment] = [], issue: GitHubIssue? = nil) {
         self.parent = parent
-        _prompt = State(initialValue: prompt)
-        _branch = State(initialValue: prompt.isEmpty ? "" : Worktrees.suggestBranch(from: prompt))
+        _prompt = State(initialValue: issue?.prompt ?? prompt)
+        _branch = State(initialValue: issue?.branch ?? (prompt.isEmpty ? "" : Worktrees.suggestBranch(from: prompt)))
         _attachments = State(initialValue: attachments)
+        _issue = State(initialValue: issue)
     }
 
     private var agentName: String { Agents.provider(agent)?.name ?? Agents.standard.name }
@@ -604,6 +607,7 @@ struct NewAgentSheet: View {
         let prompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         let base = base.isEmpty ? nil : base
         let fromIssue = issue != nil
+        let issue = issue
         let ticket = ticket
         let pictures = attachments.map(\.data)
         // A suggested name is checked again, in case a branch or folder
@@ -624,8 +628,10 @@ struct NewAgentSheet: View {
                                                 command: command, select: true, savesSetup: true, store: store, terminals: terminals,
                                                 agent: agent, pictures: pictures)
                 } else {
-                    try await AgentLauncher.start(parent: parent, branch: branch, base: base, prompt: prompt, files: files,
-                                                  command: command, store: store, terminals: terminals, agent: agent, pictures: pictures)
+                    let id = try await AgentLauncher.start(parent: parent, branch: branch, base: base, prompt: prompt, files: files,
+                                                           command: command, store: store, terminals: terminals, agent: agent, pictures: pictures)
+                    // So the repo's GitHub page knows an agent has it.
+                    if let issue { store.setGitHub(GitHubLink(kind: .issue, number: issue.number, url: issue.url), for: id) }
                 }
                 Analytics.capture(.agentStarted, ["kind": "single", "count": 1, "from_phone": false, "from_issue": fromIssue,
                                                   "from_linear": ticket != nil, "pictures": pictures.count])
