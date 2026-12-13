@@ -88,8 +88,12 @@ struct PermissionButtons: View {
                 Button { choose(false) } label: { Text("Deny") }
                     .buttonStyle(AnswerButtonStyle(fill: PhoneTheme.ink.opacity(0.1), ink: PhoneTheme.ink, compact: compact))
                     .frame(maxWidth: compact ? 96 : 120)
+                    // Escape denies and Return allows, as in the terminal.
+                    // Not from a list row, where several could be up.
+                    .keyboardShortcut(compact ? nil : .cancelAction)
                 Button { choose(true) } label: { Text("Allow") }
                     .buttonStyle(AnswerButtonStyle(fill: PhoneTheme.accent, ink: PhoneTheme.onAccent, compact: compact))
+                    .keyboardShortcut(compact ? nil : .defaultAction)
             }
             .opacity(chosen == nil ? 1 : 0)
             .disabled(chosen != nil)

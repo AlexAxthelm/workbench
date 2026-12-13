@@ -1588,33 +1588,6 @@ private struct ComposeBar: View {
             if !attachments.isEmpty {
                 AttachmentStrip(attachments: $attachments)
             }
-            if let note {
-                HStack(spacing: 6) {
-                    if session.activity == .working { ActivityMark(activity: .working, size: 11) }
-                    Text(note)
-                    Spacer(minLength: 8)
-                    // With nothing typed the send button is Stop (below).
-                    // With a draft it's Send again, so Stop comes up here.
-                    if let stop, session.activity == .working, !showsStop {
-                        Button { stops += 1; stop() } label: {
-                            Label("Stop", systemImage: "stop.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(PhoneTheme.ink)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .phonePlate(in: Capsule())
-                                .touchArea(horizontal: 4, vertical: 8)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Interrupts \(session.agentTitle), like pressing Escape in its terminal")
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(PhoneTheme.inkMuted)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .transition(.opacity)
-            }
             if let suggestion = session.suggestion, session.canReply, draft.isEmpty {
                 // Claude Code's guess at what you'll say next: tap to use it.
                 Button {
@@ -1686,108 +1659,45 @@ private struct ComposeBar: View {
                 }
                 .glassList()
             }
-            // One capsule: the + on the left, what you type, and Send.
-            HStack(alignment: .bottom, spacing: 6) {
+            // One box, as on the Mac: what Claude is doing along its top,
+            // what you type, and a row of controls under it.
+            VStack(alignment: .leading, spacing: 4) {
+                if let note { statusRow(note) }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    chip
+                    textField
+                }
+                .padding(.horizontal, 6)
+                .padding(.top, 6)
+                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                HStack(spacing: 6) {
                     plusButton
-                    VStack(alignment: .leading, spacing: 9) {
-                    HStack(alignment: .top, spacing: 8) {
-                        if isShellCommand {
-                            // Stands for the `!` you typed, so there's no
-                            // space to think about after it. Tap it to go
-                            // back to a message, keeping what you typed.
-                            Button {
-                                draft = ShellDraft.leaving(draft)
-                            } label: {
-                                Text("!")
-                                    .font(.body.monospaced().weight(.bold))
-                                    .foregroundStyle(shellTint)
-                                    .padding(.horizontal, 9)
-                                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(shellTint.opacity(0.2)))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Shell command")
-                            .accessibilityHint("Goes back to a message for \(session.agentTitle), keeping what you typed")
-                            .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                        } else if isSideQuestion {
-                            // Stands for the `/btw` you typed. Tap it to go
-                            // back to a message, keeping what you typed.
-                            Button {
-                                draft = ComposerDraft.leaving(draft)
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "bubble.left.and.text.bubble.right")
-                                        .font(.footnote.weight(.semibold))
-                                    Text("btw")
-                                        .font(.body.weight(.semibold))
-                                }
-                                .foregroundStyle(PhoneTheme.accent)
-                                .padding(.horizontal, 9)
-                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(PhoneTheme.accent.opacity(0.18)))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Side question")
-                            .accessibilityHint("Goes back to a message for \(session.agentTitle), keeping what you typed")
-                            .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                        }
-                        TextField(isShellCommand ? "Command to run" : isSideQuestion ? "Ask a side question" : !session.canReply ? "Can't send right now" : session.activity == .working ? "Queue a message for \(session.agentTitle)" : "Message \(session.agentTitle)",
-                                  text: $field, selection: $selection, axis: .vertical)
-                            // An iPad has room for a pasted paragraph or two;
-                            // an iPhone keeps it short, above the keyboard.
-                            .lineLimit(1...(horizontalSizeClass == .regular ? 14 : 6))
-                            .textFieldStyle(.plain)
-                            .font(isShellCommand ? .body.monospaced() : .body)
-                            .foregroundStyle(PhoneTheme.ink)
-                            .tint(isShellCommand ? shellTint : nil)
-                            // A command is typed as it is: no capital
-                            // letter to start it, no corrected words.
-                            .textInputAutocapitalization(isShellCommand ? .never : .sentences)
-                            .autocorrectionDisabled(isShellCommand)
-                            .focused(focused)
-                            .disabled(!session.canReply)
-                            // With a hardware keyboard (an iPad's, usually),
-                            // Return sends and Shift-Return (or Option-Return)
-                            // starts a new line, as on the Mac. The field
-                            // adds no line itself, and ends editing on any
-                            // hardware Return even when it's handled here,
-                            // so the line goes in from here and the field
-                            // is focused again. (Sending puts the keyboard
-                            // away, as before.) The on-screen keyboard is
-                            // unchanged.
-                            .onKeyPress(.return, phases: .down) { press in
-                                if press.modifiers.contains(.shift) || press.modifiers.contains(.option) {
-                                    insertNewline()
-                                    // After the field lets go: a moment later.
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { focused.wrappedValue = true }
-                                } else if canSend {
-                                    submit()
-                                }
-                                return .handled
-                            }
-                            // Also with a hardware keyboard: Escape, or
-                            // Delete in the empty box, leaves shell mode.
-                            .onKeyPress(keys: [.escape, .delete], phases: .down) { press in
-                                guard ComposerDraft.mode(of: draft) != .message,
-                                      press.key == .escape || ComposerDraft.isEmpty(draft) else { return .ignored }
-                                draft = ComposerDraft.leaving(draft)
-                                return .handled
-                            }
-                    }
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 9)
-                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                    if showsPills { pills } else { Spacer(minLength: 0) }
                     sendButton
+                }
             }
             .padding(8)
             // Inside the plate: drawn after it, a border doesn't show.
             .overlay {
                 if isShellCommand {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(shellTint.opacity(0.55))
+                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous).strokeBorder(shellTint.opacity(0.55))
                 } else if isSideQuestion {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(PhoneTheme.accent.opacity(0.55))
+                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous).strokeBorder(PhoneTheme.accent.opacity(0.55))
+                } else if focused.wrappedValue {
+                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous).strokeBorder(PhoneTheme.ink.opacity(0.16))
                 }
             }
-            .phonePlate(in: RoundedRectangle(cornerRadius: 28, style: .continuous), level: .panel)
+            .phonePlate(in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous), level: .panel)
+            // With a hardware keyboard, Command-period stops Claude, as
+            // on the Mac.
+            .background {
+                Button("Stop \(session.agentTitle)") { stops += 1; stop?() }
+                    .keyboardShortcut(".", modifiers: .command)
+                    .disabled(stop == nil || session.activity != .working)
+                    .opacity(0)
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
+            }
             .sheet(isPresented: $showsSheet) {
                 ComposerSheet(session: session, switchingModel: switchingModel, mode: mode, setMode: setMode) { action in
                     switch action {
@@ -1851,6 +1761,120 @@ private struct ComposeBar: View {
         }
         .onChange(of: field) { _, text in fieldChanged(to: text) }
         .onChange(of: draft, initial: true) { _, new in draftChanged(to: new) }
+    }
+
+    /// The box's corners: the Mac's message box, at the phone's size.
+    static let radius: CGFloat = 22
+
+    /// What Claude is doing, along the top of the box. With a draft, the
+    /// send button is Send again, so Stop sits here.
+    private func statusRow(_ note: String) -> some View {
+        HStack(spacing: 6) {
+            if session.activity == .working { ActivityMark(activity: .working, size: 11) }
+            Text(note)
+                .lineLimit(2)
+            Spacer(minLength: 8)
+            if let stop, session.activity == .working, !showsStop {
+                Button { stops += 1; stop() } label: {
+                    Label("Stop", systemImage: "stop.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(PhoneTheme.ink)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(PhoneTheme.ink.opacity(0.08), in: Capsule())
+                        .touchArea(horizontal: 4, vertical: 8)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Interrupts \(session.agentTitle), like pressing Escape in its terminal")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(PhoneTheme.inkMuted)
+        .padding(.horizontal, 6)
+        .padding(.top, 2)
+        .transition(.opacity)
+    }
+
+    /// Stands for the `!` or `/btw` you typed, so there's no space to
+    /// think about after it. Tap it to go back to a message, keeping what
+    /// you typed.
+    @ViewBuilder private var chip: some View {
+        if isShellCommand {
+            Button {
+                draft = ShellDraft.leaving(draft)
+            } label: {
+                Text("!")
+                    .font(.body.monospaced().weight(.bold))
+                    .foregroundStyle(shellTint)
+                    .padding(.horizontal, 9)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(shellTint.opacity(0.2)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Shell command")
+            .accessibilityHint("Goes back to a message for \(session.agentTitle), keeping what you typed")
+            .transition(.opacity.combined(with: .scale(scale: 0.8)))
+        } else if isSideQuestion {
+            Button {
+                draft = ComposerDraft.leaving(draft)
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "bubble.left.and.text.bubble.right")
+                        .font(.footnote.weight(.semibold))
+                    Text("btw")
+                        .font(.body.weight(.semibold))
+                }
+                .foregroundStyle(PhoneTheme.accent)
+                .padding(.horizontal, 9)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(PhoneTheme.accent.opacity(0.18)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Side question")
+            .accessibilityHint("Goes back to a message for \(session.agentTitle), keeping what you typed")
+            .transition(.opacity.combined(with: .scale(scale: 0.8)))
+        }
+    }
+
+    private var textField: some View {
+        TextField(isShellCommand ? "Command to run" : isSideQuestion ? "Ask a side question" : !session.canReply ? "Can't send right now" : session.activity == .working ? "Queue a message for \(session.agentTitle)" : "Message \(session.agentTitle)",
+                  text: $field, selection: $selection, axis: .vertical)
+            // An iPad has room for a pasted paragraph or two; an iPhone
+            // keeps it short, above the keyboard.
+            .lineLimit(1...(horizontalSizeClass == .regular ? 14 : 6))
+            .textFieldStyle(.plain)
+            .font(isShellCommand ? .body.monospaced() : .body)
+            .foregroundStyle(PhoneTheme.ink)
+            .tint(isShellCommand ? shellTint : nil)
+            // A command is typed as it is: no capital letter to start it,
+            // no corrected words.
+            .textInputAutocapitalization(isShellCommand ? .never : .sentences)
+            .autocorrectionDisabled(isShellCommand)
+            .focused(focused)
+            .disabled(!session.canReply)
+            // With a hardware keyboard (an iPad's, usually), Return sends
+            // and Shift-Return (or Option-Return) starts a new line, as on
+            // the Mac. The field adds no line itself, and ends editing on
+            // any hardware Return even when it's handled here, so the line
+            // goes in from here and the field is focused again. (Sending
+            // puts the keyboard away, as before.) The on-screen keyboard
+            // is unchanged.
+            .onKeyPress(.return, phases: .down) { press in
+                if press.modifiers.contains(.shift) || press.modifiers.contains(.option) {
+                    insertNewline()
+                    // After the field lets go: a moment later.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { focused.wrappedValue = true }
+                } else if canSend {
+                    submit()
+                }
+                return .handled
+            }
+            // Also with a hardware keyboard: Escape, or Delete in the empty
+            // box, leaves shell mode or a side question.
+            .onKeyPress(keys: [.escape, .delete], phases: .down) { press in
+                guard ComposerDraft.mode(of: draft) != .message,
+                      press.key == .escape || ComposerDraft.isEmpty(draft) else { return .ignored }
+                draft = ComposerDraft.leaving(draft)
+                return .handled
+            }
     }
 
     /// The `@` word being typed at the end of a message, which the
@@ -1953,11 +1977,13 @@ private struct ComposeBar: View {
                 .font(showsStop ? .caption.weight(.bold) : .subheadline.weight(.bold))
                 .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(ink)
-                .frame(width: 40, height: 40)
+                .frame(width: 34, height: 34)
                 .background(fill, in: Circle())
+                .touchArea(horizontal: 5, vertical: 5)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .keyboardShortcut(.return, modifiers: .command)
         .accessibilityLabel(showsStop ? "Stop \(session.agentTitle)" : isShellCommand ? "Run" : isSideQuestion ? "Ask" : "Send")
         .accessibilityHint(showsStop ? "Interrupts \(session.agentTitle), like pressing Escape in its terminal" : "")
         .disabled(!canSend && !showsStop)
@@ -1974,13 +2000,14 @@ private struct ComposeBar: View {
             Image(systemName: "plus")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(PhoneTheme.ink)
-                .frame(width: 40, height: 40)
+                .frame(width: 34, height: 34)
                 .background(PhoneTheme.ink.opacity(0.07), in: Circle())
+                .touchArea(horizontal: 5, vertical: 5)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("More")
-        .accessibilityHint("Attach a picture, or change the model, effort and permission mode")
+        .accessibilityHint("Attach a picture, run a command, or ask a side question")
     }
 
     /// Sends, unless the message is just `/model`: that opens the list of
