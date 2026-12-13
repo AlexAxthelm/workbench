@@ -373,10 +373,41 @@ struct SessionView: View {
     private var turnReview: TurnReviewActions? {
         guard let project, project.isGit != false, !client.isShowingSaved else { return nil }
         let navigator = navigator, projectID = projectID
-        return TurnReviewActions(root: project.path) { _, _ in
-            navigator.push(ChangesRoute(projectID: projectID))
+        let client = client, root = project.path
+        return TurnReviewActions(root: project.path) { _, file in
+            Self.openDiff(of: file, root: root, projectID: projectID, client: client, navigator: navigator)
         } reviewAll: { _ in
             navigator.push(ChangesRoute(projectID: projectID))
+        }
+    }
+
+    /// Opens what a turn did to a file: its diff, from the project's
+    /// changes. The phone asks for those first when it doesn't have them.
+    /// A file with nothing left to show (committed since, say) opens the
+    /// project's changes instead.
+    private static func openDiff(of file: TurnChanges.File, root: String?, projectID: UUID,
+                                 client: CompanionClient, navigator: Navigator) {
+        let path = TurnChanges.shownPath(file.path, root: root)
+        func change() -> FileChange? {
+            guard let snapshot = client.changes[projectID] else { return nil }
+            return (snapshot.unstaged + snapshot.staged + snapshot.againstBase).first { $0.path == path }
+        }
+        func open() {
+            if let change = change() {
+                navigator.show(.diff(DiffRoute(projectID: projectID, change: change)))
+            } else {
+                navigator.push(ChangesRoute(projectID: projectID))
+            }
+        }
+        guard client.changes[projectID] == nil, client.status == .connected else { return open() }
+        let watching = client.isWatchingChanges(projectID)
+        if !watching { client.watchChanges(projectID: projectID) }
+        Task { @MainActor in
+            for _ in 0..<12 where client.changes[projectID] == nil {
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+            if !watching { client.unwatchChanges(projectID: projectID) }
+            open()
         }
     }
 

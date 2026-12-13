@@ -47,15 +47,32 @@ struct InspectorPane: View {
             .onChange(of: tab) { folder = "" }
     }
 
-    /// The tabs.
+    /// The tabs, as the Mac's inspector has them: words with a line under
+    /// the open one.
     private var header: some View {
-        Picker("Show", selection: $tab) {
-            ForEach(tabs) { Text($0.title).tag($0) }
+        HStack(spacing: 0) {
+            ForEach(tabs) { each in
+                let isOn = shown == each
+                Button { tab = each } label: {
+                    Text(each.title)
+                        .font(.subheadline.weight(isOn ? .semibold : .regular))
+                        .foregroundStyle(isOn ? PhoneTheme.ink : PhoneTheme.inkMuted)
+                        .padding(.horizontal, 12)
+                        .frame(height: 40)
+                        .overlay(alignment: .bottom) {
+                            if isOn { Capsule().fill(PhoneTheme.accent).frame(height: 2).padding(.horizontal, 6) }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
+        .overlay(alignment: .bottom) { Rectangle().fill(PhoneTheme.hairline).frame(height: 1) }
+        .padding(.bottom, 8)
+        .animation(.snappy(duration: 0.2), value: shown)
     }
 
     /// The open folder, with the way back up.

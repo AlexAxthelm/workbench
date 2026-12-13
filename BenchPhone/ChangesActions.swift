@@ -57,7 +57,10 @@ struct ChangesActionBar: View {
                 }
                 .buttonStyle(.phonePrimary)
             } else if !actions.isEmpty {
-                HStack(spacing: 8) {
+                // The Mac's grid: two to a row so they line up, the next
+                // step marked in the accent color.
+                // A lone action takes the whole row.
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: min(2, actions.count)), spacing: 8) {
                     ForEach(Array(actions.enumerated()), id: \.element) { index, action in
                         ChangesActionButton(action: action, isMain: index == 0) { start(action) }
                     }
@@ -174,32 +177,32 @@ struct ChangesActionBar: View {
     }
 }
 
-/// One of the bar's buttons: the next step filled and as wide as there's
-/// room for, the others quiet at the size of their words.
+/// One of the grid's buttons: a plated tile, the next step's tinted.
 private struct ChangesActionButton: View {
     let action: ChangesAction
     let isMain: Bool
     let tap: () -> Void
 
     var body: some View {
-        if isMain {
-            Button(action: tap) { Label(action.name, systemImage: action.symbol) }
-                .buttonStyle(.phonePrimary)
-                .accessibilityHint(hint)
-        } else {
-            Button(action: tap) {
-                Text(action.name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PhoneTheme.ink)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 50)
-                    .background(PhoneTheme.surface, in: Capsule())
-                    .overlay(Capsule().strokeBorder(PhoneTheme.hairline))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.pressable)
-            .accessibilityHint(hint)
+        Button(action: tap) {
+            Label(action.name, systemImage: action.symbol)
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isMain ? PhoneTheme.accent : PhoneTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .background {
+                    if isMain {
+                        RoundedRectangle(cornerRadius: PhoneTheme.Radius.control, style: .continuous)
+                            .fill(PhoneTheme.accent.opacity(0.12))
+                    }
+                }
+                .phonePlate(in: RoundedRectangle(cornerRadius: PhoneTheme.Radius.control, style: .continuous), level: .mark)
+                .contentShape(RoundedRectangle(cornerRadius: PhoneTheme.Radius.control, style: .continuous))
         }
+        .buttonStyle(.pressable)
+        .accessibilityHint(hint)
     }
 
     private var hint: String {
