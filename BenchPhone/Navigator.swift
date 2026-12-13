@@ -19,6 +19,8 @@ final class Navigator {
     /// A session to show straight away for the selected project, when a
     /// notification or the Mac pointed at one.
     var selectedSession: UUID?
+    /// The project whose New Tab page the iPad shows, in place of a tab.
+    var newTabFor: UUID?
     /// The iPad's stack above the selected project.
     var detailPath = NavigationPath()
     /// A web link from a notification (a pull request), opened once the
@@ -46,8 +48,30 @@ final class Navigator {
         self.path = path
         selected = projectID
         selectedSession = sessionID
+        newTabFor = nil
         detailPath = NavigationPath()
         inspectorDepth = nil
+    }
+
+    /// Opens a project's New Tab page, beside its tabs: on the phone's
+    /// stack it takes the open tab's place, as switching tabs does.
+    func newTab(projectID: UUID, isSplit: Bool) {
+        if isSplit {
+            selected = projectID
+            selectedSession = nil
+            newTabFor = projectID
+            detailPath = NavigationPath()
+            inspectorDepth = nil
+            return
+        }
+        var path = path
+        if !path.isEmpty { path.removeLast() }
+        path.append(NewTabRoute(projectID: projectID))
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { self.path = path }
+        selected = projectID
+        newTabFor = nil
     }
 
     /// Goes from one of a project's tabs to another. On the phone's stack
@@ -65,6 +89,7 @@ final class Navigator {
         withTransaction(transaction) { self.path = path }
         selected = projectID
         selectedSession = sessionID
+        newTabFor = nil
         detailPath = NavigationPath()
         inspectorDepth = nil
     }
@@ -73,6 +98,7 @@ final class Navigator {
     func select(_ projectID: UUID) {
         selected = projectID
         selectedSession = nil
+        newTabFor = nil
         detailPath = NavigationPath()
         var path = NavigationPath()
         path.append(projectID)

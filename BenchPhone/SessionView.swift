@@ -2,13 +2,21 @@ import BenchKit
 import PhotosUI
 import SwiftUI
 
-/// A project, tapped from the list: its Claude session as a conversation.
-/// With several Claude tabs open, picks between them first.
+/// A project, tapped from the list: the tab that most needs a look (or
+/// the one asked for), with the project's tabs across the top as on the
+/// Mac. With no tabs, or after the plus, it's the New Tab page.
 struct ProjectScreen: View {
     @Environment(CompanionClient.self) private var client
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.isSplitLayout) private var isSplitLayout
     let projectID: UUID
-    /// A session to show instead of the list, when there are several.
+    /// A session to show, when one was asked for.
     var sessionID: UUID?
+    /// Shows the New Tab page under the project's tabs.
+    var newTab = false
+    /// The tabs open when the New Tab page appeared: one the Mac adds after
+    /// that is the one started here, and takes the page's place.
+    @State private var tabsBefore: Set<UUID>?
 
     private var project: CompanionProject? {
         client.snapshot?.projects.first { $0.id == projectID }
@@ -19,45 +27,27 @@ struct ProjectScreen: View {
             if client.isShowingSaved {
                 // The Mac is out of reach: queue prompts for when it's back.
                 OfflineProjectView(projectID: projectID)
-            } else if let sessionID, project.sessions.contains(where: { $0.id == sessionID }) {
+            } else if !newTab, let shown = shownSession(in: project) {
                 // Each tab is a screen of its own: without the id, switching
                 // tabs kept the last one's draft and conversation.
-                SessionView(projectID: projectID, sessionID: sessionID).id(sessionID)
-            } else if project.sessions.count == 1, let session = project.sessions.first {
-                SessionView(projectID: projectID, sessionID: session.id).id(session.id)
-            } else if project.sessions.isEmpty {
-                ProjectStartView(project: project)
-                .navigationTitle(project.name)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ProjectMenu(projectID: projectID) }
+                SessionView(projectID: projectID, sessionID: shown).id(shown)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(project.sessions.tabs) { tab in
-                            NavigationLink(value: SessionRoute(projectID: projectID, sessionID: tab.id)) {
-                                HStack(spacing: 12) {
-                                    ActivityMark(activity: tab.activity, size: 16)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(tab.name).font(.system(.body, design: .rounded, weight: .semibold)).foregroundStyle(PhoneTheme.ink)
-                                        Text(tab.detail ?? PhoneTheme.label(for: tab.activity))
-                                            .font(.subheadline).foregroundStyle(PhoneTheme.inkMuted).lineLimit(1)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(PhoneTheme.inkMuted)
-                                }
-                                .padding(14)
-                                .background(PhoneTheme.surface, in: RoundedRectangle(cornerRadius: PhoneTheme.Radius.card, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: PhoneTheme.Radius.card, style: .continuous).strokeBorder(PhoneTheme.hairline))
-                            }
-                            .buttonStyle(.cardPress)
-                        }
+                VStack(spacing: 0) {
+                    if !project.sessions.isEmpty {
+                        ProjectTabRow(project: project, current: nil,
+                                      select: { navigator.switchTab(projectID: projectID, sessionID: $0, isSplit: isSplitLayout) },
+                                      newTab: {})
                     }
-                    .padding(16)
+                    ProjectStartView(project: project)
                 }
-                .background(PhoneTheme.canvas)
                 .navigationTitle(project.name)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ProjectMenu(projectID: projectID) }
+                .onAppear { if tabsBefore == nil { tabsBefore = Set(project.sessions.map(\.id)) } }
+                .onChange(of: project.sessions.map(\.id)) { _, ids in
+                    guard newTab, let before = tabsBefore, let started = ids.first(where: { !before.contains($0) }) else { return }
+                    navigator.switchTab(projectID: projectID, sessionID: started, isSplit: isSplitLayout)
+                }
             }
         } else if client.snapshot == nil {
             // Nothing from the Mac yet (a cold launch straight into this
@@ -68,6 +58,13 @@ struct ProjectScreen: View {
             ContentUnavailableView("Project closed", systemImage: "folder",
                                    description: Text("It's no longer in Workbench's sidebar."))
         }
+    }
+
+    /// The tab asked for, else the one that most needs a look, else the
+    /// first. Nil with no tabs open.
+    private func shownSession(in project: CompanionProject) -> UUID? {
+        if let sessionID, project.sessions.contains(where: { $0.id == sessionID }) { return sessionID }
+        return (project.leadSession ?? project.sessions.first)?.id
     }
 }
 
@@ -164,7 +161,6 @@ struct SessionView: View {
             SessionHeader(project: project, session: session, icon: client.icons[project.parentID ?? project.id],
                           buttonsInBar: hasVerticalBar, inTitleRow: headerInBar, request: $modelRequest,
                           switching: $switchingModel,
-                          switchTab: { navigator.switchTab(projectID: projectID, sessionID: $0, isSplit: isSplitLayout) },
                           switchModel: { client.reply(sessionID: sessionID, text: $0.command, attachments: []) },
                           setEffort: { client.reply(sessionID: sessionID, text: $0.command, attachments: []) },
                           setMode: { client.setPermissionMode(sessionID: sessionID, mode: $0) })
@@ -250,7 +246,15 @@ struct SessionView: View {
             .background(PhoneTheme.canvas)
             .imageDrop(enabled: session?.canReply ?? false) { attachments += $0 }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if !headerInBar { header }
+            VStack(spacing: 0) {
+                if !headerInBar { header }
+                // The project's tabs, as across the top of the Mac's project.
+                if let project, session != nil {
+                    ProjectTabRow(project: project, current: sessionID,
+                                  select: { navigator.switchTab(projectID: projectID, sessionID: $0, isSplit: isSplitLayout) },
+                                  newTab: { navigator.newTab(projectID: projectID, isSplit: isSplitLayout) })
+                }
+            }
         }
         .toolbar(hasVerticalBar ? .visible : .hidden, for: .navigationBar)
         .toolbar {
@@ -721,8 +725,6 @@ private struct SessionHeader: View {
     @Binding var request: ModelRequest?
     /// The model being switched to. The message box shows it.
     @Binding var switching: ModelChoice?
-    /// Shows another of the project's tabs here.
-    let switchTab: (UUID) -> Void
     let switchModel: (ModelChoice) -> Void
     let setEffort: (EffortLevel) -> Void
     /// Switches the permission mode, from the Bypass warning.
@@ -764,9 +766,6 @@ private struct SessionHeader: View {
                             .font(.system(.subheadline, design: .rounded, weight: .semibold))
                             .foregroundStyle(PhoneTheme.ink)
                             .lineLimit(1)
-                        if project.sessions.count > 1 {
-                            TabSwitcher(tabs: project.sessions.tabs, current: session.id, switchTab: switchTab)
-                        }
                     }
                     HStack(spacing: 4) {
                         Text(pillStatus)
@@ -847,11 +846,6 @@ private struct SessionHeader: View {
                             .font(.system(.body, design: .rounded, weight: .semibold))
                             .foregroundStyle(PhoneTheme.ink)
                             .lineLimit(1)
-                        // Beside the name, which every placement of the
-                        // header has.
-                        if project.sessions.count > 1 {
-                            TabSwitcher(tabs: project.sessions.tabs, current: session.id, switchTab: switchTab)
-                        }
                     }
                     if inTitleRow {
                         // No second row in the bar's title row: the status
@@ -930,115 +924,6 @@ private struct SessionHeader: View {
         case .attention: "Needs attention"
         case .idle: "Idle"
         }
-    }
-}
-
-/// Which of the project's tabs this is, and a list of them to switch from.
-/// The home list only has rows for busy tabs, so with one of those this is
-/// the way to an idle one.
-private struct TabSwitcher: View {
-    let tabs: [SessionTab]
-    let current: UUID
-    let switchTab: (UUID) -> Void
-    @State private var isShown = false
-    /// The tab picked, switched to once the list is gone: switching takes
-    /// this header away, and the list can't close without it.
-    @State private var picked: UUID?
-
-    private var position: Int { (tabs.firstIndex { $0.id == current } ?? 0) + 1 }
-
-    var body: some View {
-        Button { isShown = true } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "square.on.square")
-                Text("\(position)/\(tabs.count)").monospacedDigit()
-            }
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(PhoneTheme.inkMuted)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(PhoneTheme.ink.opacity(0.07), in: .capsule)
-            .fixedSize()
-            .touchArea(horizontal: 6, vertical: 11)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Tabs")
-        .accessibilityValue("\(tabs.first { $0.id == current }?.name ?? "Tab"), \(position) of \(tabs.count)")
-        .accessibilityHint("Switches to another tab in this project")
-        .popover(isPresented: $isShown, arrowEdge: .top) {
-            TabSwitcherList(tabs: tabs, current: current) { id in
-                if id != current { picked = id }
-                isShown = false
-            }
-            .presentationCompactAdaptation(.popover)
-            .onDisappear {
-                if let picked { switchTab(picked) }
-                picked = nil
-            }
-        }
-    }
-}
-
-private struct TabSwitcherList: View {
-    let tabs: [SessionTab]
-    let current: UUID
-    let pick: (UUID) -> Void
-
-    var body: some View {
-        ViewThatFits(in: .vertical) {
-            rows
-            ScrollView { rows }
-        }
-        .frame(width: 300)
-        .frame(maxHeight: 420)
-        .presentationBackground(PhoneTheme.surface)
-    }
-
-    private var rows: some View {
-        VStack(spacing: 2) {
-            ForEach(tabs) { tab in
-                Button { pick(tab.id) } label: { row(tab) }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(tab.id == current ? .isSelected : [])
-            }
-        }
-        .padding(8)
-    }
-
-    private func row(_ tab: SessionTab) -> some View {
-        HStack(spacing: 10) {
-            // Idle has no mark, but keeps the room for one so names line up.
-            ZStack {
-                Color.clear
-                ActivityMark(activity: tab.activity, size: 14)
-            }
-            .frame(width: 18, height: 18)
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(tab.name)
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                    .foregroundStyle(PhoneTheme.ink)
-                    .lineLimit(1)
-                Text([PhoneTheme.label(for: tab.activity), tab.detail].compactMap(\.self).joined(separator: " · "))
-                    .font(.footnote)
-                    .foregroundStyle(PhoneTheme.inkMuted)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            if tab.id == current {
-                Image(systemName: "checkmark")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PhoneTheme.accent)
-                    .accessibilityHidden(true)
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .frame(minHeight: 44)
-        .background(tab.id == current ? PhoneTheme.ink.opacity(0.06) : .clear,
-                    in: RoundedRectangle(cornerRadius: PhoneTheme.Radius.control, style: .continuous))
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }
 

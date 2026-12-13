@@ -220,7 +220,7 @@ struct ProjectsView: View {
     @ViewBuilder
     private var detailRoot: some View {
         if let id = navigator.selected, client.snapshot?.projects.contains(where: { $0.id == id }) == true {
-            ProjectScreen(projectID: id, sessionID: navigator.selectedSession)
+            ProjectScreen(projectID: id, sessionID: navigator.selectedSession, newTab: navigator.newTabFor == id)
                 .id(id)
         } else {
             EmptyStateScaffold(title: "Pick a session", message: "Choose a session to see what your agent is up to.") {
@@ -1503,6 +1503,7 @@ extension View {
     func projectRoutes() -> some View {
         navigationDestination(for: UUID.self) { ProjectScreen(projectID: $0) }
             .navigationDestination(for: SessionRoute.self) { SessionView(projectID: $0.projectID, sessionID: $0.sessionID).id($0.sessionID) }
+            .navigationDestination(for: NewTabRoute.self) { ProjectScreen(projectID: $0.projectID, newTab: true) }
             .navigationDestination(for: ChangesRoute.self) { ChangesView(projectID: $0.projectID) }
             .navigationDestination(for: DiffRoute.self) { DiffScreen(projectID: $0.projectID, change: $0.change) }
             .navigationDestination(for: CommitRoute.self) { CommitScreen(route: $0) }
