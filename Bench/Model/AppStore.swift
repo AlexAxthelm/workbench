@@ -527,15 +527,20 @@ final class AppStore {
 
     /// Names a project in the sidebar. An empty name, or the folder's own,
     /// goes back to showing the folder name. Its worktrees follow along.
+    /// An agent's row takes a name too: an empty one goes back to the
+    /// name Workbench works out for it.
     func renameProject(_ projectID: UUID, to newName: String) {
-        guard let index = projects.firstIndex(where: { $0.id == projectID }), !projects[index].isWorktree else { return }
+        guard let index = projects.firstIndex(where: { $0.id == projectID }) else { return }
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let custom = trimmed.isEmpty || trimmed == projects[index].folderName ? nil : trimmed
+        let isWorktree = projects[index].isWorktree
+        let custom = trimmed.isEmpty || (!isWorktree && trimmed == projects[index].folderName) ? nil : trimmed
         guard projects[index].customName != custom else { return }
         projects[index].customName = custom
-        let name = projects[index].name
-        for i in projects.indices where projects[i].parentID == projectID {
-            projects[i].parentName = name
+        if !isWorktree {
+            let name = projects[index].name
+            for i in projects.indices where projects[i].parentID == projectID {
+                projects[i].parentName = name
+            }
         }
         save()
     }

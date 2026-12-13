@@ -67,7 +67,8 @@ struct SidebarRowModel {
     }
 
     struct Rename {
-        /// Shown while the field is empty: the folder's name.
+        /// Shown while the field is empty: the folder's name, or an
+        /// agent's automatic one.
         var placeholder: String
         /// The name as it is now.
         var name: String

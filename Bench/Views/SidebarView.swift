@@ -898,7 +898,11 @@ private struct ProjectRow: View {
         model.ticket = pill
         model.ticketService = project.linear == nil ? "GitHub" : "Linear"
         if store.renamingProjectID == project.id {
-            model.rename = .init(placeholder: project.folderName, name: project.name)
+            // An agent's field starts from the name on its row, and shows
+            // the automatic one while empty.
+            model.rename = project.isWorktree
+                ? .init(placeholder: automaticTitle(branch: monitor.snapshot?.branch), name: name)
+                : .init(placeholder: project.folderName, name: project.name)
         }
         let lastFinish = terminals.lastFinish(for: project)
         if let active = terminals.activeSince(for: project) {
@@ -986,7 +990,13 @@ private struct ProjectRow: View {
     /// one. An empty name goes back to the folder's.
     private func finishRenaming(_ name: String?) {
         guard store.renamingProjectID == project.id else { return }
-        if let name { store.renameProject(project.id, to: name) }
+        if let name {
+            // Leaving an agent's automatic name as it is keeps it automatic,
+            // so it still follows the branch.
+            let automatic = project.isWorktree && project.customName == nil
+                && name.trimmingCharacters(in: .whitespacesAndNewlines) == automaticTitle(branch: monitors.monitor(for: project).snapshot?.branch)
+            if !automatic { store.renameProject(project.id, to: name) }
+        }
         store.renamingProjectID = nil
     }
 
@@ -994,9 +1004,15 @@ private struct ProjectRow: View {
     /// issue, pull request or ticket, by that one's title. Any other is
     /// named by its branch: the one it's on now, which is the one it was
     /// made with unless Claude switched.
+    /// A name you gave the agent comes before all of that.
     private func title(branch: String?) -> String {
         guard project.isWorktree else { return project.name }
-        return AgentRowName.name(title: linkedTitle, branch: branch ?? project.branch, pill: pill) ?? project.name
+        return project.customName ?? automaticTitle(branch: branch)
+    }
+
+    /// An agent's name when you haven't given it one.
+    private func automaticTitle(branch: String?) -> String {
+        AgentRowName.name(title: linkedTitle, branch: branch ?? project.branch, pill: pill) ?? project.name
     }
 
     /// The title of the issue, pull request or ticket the agent started
@@ -1097,6 +1113,11 @@ private struct ProjectRowMenu: View {
         Button("New Agent on a Branch…") { store.startNewAgent(from: project.id) }
         if ProjectAccountMenuItems.hasChoice {
             Menu(ProjectAccountMenuItems.title) { ProjectAccountMenuItems(projectID: project.id) }
+        }
+        Divider()
+        Button("Rename…") { store.renamingProjectID = project.id }
+        if project.customName != nil {
+            Button("Use Automatic Name") { store.renameProject(project.id, to: "") }
         }
         Divider()
         Button("Show in Finder") {

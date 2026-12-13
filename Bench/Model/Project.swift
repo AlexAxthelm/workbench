@@ -261,7 +261,8 @@ struct Project: Codable, Identifiable, Hashable {
     /// yours. Workbench lists it but never deletes it. nil for any worktree
     /// Workbench made, including ones saved before this existed.
     var madeOutsideWorkbench: Bool?
-    /// A name you gave the project in the sidebar. nil shows the folder's.
+    /// A name you gave the project in the sidebar. nil shows the folder's,
+    /// or for an agent, the name worked out from its ticket or branch.
     var customName: String?
 
     /// Worktree setup, set on a regular project: files copied into each new
