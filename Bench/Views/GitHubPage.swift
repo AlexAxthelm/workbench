@@ -49,6 +49,15 @@ struct GitHubPage: View {
 
     init(project: Project, section: Section? = nil, pointedAt: String? = nil) {
         self.project = project
+        var section = section, pointedAt = pointedAt
+        #if DEBUG
+        // For pictures of the page in a test copy: BENCH_GITHUB_SECTION=pulls
+        // opens on that list, and BENCH_GITHUB_POINT=pull-231 (or issue-41)
+        // draws that row as if the pointer were on it.
+        let environment = ProcessInfo.processInfo.environment
+        section = section ?? environment["BENCH_GITHUB_SECTION"].flatMap(Section.init(rawValue:))
+        pointedAt = pointedAt ?? environment["BENCH_GITHUB_POINT"]
+        #endif
         self.pointedAt = pointedAt
         _section = State(initialValue: section ?? Self.lastSection[project.parentID ?? project.id] ?? .issues)
     }
@@ -72,7 +81,7 @@ struct GitHubPage: View {
             bar
                 .padding(.horizontal, GitHubLayout.margin - 8)
             Rectangle().fill(Theme.Fill.hairline).frame(height: 1)
-            if let problem = startProblem ?? stalePoblem {
+            if let problem = startProblem ?? staleProblem {
                 Text(problem)
                     .font(.ui(size: 12))
                     .foregroundStyle(Theme.Status.failed)
@@ -87,11 +96,17 @@ struct GitHubPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(TerminalTheme.shared.canvas)
         .task(id: home.id) {
-            guard pointedAt == nil else { return }
             async let who: Void = account.refreshIfUnknown()
             async let where_: Void = repos.look(at: home.url)
             _ = await (who, where_)
             await lists.loadIfStale(repo: home.url)
+            #if DEBUG
+            // BENCH_GITHUB_OPTIONS=41 opens the New Agent sheet from that issue.
+            if let number = ProcessInfo.processInfo.environment["BENCH_GITHUB_OPTIONS"].flatMap(Int.init),
+               let issue = loaded.issues.first(where: { $0.number == number }), store.newAgentParentID == nil {
+                store.startNewAgent(from: home.id, issue: issue)
+            }
+            #endif
         }
         .onChange(of: section) { _, now in
             Self.lastSection[home.id] = now
@@ -101,7 +116,7 @@ struct GitHubPage: View {
     }
 
     /// A failed refresh while the last lists are still showing.
-    private var stalePoblem: String? {
+    private var staleProblem: String? {
         guard let problem = loaded.problem, loaded.loaded != nil else { return nil }
         return "Couldn't refresh. \(problem.message)"
     }

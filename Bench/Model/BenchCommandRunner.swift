@@ -300,6 +300,8 @@ final class BenchCommandRunner {
                                                files: parent.setupFiles ?? Worktrees.suggestedSetupFiles(repo: parent.url),
                                                command: parent.setupCommand, select: false, savesSetup: false,
                                                store: store, terminals: terminals, agent: agent?.id)
+            // So the repo's GitHub page and the sidebar know its issue.
+            if let issue { store.setGitHub(GitHubLink(kind: .issue, number: issue.number, url: issue.url), for: id) }
         }
         Analytics.capture(.agentStarted, ["kind": "single", "count": 1, "from_phone": false, "from_command": true, "from_issue": issue != nil,
                                           "from_linear": ticket != nil, "agent": (agent ?? Agents.standard).id.rawValue])
@@ -328,7 +330,8 @@ final class BenchCommandRunner {
         case .failure(.noCLI):
             throw Self.fail("Starting from a pull request needs the GitHub CLI. Install it with `brew install gh`, then `gh auth login`.")
         case .failure(let problem):
-            throw Self.fail("Couldn't read pull request #\(number) for \(parent.name). \(problem.message) Try `gh pr view \(number)` there.")
+            let said = problem.message.hasSuffix(".") ? problem.message : problem.message + "."
+            throw Self.fail("Couldn't read pull request #\(number) for \(parent.name). \(said) Try `gh pr view \(number)` there.")
         }
         var agent: (any AgentProvider)?
         if let named = call.arguments.values["with"] {

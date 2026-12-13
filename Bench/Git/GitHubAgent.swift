@@ -86,7 +86,10 @@ enum GitHubAgent {
                 }
             }
             if let branch = worktree.branch {
-                if let issue = issues.first(where: { $0.named(branch: branch) }), result.issues[issue.number] == nil {
+                // Someone's pull request for an issue is often on a branch
+                // named for it, and an agent reading that isn't on the issue.
+                if worktree.github?.kind != .pullRequest,
+                   let issue = issues.first(where: { $0.named(branch: branch) }), result.issues[issue.number] == nil {
                     result.issues[issue.number] = worktree.id
                 }
                 if let pull = pulls.first(where: { $0.branch == branch }), result.pulls[pull.number] == nil {
