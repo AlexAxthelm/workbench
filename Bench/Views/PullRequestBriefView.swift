@@ -167,10 +167,22 @@ struct PullRequestBriefView: View {
             }
             if !brief.changes.isEmpty {
                 section("What changes for people using it") {
-                    ForEach(Array(brief.changes.enumerated()), id: \.offset) { _, change in
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Circle().fill(.secondary).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
-                            Text(change).textSelection(.enabled)
+                    if let kinds = brief.changeKinds {
+                        // Each with its kind, in a column of their own.
+                        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 8) {
+                            ForEach(Array(zip(kinds, brief.changes).enumerated()), id: \.offset) { _, change in
+                                GridRow {
+                                    chip(Self.label(change.0), color: Self.color(change.0)).gridColumnAlignment(.leading)
+                                    Text(change.1).textSelection(.enabled)
+                                }
+                            }
+                        }
+                    } else {
+                        ForEach(Array(brief.changes.enumerated()), id: \.offset) { _, change in
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Circle().fill(.secondary).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
+                                Text(change).textSelection(.enabled)
+                            }
                         }
                     }
                 }
@@ -318,6 +330,47 @@ struct PullRequestBriefView: View {
         case .low: Theme.Status.done
         case .some: Theme.Status.waiting
         case .high: Theme.Status.failed
+        }
+    }
+
+    /// A word in a small rounded box: the kind of a change or a concern.
+    private func chip(_ text: String, color: Color?) -> some View {
+        Text(text)
+            .font(.ui(size: Theme.TypeScale.micro, weight: .semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .foregroundStyle(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.secondary))
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)
+                .fill(color.map { Theme.Status.fill($0) } ?? Theme.Fill.hairline))
+            .fixedSize()
+    }
+
+    static func label(_ kind: PullRequestBrief.ChangeKind) -> String {
+        switch kind {
+        case .new: "New"
+        case .changed: "Changed"
+        case .removed: "Removed"
+        case .inside: "Behind the scenes"
+        }
+    }
+
+    private static func color(_ kind: PullRequestBrief.ChangeKind) -> Color? {
+        switch kind {
+        case .new: Theme.Status.done
+        case .changed: Theme.Status.remote
+        case .removed: Theme.Status.failed
+        case .inside: nil
+        }
+    }
+
+    static func label(_ kind: PullRequestBrief.Concern.Kind) -> String {
+        switch kind {
+        case .data: "Saved data"
+        case .behavior: "Changed behavior"
+        case .security: "Security"
+        case .dependency: "Dependency"
+        case .removed: "Removed code"
+        case .untested: "No tests"
         }
     }
 
@@ -530,6 +583,9 @@ struct PullRequestBriefView: View {
                         }
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        if let kind = concern.kind {
+                            chip(Self.label(kind), color: isCheck && !looked ? tint : nil)
+                        }
                         if hasMore {
                             Image(systemName: "chevron.right")
                                 .font(.ui(size: 9, weight: .bold))
@@ -849,21 +905,22 @@ enum PullRequestBriefPreview {
         """
 
     static let brief = PullRequestBrief(
-        headline: "Adds a shopping list. Every recipe gets an Add to List button, and there is a new screen for checking items off.",
+        headline: "Adds a shopping list, with an Add to List button on every recipe and a screen for checking items off.",
         risk: .some,
         riskNote: "Mostly new code that nothing else depends on. One change touches how recipes are saved, and that is the part to read.",
         changes: ["Each recipe has a new Add to Shopping List button that adds all of its ingredients.",
                   "A new Shopping List screen sits in the tab bar. Items can be checked off, and they stay checked after a relaunch.",
                   "Deleting a recipe now also removes its items from the list."],
+        changeKinds: [.new, .new, .changed],
         concerns: [
-            .init(id: 0, level: .check, title: "The saved file format changed",
+            .init(id: 0, level: .check, kind: .data, title: "The saved file format changed",
                   what: "The shopping list is now written into the same file as the recipes.",
                   why: "An older version of the app can't read the new file. Anyone who goes back a version would see an empty recipe list.",
                   howToCheck: "Open the app with your existing recipes and make sure they all still load.",
                   file: "Recipes/RecipeStore.swift", quote: "try encoder.encode(Saved(recipes: recipes, list: list.items)).write(to: file)"),
-            .init(id: 1, level: .minor, title: "Items disappear without asking",
+            .init(id: 1, level: .minor, kind: .behavior, title: "Items disappear without asking",
                   what: "Deleting a recipe clears its list items, checked or not.", why: "Someone could lose a list they were using."),
-            .init(id: 2, level: .minor, title: "The new screen has no tests", what: "The list's logic has 6 tests. The screen itself has none."),
+            .init(id: 2, level: .minor, kind: .untested, title: "The new screen has no tests", what: "The list's logic has 6 tests. The screen itself has none."),
         ],
         untouched: "Sync, recipe editing, search and settings are unchanged.")
 

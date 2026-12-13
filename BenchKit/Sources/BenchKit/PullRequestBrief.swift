@@ -19,8 +19,26 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
             case minor
         }
 
+        /// What sort of thing could go wrong.
+        public enum Kind: String, Codable, Sendable {
+            /// Saved data or a file format.
+            case data
+            /// Something that worked one way and now works another.
+            case behavior
+            case security
+            /// A package added or updated.
+            case dependency
+            /// Code that was in use and is gone.
+            case removed
+            /// Changed behavior with no tests.
+            case untested
+        }
+
         public var id: Int
         public var level: Level
+        /// Nil in a brief written before concerns had kinds, and for
+        /// one that fits none of them.
+        public var kind: Kind?
         public var title: String
         public var what: String
         public var why: String
@@ -30,10 +48,11 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
         /// A changed line copied from the diff, to find the spot by.
         public var quote: String?
 
-        public init(id: Int, level: Level, title: String, what: String, why: String = "", howToCheck: String = "",
-                    file: String? = nil, quote: String? = nil) {
+        public init(id: Int, level: Level, kind: Kind? = nil, title: String, what: String, why: String = "",
+                    howToCheck: String = "", file: String? = nil, quote: String? = nil) {
             self.id = id
             self.level = level
+            self.kind = kind
             self.title = title
             self.what = what
             self.why = why
@@ -43,23 +62,40 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
         }
     }
 
-    /// One or two sentences: what merging this does.
+    /// How a change lands on someone using the product.
+    public enum ChangeKind: String, Codable, Sendable {
+        /// Something they couldn't do before.
+        case new
+        /// Something that now works differently.
+        case changed
+        /// Something that's gone.
+        case removed
+        /// Nothing they'd notice: a refactor, tests, tooling.
+        case inside
+    }
+
+    /// One sentence: what merging this does.
     public var headline: String
     public var risk: Risk
     /// Why the risk is what it is, in a sentence or two.
     public var riskNote: String
     /// What changes for the people using the product.
     public var changes: [String]
+    /// The kind of each of `changes`, in the same order. Nil in a brief
+    /// written before changes had kinds, or when the model left any out.
+    public var changeKinds: [ChangeKind]?
     /// The ones to check first.
     public var concerns: [Concern]
     /// What a reader might worry about that this leaves alone.
     public var untouched: String
 
-    public init(headline: String, risk: Risk, riskNote: String, changes: [String], concerns: [Concern], untouched: String) {
+    public init(headline: String, risk: Risk, riskNote: String, changes: [String], changeKinds: [ChangeKind]? = nil,
+                concerns: [Concern], untouched: String) {
         self.headline = headline
         self.risk = risk
         self.riskNote = riskNote
         self.changes = changes
+        self.changeKinds = changeKinds?.count == changes.count ? changeKinds : nil
         self.concerns = concerns
         self.untouched = untouched
     }
@@ -77,32 +113,44 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
 
         Reply with one JSON object and nothing else:
         {
-          "headline": "One or two sentences on what merging this does, starting with a verb like Adds or Fixes.",
+          "headline": "One sentence of at most 20 words on what merging this does, starting with a verb like Adds or Fixes.",
           "risk": "low, some or high",
-          "risk_note": "One or two sentences on why, and which part to read if there is one.",
-          "changes": ["What is different for someone using the product, one sentence each. At most 6."],
+          "risk_note": "One or two sentences on why.",
+          "changes": [{
+            "kind": "new, changed, removed or inside",
+            "text": "What is different for someone using the product, in one sentence."
+          }],
           "concerns": [{
             "level": "check or minor",
+            "kind": "data, behavior, security, dependency, removed, untested or other",
             "title": "A few words, as a statement",
             "what": "What the code now does, in a sentence.",
             "why": "Why that could matter to the people using it.",
-            "how_to_check": "One thing the reader can try or look at to be sure.",
+            "how_to_check": "One thing the reader can do in the product to be sure, as an instruction that starts with a \
+        verb, like: Open the app with your saved recipes and make sure they all load.",
             "file": "path/as/the/diff/names/it",
             "quote": "One changed line copied exactly from the diff, without its leading + or -"
           }],
           "untouched": "One sentence on what a careful reader might worry about that this leaves alone, like \
-        saved data, dependencies or settings. Empty if the diff doesn't make that clear."
+        saved data or settings. Empty if the diff doesn't make that clear."
         }
 
-        Risk: low is new code nothing else depends on, or small safe edits. some means a change to existing \
-        behavior, saved data, or anything hard to undo that deserves a read. high means it could lose data, \
-        break sign-in or payments, expose secrets, or delete things.
+        Changes: at most 4, the ones people would notice most. "new" is something they couldn't do before, \
+        "changed" is something that now works differently, and "removed" is something that is gone. Work with no \
+        effect on the people using the product (refactors, tests, tooling) gets one line of kind "inside" saying so.
 
-        Concerns: at most 5, most important first. Use "check" only for what the reader should really look at \
-        before merging, and "minor" for what is good to know. Changes to saved data or file formats, deleted \
-        code that was in use, new dependencies, security, and changed behavior with no tests are worth a \
-        concern. Style is not. An empty list is a fine answer for a safe change. Changes with no effect on \
-        the people using the product (refactors, tests, tooling) get one line in "changes" saying so.
+        Concerns: at most 5, most important first. "check" is only for something that could go wrong for people \
+        already using the product, change or lose what they have saved, or be hard to undo, and that the reader can \
+        settle by trying one thing. Most pull requests have none or one. Everything else worth knowing is "minor": \
+        behavior that changed on purpose, missing tests, something to keep in mind. Kinds: "data" is saved data or \
+        file formats, "behavior" is something that worked one way and now works another, "dependency" is a package \
+        added or updated, "removed" is deleted code that was in use, "untested" is changed behavior with no tests. \
+        Style is not a concern. An empty list is a fine answer for a safe change.
+
+        Risk: low is new code nothing else depends on, or small edits that are easy to undo, and it is the answer \
+        for most pull requests. some means there is a "check" concern about existing behavior or saved data. high \
+        means it could lose data, break sign-in or payments, expose secrets, or delete things. With no "check" \
+        concern the risk is low.
         """
 
     /// Files whose diffs say nothing a reader needs: lockfiles and what
@@ -226,8 +274,28 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
     public struct ParseError: Error {}
 
     private struct Reply: Decodable {
+        /// A change as a sentence, the way it used to be asked for, or
+        /// as a sentence with its kind.
+        struct Change: Decodable {
+            var kind: String?
+            var text: String?
+
+            private enum CodingKeys: String, CodingKey { case kind, text }
+
+            init(from decoder: Decoder) throws {
+                if let text = try? decoder.singleValueContainer().decode(String.self) {
+                    self.text = text
+                } else {
+                    let values = try decoder.container(keyedBy: CodingKeys.self)
+                    kind = try? values.decodeIfPresent(String.self, forKey: .kind)
+                    text = try? values.decodeIfPresent(String.self, forKey: .text)
+                }
+            }
+        }
+
         struct Item: Decodable {
             var level: String?
+            var kind: String?
             var title: String?
             var what: String?
             var why: String?
@@ -238,7 +306,7 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
         var headline: String?
         var risk: String?
         var risk_note: String?
-        var changes: [String]?
+        var changes: [Change]?
         var concerns: [Item]?
         var untouched: String?
     }
@@ -260,6 +328,7 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
             let quote = item.quote?.trimmingCharacters(in: .whitespacesAndNewlines)
             concerns.append(Concern(id: concerns.count,
                                     level: item.level?.lowercased() == "check" ? .check : .minor,
+                                    kind: item.kind.flatMap { Concern.Kind(rawValue: $0.lowercased().trimmingCharacters(in: .whitespaces)) },
                                     title: title.isEmpty ? what : title, what: title.isEmpty ? "" : what,
                                     why: tidy(item.why), howToCheck: tidy(item.how_to_check),
                                     file: file?.isEmpty == false ? file : nil, quote: quote?.isEmpty == false ? quote : nil))
@@ -276,8 +345,10 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
         // No answer: go by whether there's anything to check.
         default: risk = concerns.contains { $0.level == .check } ? .some : .low
         }
+        let changes = (decoded.changes ?? []).map { (text: tidy($0.text), kind: $0.kind) }.filter { !$0.text.isEmpty }
+        let kinds = changes.compactMap { $0.kind.flatMap { ChangeKind(rawValue: $0.lowercased().trimmingCharacters(in: .whitespaces)) } }
         return PullRequestBrief(headline: headline, risk: risk, riskNote: tidy(decoded.risk_note),
-                                changes: (decoded.changes ?? []).map(tidy).filter { !$0.isEmpty },
+                                changes: changes.map(\.text), changeKinds: kinds.count == changes.count ? kinds : nil,
                                 concerns: concerns, untouched: tidy(decoded.untouched))
     }
 

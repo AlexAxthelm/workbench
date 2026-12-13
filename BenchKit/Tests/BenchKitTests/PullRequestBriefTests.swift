@@ -160,3 +160,27 @@ Here you go:
     #expect(facts.areas.map(\.name) == ["Terminal", "Remote", "Git", "Elsewhere"])
     #expect(facts.areas[3].paths.count == 3)
 }
+
+@Test func changesAndConcernsCarryTheirKinds() throws {
+    let brief = try PullRequestBrief.parse("""
+        {"headline": "Adds a shopping list.",
+         "changes": [{"kind": "new", "text": "Each recipe has a new button."}, {"kind": "Changed", "text": "Deleting a recipe clears its items."},
+                     {"kind": "inside", "text": ""}],
+         "concerns": [{"level": "check", "kind": "data", "title": "The saved file format changed"},
+                      {"level": "minor", "kind": "other", "title": "A timer was renamed"}]}
+        """)
+    #expect(brief.changes == ["Each recipe has a new button.", "Deleting a recipe clears its items."])
+    #expect(brief.changeKinds == [.new, .changed])
+    #expect(brief.concerns.map(\.kind) == [.data, nil])
+    // One change without a kind we know, and none of them show one.
+    let mixed = try PullRequestBrief.parse(#"{"headline": "Fixes it.", "changes": [{"kind": "new", "text": "A."}, {"kind": "tweak", "text": "B."}, "C."]}"#)
+    #expect(mixed.changes == ["A.", "B.", "C."])
+    #expect(mixed.changeKinds == nil)
+}
+
+@Test func aBriefSavedBeforeKindsStillOpens() throws {
+    let old = #"{"headline": "Adds a list.", "risk": "some", "riskNote": "", "changes": ["A."], "untouched": "", "concerns": [{"id": 0, "level": "check", "title": "Format changed", "what": "", "why": "", "howToCheck": ""}]}"#
+    let brief = try JSONDecoder().decode(PullRequestBrief.self, from: Data(old.utf8))
+    #expect(brief.changeKinds == nil)
+    #expect(brief.concerns[0].kind == nil)
+}
