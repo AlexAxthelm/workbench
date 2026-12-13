@@ -15,7 +15,7 @@ enum GitHubAgent {
             parent: parent, branch: branch, base: await AgentLauncher.preferredBase(repo: parent.url), prompt: issue.prompt,
             files: parent.setupFiles ?? Worktrees.suggestedSetupFiles(repo: parent.url), command: parent.setupCommand,
             select: select, savesSetup: false, store: store, terminals: terminals, agent: agent)
-        store.setGitHub(GitHubLink(kind: .issue, number: issue.number, url: issue.url), for: id)
+        store.setGitHub(GitHubLink(kind: .issue, number: issue.number, url: issue.url, title: issue.title), for: id)
         Analytics.capture(.agentStarted, ["kind": "single", "count": 1, "from_phone": false, "from_issue": true, "from_linear": false,
                                           "from_github_page": true, "agent": (agent ?? Agents.standard.id).rawValue])
         return id
@@ -46,7 +46,7 @@ enum GitHubAgent {
                 parent: parent, branch: pull.branch, base: pull.base, prompt: prompt,
                 files: parent.setupFiles ?? Worktrees.suggestedSetupFiles(repo: parent.url), command: parent.setupCommand,
                 select: select, savesSetup: false, store: store, terminals: terminals, agent: agent, pullRequest: pull.number)
-            store.setGitHub(GitHubLink(kind: .pullRequest, number: pull.number, url: pull.url), for: id)
+            store.setGitHub(GitHubLink(kind: .pullRequest, number: pull.number, url: pull.url, title: pull.title), for: id)
         }
         Analytics.capture(.agentStarted, ["kind": "single", "count": 1, "from_phone": false, "from_issue": false, "from_linear": false,
                                           "from_pull_request": task == nil ? job.rawValue : "own", "agent": (agent ?? Agents.standard.id).rawValue])

@@ -301,7 +301,7 @@ final class BenchCommandRunner {
                                                command: parent.setupCommand, select: false, savesSetup: false,
                                                store: store, terminals: terminals, agent: agent?.id)
             // So the repo's GitHub page and the sidebar know its issue.
-            if let issue { store.setGitHub(GitHubLink(kind: .issue, number: issue.number, url: issue.url), for: id) }
+            if let issue { store.setGitHub(GitHubLink(kind: .issue, number: issue.number, url: issue.url, title: issue.title), for: id) }
         }
         Analytics.capture(.agentStarted, ["kind": "single", "count": 1, "from_phone": false, "from_command": true, "from_issue": issue != nil,
                                           "from_linear": ticket != nil, "agent": (agent ?? Agents.standard).id.rawValue])

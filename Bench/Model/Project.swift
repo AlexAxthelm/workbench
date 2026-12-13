@@ -222,6 +222,9 @@ struct LinearLink: Codable, Hashable {
     /// Like "ENG-412".
     var identifier: String
     var url: URL
+    /// The ticket's title when the agent started, for the name of its
+    /// row. Nil for agents started before titles were kept.
+    var title: String?
 }
 
 /// The GitHub issue or pull request an agent was started from.
@@ -231,6 +234,9 @@ struct GitHubLink: Codable, Hashable {
     var kind: Kind
     var number: Int
     var url: URL
+    /// Its title when the agent started, for the name of its row. Nil
+    /// for agents started before titles were kept.
+    var title: String?
 }
 
 struct Project: Codable, Identifiable, Hashable {

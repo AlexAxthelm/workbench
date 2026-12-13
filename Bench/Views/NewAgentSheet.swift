@@ -631,7 +631,7 @@ struct NewAgentSheet: View {
                     let id = try await AgentLauncher.start(parent: parent, branch: branch, base: base, prompt: prompt, files: files,
                                                            command: command, store: store, terminals: terminals, agent: agent, pictures: pictures)
                     // So the repo's GitHub page knows an agent has it.
-                    if let issue { store.setGitHub(GitHubLink(kind: .issue, number: issue.number, url: issue.url), for: id) }
+                    if let issue { store.setGitHub(GitHubLink(kind: .issue, number: issue.number, url: issue.url, title: issue.title), for: id) }
                 }
                 Analytics.capture(.agentStarted, ["kind": "single", "count": 1, "from_phone": false, "from_issue": fromIssue,
                                                   "from_linear": ticket != nil, "pictures": pictures.count])
