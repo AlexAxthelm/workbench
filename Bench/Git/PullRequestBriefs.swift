@@ -8,10 +8,14 @@ import Observation
 /// Nothing is written until you open a pull request's page. A brief is
 /// kept on disk with the commit it describes, so coming back to it asks
 /// nothing, and a pull request that has moved on says so and waits for
-/// you to ask again. The model only ever sees the diff, the commit
-/// subjects and the title, with lockfiles and generated files left out
-/// and a big diff cut to a budget, so one brief costs about what a short
-/// reply does.
+/// you to ask again. The model sees the diff, the commit subjects, the
+/// title, and the issue or ticket the agent started from when there is
+/// one, with lockfiles and generated files left out. Nearly every pull
+/// request is read whole; only a very big one is cut to a budget.
+///
+/// Asking again doesn't start over: the model is shown what the last
+/// brief raised, so what you'd ticked off stays ticked, and what the new
+/// commits dealt with is listed as resolved.
 @Observable
 final class PullRequestBriefs {
     static let shared = PullRequestBriefs()
@@ -34,6 +38,15 @@ final class PullRequestBriefs {
         var shortened: [String] = []
         /// The concerns you've ticked off, by id.
         var looked: Set<Int> = []
+        /// What the agent was asked for, like "#118", when the brief
+        /// says whether it did it. Optional, like the two below, so
+        /// briefs saved before they existed still open.
+        var request: String?
+        /// Concerns the brief before this one raised that the pull
+        /// request no longer has, by their titles.
+        var resolved: [String]?
+        /// The concerns you've asked the agent to fix, by id.
+        var fixAsked: Set<Int>?
     }
 
     private(set) var saved: [String: Saved] = [:]
@@ -87,16 +100,20 @@ final class PullRequestBriefs {
         let root = project.url
         let agent = Agents.backgroundAgent
         let writer = Agents.provider(agent)?.name ?? "your agent"
+        let source = RequestSource(project)
+        let before = saved[key]
         Task {
             let result = await Task.detached(priority: .userInitiated) {
-                await Self.compose(key: key, root: root, pullRequest: pr, baseRef: baseRef, profile: profile, agent: agent, writer: writer)
+                await Self.compose(key: key, root: root, pullRequest: pr, baseRef: baseRef, profile: profile, agent: agent,
+                                   writer: writer, source: source, earlier: before?.brief.concerns ?? [])
             }.value
             writing.remove(key)
             switch result {
             case .success(var next):
-                // A new brief of the same commit keeps what you ticked off.
-                if let old = saved[key], old.commit == next.commit, old.brief.concerns == next.brief.concerns {
-                    next.looked = old.looked
+                // What you ticked off while it was being written counts too.
+                if var old = before {
+                    if let now = saved[key], now.commit == old.commit { old.looked = now.looked; old.fixAsked = now.fixAsked }
+                    Self.carry(from: old, to: &next)
                 }
                 remember(next)
             case .failure(let problem):
@@ -111,6 +128,45 @@ final class PullRequestBriefs {
         guard var item = saved[key] else { return }
         if looked { item.looked.insert(id) } else { item.looked.remove(id) }
         remember(item)
+    }
+
+    /// Notes that you asked the agent to fix a concern.
+    func setFixAsked(concern id: Int, for project: Project, number: Int) {
+        let key = Self.key(root: project.url, number: number)
+        guard var item = saved[key] else { return }
+        item.fixAsked = (item.fixAsked ?? []).union([id])
+        remember(item)
+    }
+
+    /// Brings what you did with the last brief over to the one that
+    /// replaces it. A concern the model says it raised before keeps its
+    /// tick. The ones it didn't raise again are listed as resolved,
+    /// when the pull request has moved on since.
+    nonisolated static func carry(from old: Saved, to next: inout Saved) {
+        let sameCommit = old.commit == next.commit
+        var raisedAgain: Set<Int> = []
+        for concern in next.brief.concerns {
+            guard let number = concern.earlier, old.brief.concerns.indices.contains(number - 1) else { continue }
+            let was = old.brief.concerns[number - 1]
+            raisedAgain.insert(was.id)
+            if old.looked.contains(was.id) { next.looked.insert(concern.id) }
+            // A fix you asked for and that hasn't come yet is still asked for.
+            if sameCommit, old.fixAsked?.contains(was.id) == true { next.fixAsked = (next.fixAsked ?? []).union([concern.id]) }
+        }
+        func plain(_ concerns: [PullRequestBrief.Concern]) -> [PullRequestBrief.Concern] {
+            concerns.map { var concern = $0; concern.earlier = nil; return concern }
+        }
+        if sameCommit {
+            // The same brief again keeps everything, whatever the model said.
+            if plain(old.brief.concerns) == plain(next.brief.concerns) {
+                next.looked = old.looked
+                next.fixAsked = old.fixAsked
+            }
+            next.resolved = old.resolved
+        } else {
+            let gone = old.brief.concerns.filter { !raisedAgain.contains($0.id) }.map(\.title)
+            next.resolved = gone.isEmpty ? nil : gone
+        }
     }
 
     /// For tests and previews: a brief as if it had been written.
@@ -160,8 +216,53 @@ final class PullRequestBriefs {
         return Source(diff: diff, commits: Array(commits))
     }
 
+    /// Where to read what the agent was asked for: the issue or ticket
+    /// its worktree was started from.
+    nonisolated enum RequestSource: Sendable {
+        case issue(number: Int, title: String?)
+        case ticket(identifier: String, title: String?)
+
+        /// Nil for a project nobody started from an issue or a ticket,
+        /// and for an agent that was sent to work on a pull request.
+        init?(_ project: Project) {
+            if let link = project.github, link.kind == .issue {
+                self = .issue(number: link.number, title: link.title)
+            } else if let link = project.linear {
+                self = .ticket(identifier: link.identifier, title: link.title)
+            } else {
+                return nil
+            }
+        }
+    }
+
+    /// The issue or ticket as it reads now, or just the title kept when
+    /// the agent started if it can't be fetched. Nil without either.
+    nonisolated static func request(_ source: RequestSource?, root: URL) async -> PullRequestBrief.Request? {
+        switch source {
+        case nil:
+            return nil
+        case .issue(let number, let title):
+            struct Issue: Decodable {
+                var title: String
+                var body: String?
+            }
+            if let data = try? GitHubCLI.run(["issue", "view", "\(number)", "--json", "title,body"], in: root).get(),
+               let issue = try? JSONDecoder().decode(Issue.self, from: data) {
+                return .init(label: "#\(number)", title: issue.title, body: issue.body ?? "")
+            }
+            return title.map { .init(label: "#\(number)", title: $0) }
+        case .ticket(let identifier, let title):
+            if case .success(let ticket) = await LinearIssues.ticket(identifier, anyones: true) {
+                return .init(label: identifier, title: ticket.issue.title, body: ticket.description)
+            }
+            return title.map { .init(label: identifier, title: $0) }
+        }
+    }
+
     private nonisolated static func compose(key: String, root: URL, pullRequest pr: PullRequestInfo, baseRef: String?,
-                                            profile: ClaudeProfile, agent: AgentID, writer: String) async -> Result<Saved, Failure> {
+                                            profile: ClaudeProfile, agent: AgentID, writer: String,
+                                            source requestSource: RequestSource?,
+                                            earlier: [PullRequestBrief.Concern]) async -> Result<Saved, Failure> {
         guard let head = pr.headCommit else {
             return .failure(Failure(message: "GitHub hasn't said which commit this pull request ends on yet. Try again in a moment."))
         }
@@ -172,9 +273,13 @@ final class PullRequestBriefs {
             return .failure(Failure(message: "This pull request doesn't change any files."))
         }
         let branch = await GitClient(root: root).currentBranch()
-        let input = PullRequestBrief.input(title: pr.title, branch: branch, base: baseRef, commits: source.commits, diff: source.diff)
+        let request = await request(requestSource, root: root)
+        let input = PullRequestBrief.input(title: pr.title, branch: branch, base: baseRef, commits: source.commits, diff: source.diff,
+                                           request: request, earlier: earlier)
+        let instructions = PullRequestBrief.instructions(request: request != nil, earlier: !earlier.isEmpty)
         let text: String
-        switch AgentRunner.run(input.text, instructions: PullRequestBrief.instructions, timeout: 180, profile: profile, agent: agent) {
+        // A whole big pull request takes longer to read than a clipped one did.
+        switch AgentRunner.run(input.text, instructions: instructions, timeout: 300, profile: profile, agent: agent) {
         case .success(let reply): text = reply
         case .failure(.notInstalled):
             return .failure(Failure(message: "Your agent isn't installed, so Workbench can't write this. Install it, then try again."))
@@ -185,12 +290,15 @@ final class PullRequestBriefs {
         case .failure(.emptyReply):
             return .failure(Failure(message: "The agent's answer couldn't be read. Try again."))
         }
-        guard let brief = try? PullRequestBrief.parse(text) else {
+        guard var brief = try? PullRequestBrief.parse(text) else {
             return .failure(Failure(message: "The agent's answer couldn't be read. Try again."))
         }
+        // Not asked, so nothing it says about that counts.
+        if request == nil { brief.asked = nil }
         let files = ReviewDiff(parsing: source.diff).files.count
         return .success(Saved(key: key, number: pr.number, commit: head, brief: brief, writtenAt: .now,
                               writer: writer, files: files,
-                              commits: source.commits.count, skipped: input.skipped, shortened: input.shortened))
+                              commits: source.commits.count, skipped: input.skipped, shortened: input.shortened,
+                              request: brief.asked == nil ? nil : request?.label))
     }
 }

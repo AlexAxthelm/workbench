@@ -165,6 +165,13 @@ struct PullRequestBriefView: View {
                     card(concern, saved: saved)
                 }
             }
+            if let resolved = saved.resolved, !resolved.isEmpty {
+                section("Resolved since the last review") {
+                    ForEach(Array(resolved.enumerated()), id: \.offset) { _, title in
+                        fact(title, tone: .good)
+                    }
+                }
+            }
             if !brief.changes.isEmpty {
                 section("What changes for people using it") {
                     if let kinds = brief.changeKinds {
@@ -390,13 +397,21 @@ struct PullRequestBriefView: View {
     private func rail(_ saved: PullRequestBriefs.Saved) -> some View {
         let facts = shownFacts
         let checks = pullRequest.flatMap(Self.checks)
+        let asked = saved.request.flatMap { label in saved.brief.asked.map { (label, $0) } }
         return VStack(alignment: .leading, spacing: 16) {
-            if checks != nil || facts != nil {
+            if checks != nil || facts != nil || asked != nil {
                 section("Backing it up") {
                     if let checks { fact(checks.text, tone: checks.tone) }
                     if let facts {
                         let tests = Self.tests(facts)
                         fact(tests.text, tone: tests.tone)
+                    }
+                    if let (label, asked) = asked {
+                        let done = Self.asked(asked, label: label)
+                        fact(done.text, tone: done.tone)
+                        ForEach(Array(asked.extras.enumerated()), id: \.offset) { _, extra in
+                            fact("Not asked for: " + extra, tone: .extra)
+                        }
                     }
                 }
                 Divider()
@@ -430,7 +445,7 @@ struct PullRequestBriefView: View {
     }
 
     /// How a fact reads: fine, worth knowing, wrong, or neither.
-    enum Tone { case good, note, bad, plain }
+    enum Tone { case good, note, bad, plain, extra }
 
     private func fact(_ text: String, tone: Tone) -> some View {
         let (symbol, color): (String, Color) = switch tone {
@@ -438,6 +453,7 @@ struct PullRequestBriefView: View {
         case .note: ("exclamationmark", Theme.Status.waiting)
         case .bad: ("xmark", Theme.Status.failed)
         case .plain: ("minus", .secondary)
+        case .extra: ("plus", Theme.Status.waiting)
         }
         return HStack(alignment: .firstTextBaseline, spacing: 7) {
             Image(systemName: symbol)
@@ -456,6 +472,16 @@ struct PullRequestBriefView: View {
         case .pending: ("Checks running: \(pr.passedCount) of \(pr.totalCount) passed so far", .plain)
         case .passing: (pr.totalCount == 1 ? "Its check passed" : "All \(pr.totalCount) checks passed", .good)
         case .failing: ("Failing: " + pr.failingNames.joined(separator: ", "), .bad)
+        }
+    }
+
+    /// "Does what #118 asked", or how it falls short.
+    static func asked(_ asked: PullRequestBrief.Asked, label: String) -> (text: String, tone: Tone) {
+        let missing = asked.missing.isEmpty ? "" : ". " + asked.missing
+        switch asked.done {
+        case .yes: return ("Does what \(label) asked", .good)
+        case .partly: return ("Does part of what \(label) asked" + missing, .note)
+        case .no: return ("Doesn't do what \(label) asked" + missing, .bad)
         }
     }
 
@@ -636,6 +662,11 @@ struct PullRequestBriefView: View {
             if let lines = shownDiff.flatMap({ PullRequestBrief.excerpt(for: concern, in: $0) }), let file = concern.file {
                 excerpt(lines, file: file)
             }
+            let fixAsked = saved.fixAsked?.contains(concern.id) == true
+            if fixAsked {
+                Text(Self.fixStatus(agent: agentName, newCommits: isStale ? newCommits : 0))
+                    .foregroundStyle(.secondary)
+            }
             let showsDiff = concern.file != nil && store != nil
             let canFix = terminals != nil && (pullRequest?.state == .open || pullRequest?.state == .draft)
             if showsDiff || canFix {
@@ -644,12 +675,23 @@ struct PullRequestBriefView: View {
                         Button("Show the Full Diff") { showDiff(file) }
                     }
                     if canFix {
-                        Button("Ask \(agentName) to Fix This") { askToFix(concern) }
+                        Button(fixAsked ? "Ask Again" : "Ask \(agentName) to Fix This") { askToFix(concern) }
                             .help("Asks the agent to fix this on the branch, commit and push, without merging")
                     }
                 }
                 .controlSize(.small)
             }
+        }
+    }
+
+    /// What became of asking the agent to fix a concern. Whether new
+    /// commits fixed it is for the next brief to say.
+    static func fixStatus(agent: String, newCommits: Int?) -> String {
+        switch newCommits {
+        case 0?: "You asked \(agent) to fix this. No new commits yet."
+        case 1?: "You asked \(agent) to fix this, and there's 1 new commit since. Update to see if it's resolved."
+        case let count?: "You asked \(agent) to fix this, and there are \(count) new commits since. Update to see if it's resolved."
+        case nil: "You asked \(agent) to fix this, and the pull request has changed since. Update to see if it's resolved."
         }
     }
 
@@ -818,6 +860,7 @@ struct PullRequestBriefView: View {
 
     private func askToFix(_ concern: PullRequestBrief.Concern) {
         sendProblem = terminals?.sendToClaude(Self.fixPrompt(concern, number: number), in: project, send: true)
+        if sendProblem == nil { briefs.setFixAsked(concern: concern.id, for: project, number: number) }
     }
 
     static func fixPrompt(_ concern: PullRequestBrief.Concern, number: Int) -> String {
@@ -922,7 +965,8 @@ enum PullRequestBriefPreview {
                   what: "Deleting a recipe clears its list items, checked or not.", why: "Someone could lose a list they were using."),
             .init(id: 2, level: .minor, kind: .untested, title: "The new screen has no tests", what: "The list's logic has 6 tests. The screen itself has none."),
         ],
-        untouched: "Sync, recipe editing, search and settings are unchanged.")
+        untouched: "Sync, recipe editing, search and settings are unchanged.",
+        asked: .init(done: .yes, extras: ["Deleting a recipe clears its list items."]))
 
     static func render(to folder: URL) {
         _ = NSApplication.shared
@@ -931,7 +975,8 @@ enum PullRequestBriefPreview {
         let briefs = PullRequestBriefs(file: folder.appendingPathComponent("pr-briefs-preview.json"))
         briefs.setForTesting(.init(key: PullRequestBriefs.key(root: project.url, number: 42), number: 42, commit: "abc", brief: brief,
                                    writtenAt: Date().addingTimeInterval(-120), writer: "Claude", files: 5, commits: 5,
-                                   skipped: ["package-lock.json"]))
+                                   skipped: ["package-lock.json"], request: "#118",
+                                   resolved: ["Checked items were lost on relaunch"], fixAsked: [0]))
         var pr = PullRequestInfo(number: 42, title: "Add a shopping list", url: URL(string: "https://github.com")!, state: .open, checks: .passing)
         pr.totalCount = 3
         pr.passedCount = 3

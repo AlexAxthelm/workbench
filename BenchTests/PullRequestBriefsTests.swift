@@ -133,4 +133,52 @@ struct PullRequestBriefsTests {
         #expect(PullRequestBriefView.dependencies(facts).text == "Dependencies changed: package.json")
         #expect(PullRequestBriefView.deleted(facts).text == "3 files deleted: a.swift, b.swift and 1 more")
     }
+
+    @Test func aNewBriefKeepsTicksAndSaysWhatWasResolved() {
+        func brief(_ concerns: [PullRequestBrief.Concern]) -> PullRequestBrief {
+            .init(headline: "Adds a list.", risk: .some, riskNote: "", changes: [], concerns: concerns, untouched: "")
+        }
+        var old = sample("k", commit: "abc")
+        old.brief = brief([.init(id: 0, level: .check, title: "Format changed", what: ""),
+                           .init(id: 1, level: .check, title: "Items vanish", what: ""),
+                           .init(id: 2, level: .minor, title: "No tests", what: "")])
+        old.looked = [1]
+        old.fixAsked = [0]
+
+        // New commits: the model raises the second again, first in its list now.
+        var next = sample("k", commit: "def")
+        next.brief = brief([.init(id: 0, level: .check, title: "Items still vanish", what: "", earlier: 2),
+                            .init(id: 1, level: .minor, title: "Something new", what: "")])
+        PullRequestBriefs.carry(from: old, to: &next)
+        #expect(next.looked == [0])
+        #expect(next.resolved == ["Format changed", "No tests"])
+        // The fix was asked of the old commit; whether it worked is what this brief says.
+        #expect(next.fixAsked == nil)
+
+        // The same commit read again, word for word: nothing is lost.
+        var again = old
+        again.looked = []
+        again.fixAsked = nil
+        PullRequestBriefs.carry(from: old, to: &again)
+        #expect(again.looked == [1])
+        #expect(again.fixAsked == [0])
+        #expect(again.resolved == nil)
+    }
+
+    @Test func aBriefSavedBeforeRequestsStillOpens() throws {
+        let file = try folder().appendingPathComponent("pr-briefs.json")
+        let old = #"[{"key": "/tmp/recipes#42", "number": 42, "commit": "abc", "writtenAt": 0, "writer": "Claude", "files": 2, "commits": 1, "skipped": [], "shortened": [], "looked": [0], "brief": {"headline": "Adds a list.", "risk": "some", "riskNote": "", "changes": ["A."], "untouched": "", "concerns": [{"id": 0, "level": "check", "title": "Format changed", "what": "", "why": "", "howToCheck": ""}]}}]"#
+        try old.write(to: file, atomically: true, encoding: .utf8)
+        let saved = try #require(PullRequestBriefs(file: file).brief(for: Project(path: "/tmp/recipes"), number: 42))
+        #expect(saved.looked == [0])
+        #expect(saved.request == nil)
+        #expect(saved.brief.asked == nil)
+    }
+
+    @Test func theRailSaysWhetherItDidWhatWasAsked() {
+        #expect(PullRequestBriefView.asked(.init(done: .yes), label: "#118").text == "Does what #118 asked")
+        #expect(PullRequestBriefView.asked(.init(done: .partly, missing: "Items can't be reordered."), label: "ENG-4").text
+                == "Does part of what ENG-4 asked. Items can't be reordered.")
+        #expect(PullRequestBriefView.fixStatus(agent: "Claude", newCommits: 0) == "You asked Claude to fix this. No new commits yet.")
+    }
 }

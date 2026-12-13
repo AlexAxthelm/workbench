@@ -96,7 +96,7 @@ Here you go:
     let big = ["a", "b", "c"].map { "diff --git a/\($0).swift b/\($0).swift\n--- a/\($0).swift\n+++ b/\($0).swift\n@@ -0,0 +1,400 @@\n\(long)" }
         .joined(separator: "\n")
     let input = PullRequestBrief.input(title: "Big", branch: nil, base: nil, commits: [], diff: big, budget: 3_000, perFile: 2_000)
-    // The first is capped, the second gets what's left, the third nothing.
+    // Too big between them, so each gets an even share of the room.
     #expect(input.shortened == ["a.swift", "b.swift", "c.swift"])
     #expect(input.text.contains("M c.swift (+400 -0)"))
     #expect(input.text.count < 4_000)
@@ -183,4 +183,38 @@ Here you go:
     let brief = try JSONDecoder().decode(PullRequestBrief.self, from: Data(old.utf8))
     #expect(brief.changeKinds == nil)
     #expect(brief.concerns[0].kind == nil)
+}
+
+@Test func smallFilesAreReadWholeWhenABigOneWontFit() {
+    func file(_ name: String, lines: Int) -> String {
+        "diff --git a/\(name) b/\(name)\n--- a/\(name)\n+++ b/\(name)\n@@ -0,0 +1,\(lines) @@\n"
+            + (0..<lines).map { "+let value\($0) = \($0)" }.joined(separator: "\n")
+    }
+    // The big file comes first in the diff, and no longer uses up the room.
+    let diff = [file("big.swift", lines: 400), file("small.swift", lines: 5), file("last.swift", lines: 5)].joined(separator: "\n")
+    let input = PullRequestBrief.input(title: "Mixed", branch: nil, base: nil, commits: [], diff: diff, budget: 3_000, perFile: 30_000)
+    #expect(input.shortened == ["big.swift"])
+    #expect(input.text.contains("+let value4 = 4\ndiff --git a/last.swift"))
+    #expect(input.text.contains("(the rest of this file's diff is not shown)"))
+}
+
+@Test func theQuestionSaysWhatWasAskedAndWhatWasRaisedBefore() throws {
+    let before = [PullRequestBrief.Concern(id: 0, level: .check, title: "The saved file format changed", what: "The list is saved with the recipes."),
+                  PullRequestBrief.Concern(id: 1, level: .minor, title: "No tests for the screen", what: "")]
+    let input = PullRequestBrief.input(title: "Add a shopping list", branch: nil, base: nil, commits: [], diff: diff,
+                                       request: .init(label: "#118", title: "Shopping list", body: "Add a list people can check off."),
+                                       earlier: before)
+    #expect(input.text.contains("What was asked for (#118): Shopping list\nAdd a list people can check off."))
+    #expect(input.text.contains("1. The saved file format changed: The list is saved with the recipes.\n2. No tests for the screen"))
+    #expect(PullRequestBrief.instructions(request: true, earlier: false).contains("\"asked\""))
+    #expect(!PullRequestBrief.instructions(request: false, earlier: false).contains("\"asked\""))
+    #expect(PullRequestBrief.instructions(request: false, earlier: true).contains("\"earlier\""))
+
+    let brief = try PullRequestBrief.parse("""
+        {"headline": "Adds a shopping list.",
+         "asked": {"done": "Partly", "missing": "Items can't be reordered yet.", "extras": ["Deleting a recipe clears its items.", ""]},
+         "concerns": [{"level": "check", "title": "The saved file format changed", "earlier": "1"}, {"level": "minor", "title": "New", "earlier": 9}]}
+        """)
+    #expect(brief.asked == .init(done: .partly, missing: "Items can't be reordered yet.", extras: ["Deleting a recipe clears its items."]))
+    #expect(brief.concerns.map(\.earlier) == [1, 9])
 }

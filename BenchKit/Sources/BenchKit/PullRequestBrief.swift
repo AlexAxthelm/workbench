@@ -47,9 +47,13 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
         public var file: String?
         /// A changed line copied from the diff, to find the spot by.
         public var quote: String?
+        /// Which concern of the brief before this one it repeats,
+        /// counting from 1, when the model was shown that brief.
+        public var earlier: Int?
 
         public init(id: Int, level: Level, kind: Kind? = nil, title: String, what: String, why: String = "",
-                    howToCheck: String = "", file: String? = nil, quote: String? = nil) {
+                    howToCheck: String = "", file: String? = nil, quote: String? = nil, earlier: Int? = nil) {
+            self.earlier = earlier
             self.id = id
             self.level = level
             self.kind = kind
@@ -74,6 +78,37 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
         case inside
     }
 
+    /// What the agent was asked to do: the issue or ticket it started from.
+    public struct Request: Equatable, Sendable {
+        /// "#118" or "ENG-412".
+        public var label: String
+        public var title: String
+        public var body: String
+
+        public init(label: String, title: String, body: String = "") {
+            self.label = label
+            self.title = title
+            self.body = body
+        }
+    }
+
+    /// How the pull request measures up to what was asked for.
+    public struct Asked: Codable, Equatable, Sendable {
+        public enum Done: String, Codable, Sendable { case yes, partly, no }
+
+        public var done: Done
+        /// What was asked for and isn't here. Empty when it all is.
+        public var missing: String
+        /// What it does that nobody asked for.
+        public var extras: [String]
+
+        public init(done: Done, missing: String = "", extras: [String] = []) {
+            self.done = done
+            self.missing = missing
+            self.extras = extras
+        }
+    }
+
     /// One sentence: what merging this does.
     public var headline: String
     public var risk: Risk
@@ -88,9 +123,13 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
     public var concerns: [Concern]
     /// What a reader might worry about that this leaves alone.
     public var untouched: String
+    /// Whether it does what was asked. Nil when nobody said what that
+    /// was, and in briefs written before this was looked at.
+    public var asked: Asked?
 
     public init(headline: String, risk: Risk, riskNote: String, changes: [String], changeKinds: [ChangeKind]? = nil,
-                concerns: [Concern], untouched: String) {
+                concerns: [Concern], untouched: String, asked: Asked? = nil) {
+        self.asked = asked
         self.headline = headline
         self.risk = risk
         self.riskNote = riskNote
@@ -153,6 +192,33 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
         concern the risk is low.
         """
 
+    /// The instructions for one pull request: the ones above, and what
+    /// to do with a request or an earlier brief when the input has one.
+    public static func instructions(request: Bool, earlier: Bool) -> String {
+        var text = instructions
+        if request {
+            text += """
+
+                The input says what was asked for: the issue or ticket the agent started from. Add this to the JSON:
+                "asked": {
+                  "done": "yes, partly or no",
+                  "missing": "One sentence on what was asked for that the diff doesn't do. Empty when it does it all.",
+                  "extras": ["Something this does that wasn't asked for, in one sentence. At most 3."]
+                }
+                Leave out of "extras" the tests, small cleanups and anything that doing what was asked needed.
+                """
+        }
+        if earlier {
+            text += """
+
+                The input lists the concerns an earlier review of this pull request raised, with numbers. The pull \
+                request may have changed since. When one of your concerns is the same as one of those, add \
+                "earlier": its number. Leave out the ones the pull request no longer has.
+                """
+        }
+        return text
+    }
+
     /// Files whose diffs say nothing a reader needs: lockfiles and what
     /// tools generate.
     static func isNoise(_ path: String) -> Bool {
@@ -174,41 +240,62 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
         public var shortened: [String] = []
     }
 
-    /// The question for the model: the title, the commits, every file with
-    /// its counts, then as much of the diff as fits in `budget` characters,
-    /// each file's share capped so one huge file can't crowd out the rest.
+    /// The question for the model: the title, what was asked for, the
+    /// commits, every file with its counts, then the diff. Nearly every
+    /// pull request fits whole. One that doesn't is cut to `budget`
+    /// characters by sharing the room out: small files are shown in
+    /// full, and the big ones split what's left between them, so where
+    /// a file comes in the diff doesn't decide whether it's read.
     public static func input(title: String, branch: String?, base: String?, commits: [String], diff: String,
-                             budget: Int = 60_000, perFile: Int = 8_000) -> Input {
+                             request: Request? = nil, earlier: [Concern] = [],
+                             budget: Int = 240_000, perFile: Int = 30_000) -> Input {
         var result = Input(text: "")
         var listing: [String] = []
-        var bodies: [String] = []
-        var used = 0
+        var shown: [FileDiff] = []
         for file in files(in: diff) {
             let counts = "+\(file.additions) -\(file.deletions)"
             if file.isBinary || isNoise(file.path) {
                 result.skipped.append(file.path)
                 listing.append("\(file.status) \(file.path) (\(file.isBinary ? "binary" : counts), not shown)")
+            } else {
+                listing.append("\(file.status) \(file.path) (\(counts))")
+                shown.append(file)
+            }
+        }
+        // Smallest first, each taking what it needs up to an even share
+        // of the room that's left.
+        var room = Array(repeating: 0, count: shown.count)
+        var left = budget
+        for (place, index) in shown.indices.sorted(by: { shown[$0].text.count < shown[$1].text.count }).enumerated() {
+            room[index] = min(shown[index].text.count, perFile, left / (shown.count - place))
+            left -= room[index]
+        }
+        var bodies: [String] = []
+        for (index, file) in shown.enumerated() where file.text.count > room[index] {
+            result.shortened.append(file.path)
+        }
+        for (index, file) in shown.enumerated() {
+            guard file.text.count > room[index] else {
+                bodies.append(file.text)
                 continue
             }
-            listing.append("\(file.status) \(file.path) (\(counts))")
-            guard used < budget else {
-                result.shortened.append(file.path)
-                continue
-            }
-            var body = file.text
-            let room = min(perFile, budget - used)
-            if body.count > room {
-                let kept = body.prefix(room)
-                // Whole lines only.
-                body = String(kept[..<(kept.lastIndex(of: "\n") ?? kept.endIndex)]) + "\n(the rest of this file's diff is not shown)"
-                result.shortened.append(file.path)
-            }
-            used += body.count
-            bodies.append(body)
+            // Whole lines only, and nothing at all rather than a scrap.
+            let kept = file.text.prefix(room[index])
+            guard room[index] >= 200, let end = kept.lastIndex(of: "\n") else { continue }
+            bodies.append(String(kept[..<end]) + "\n(the rest of this file's diff is not shown)")
         }
 
         var text = "Pull request: \(clip(title, 300))\n"
         if let branch { text += "Branch: \(branch)\(base.map { " into \($0)" } ?? "")\n" }
+        if let request {
+            text += "\nWhat was asked for (\(request.label)): \(clip(request.title, 300))\n"
+            if !request.body.isEmpty { text += clip(request.body, 4_000) + "\n" }
+        }
+        if !earlier.isEmpty {
+            text += "\nAn earlier review of this pull request raised:\n"
+                + earlier.enumerated().map { "\($0 + 1). \(clip([$1.title, $1.what].filter { !$0.isEmpty }.joined(separator: ": "), 300))" }
+                .joined(separator: "\n") + "\n"
+        }
         if !commits.isEmpty {
             text += "\nCommits, oldest first:\n" + commits.prefix(60).map { "- " + clip($0, 200) }.joined(separator: "\n") + "\n"
         }
@@ -302,7 +389,26 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
             var how_to_check: String?
             var file: String?
             var quote: String?
+            var earlier: Number?
         }
+
+        /// A number the model may have put in quotes.
+        struct Number: Decodable {
+            var value: Int?
+
+            init(from decoder: Decoder) throws {
+                let single = try decoder.singleValueContainer()
+                value = (try? single.decode(Int.self)) ?? (try? single.decode(String.self)).flatMap { Int($0) }
+            }
+        }
+
+        struct Request: Decodable {
+            var done: String?
+            var missing: String?
+            var extras: [String]?
+        }
+
+        var asked: Request?
         var headline: String?
         var risk: String?
         var risk_note: String?
@@ -331,7 +437,8 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
                                     kind: item.kind.flatMap { Concern.Kind(rawValue: $0.lowercased().trimmingCharacters(in: .whitespaces)) },
                                     title: title.isEmpty ? what : title, what: title.isEmpty ? "" : what,
                                     why: tidy(item.why), howToCheck: tidy(item.how_to_check),
-                                    file: file?.isEmpty == false ? file : nil, quote: quote?.isEmpty == false ? quote : nil))
+                                    file: file?.isEmpty == false ? file : nil, quote: quote?.isEmpty == false ? quote : nil,
+                                    earlier: item.earlier?.value))
         }
         // The ones to check come first, each group in the model's order.
         concerns = concerns.filter { $0.level == .check } + concerns.filter { $0.level == .minor }
@@ -345,11 +452,16 @@ public struct PullRequestBrief: Codable, Equatable, Sendable {
         // No answer: go by whether there's anything to check.
         default: risk = concerns.contains { $0.level == .check } ? .some : .low
         }
+        let asked = decoded.asked.flatMap { reply in
+            (reply.done?.lowercased().trimmingCharacters(in: .whitespaces)).flatMap(Asked.Done.init).map { done in
+                Asked(done: done, missing: tidy(reply.missing), extras: (reply.extras ?? []).map(tidy).filter { !$0.isEmpty })
+            }
+        }
         let changes = (decoded.changes ?? []).map { (text: tidy($0.text), kind: $0.kind) }.filter { !$0.text.isEmpty }
         let kinds = changes.compactMap { $0.kind.flatMap { ChangeKind(rawValue: $0.lowercased().trimmingCharacters(in: .whitespaces)) } }
         return PullRequestBrief(headline: headline, risk: risk, riskNote: tidy(decoded.risk_note),
                                 changes: changes.map(\.text), changeKinds: kinds.count == changes.count ? kinds : nil,
-                                concerns: concerns, untouched: tidy(decoded.untouched))
+                                concerns: concerns, untouched: tidy(decoded.untouched), asked: asked)
     }
 
     /// One paragraph, with no dashes used as punctuation.
