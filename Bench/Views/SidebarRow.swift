@@ -7,6 +7,9 @@ import SwiftUI
 /// their own sources, and `SidebarRowBody` draws it the same way for both.
 struct SidebarRowModel {
     var name: String
+    /// The name's tooltip, when it says more than the name: a worktree's
+    /// adds its branch.
+    var nameHelp: String?
     /// A worktree is marked by a branch glyph in place of its icon.
     var isWorktree: Bool
     var icon: ProjectIconSource
@@ -36,8 +39,10 @@ struct SidebarRowModel {
     var editedFrom: EditedFrom?
     /// For a project on another Mac: that Mac's name, in a pill after the project's.
     var macName: String?
-    /// For an agent started from a Linear ticket: the ticket, like
-    /// "ENG-412", in a pill after the name.
+    /// For an agent started from a Linear ticket or a GitHub issue: the
+    /// ticket, like "ENG-412" or "#192", in a pill. It leads the line
+    /// under the name, so the name keeps the row's width. A compact row
+    /// has no such line, and shows it after the name.
     var ticket: String?
     /// Where the ticket lives, "Linear" or "GitHub", for its tooltip.
     var ticketService = "Linear"
@@ -366,16 +371,19 @@ struct SidebarRowBody: View {
 
     private var nameLine: some View {
         // The Mac pill sits 5pt from the name, the phone bell 4pt.
-        HStack(spacing: model.macName == nil && model.ticket == nil ? 4 : 5) {
+        let ticket = compact ? model.ticket : nil
+        return HStack(spacing: model.macName == nil && ticket == nil ? 4 : 5) {
             // The name keeps its bold width, so the bell and the pill
             // beside it hold still when the row is selected.
             SteadyWeightText(text: model.name, size: compact ? 12 : 13, weight: isSelected ? .semibold : compact ? .regular : .medium)
                 .foregroundStyle(Color.primary.opacity(isSelected ? 1 : compact ? 0.78 : 0.85))
                 .lineLimit(1)
-                .truncationMode(.middle)
+                // A worktree's name is a title or a branch, and says the
+                // most at its start. A folder's can differ only at its end.
+                .truncationMode(model.isWorktree ? .tail : .middle)
                 // The name keeps its room next to the pill, which truncates instead.
-                .layoutPriority(model.macName == nil && model.ticket == nil ? 0 : 1)
-                .help(model.name)
+                .layoutPriority(model.macName == nil && ticket == nil ? 0 : 1)
+                .help(model.nameHelp ?? model.name)
             if model.notifiesPhone {
                 Image(systemName: "bell.fill")
                     .font(.ui(size: 9, weight: .semibold))
@@ -386,9 +394,29 @@ struct SidebarRowBody: View {
             if let macName = model.macName {
                 MacNamePill(name: macName)
             }
-            if let ticket = model.ticket {
+            if let ticket {
                 TicketPill(ticket: ticket, service: model.ticketService, open: actions.openTicket)
             }
+        }
+    }
+
+    /// The ticket's pill for the line under the name. A compact row has
+    /// no such line: its pill follows the name.
+    private var detailPill: TicketPill? {
+        guard !compact, let ticket = model.ticket else { return nil }
+        return TicketPill(ticket: ticket, service: model.ticketService, open: actions.openTicket)
+    }
+
+    /// A line of the detail, led by the ticket's pill when the row has one.
+    @ViewBuilder
+    private func pillLine<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        if let pill = detailPill {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                pill
+                content()
+            }
+        } else {
+            content()
         }
     }
 
@@ -416,10 +444,12 @@ struct SidebarRowBody: View {
                     .truncationMode(.tail)
                     .help(task)
             }
-            ActiveTimerLine(since: timer.since,
-                            action: model.activity == .waiting ? nil : (checklist?.current?.label ?? timer.action),
-                            activity: CompanionSnapshots.kind(model.activity),
-                            lines: standard ? 2 : 1)
+            pillLine {
+                ActiveTimerLine(since: timer.since,
+                                action: model.activity == .waiting ? nil : (checklist?.current?.label ?? timer.action),
+                                activity: CompanionSnapshots.kind(model.activity),
+                                lines: standard ? 2 : 1)
+            }
             if standard {
                 // Only what's under way: past tool calls cut to a few words
                 // said little, and moved the row on every call. The chat
@@ -435,15 +465,15 @@ struct SidebarRowBody: View {
             }
         } else if model.activity == .done, let finished = model.finished {
             if standard {
-                FinishedDetail(recap: finished.recap, at: finished.at, changes: finished.changes, lines: 3)
+                FinishedDetail(recap: finished.recap, at: finished.at, changes: finished.changes, lines: 3, pill: detailPill)
             } else {
-                Text(finished.recap)
+                PillParagraph(pill: detailPill, text: finished.recap, lines: 2)
                     .font(.ui(size: 11))
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
                     .help(finished.recap)
             }
         } else if let notice = model.notice {
+            pillLine {
             switch notice {
             case .stoppedByRestart:
                 HStack(spacing: 4) {
@@ -466,16 +496,50 @@ struct SidebarRowBody: View {
                 .font(.ui(size: 11))
                 .foregroundStyle(.secondary)
             }
+            }
         } else if !compact {
+            // The pill leads whichever line comes first, or stands alone.
+            let hasFirst = model.editedFrom != nil || (standard && model.lastFinish != nil)
             if let from = model.editedFrom {
-                EditedFromLine(from: from)
+                pillLine { EditedFromLine(from: from) }
             } else if standard, let finish = model.lastFinish {
-                FinishedDetail(recap: finish.recap, at: finish.at, changes: [], lines: 2)
+                FinishedDetail(recap: finish.recap, at: finish.at, changes: [], lines: 2, pill: detailPill)
             }
             if let status = model.status {
-                RowStatusLine(status: status, lines: standard ? 2 : 1)
-                    .padding(.top, standard ? 2 : 0)
+                Group {
+                    if hasFirst {
+                        RowStatusLine(status: status, lines: standard ? 2 : 1)
+                    } else {
+                        pillLine { RowStatusLine(status: status, lines: standard ? 2 : 1) }
+                    }
+                }
+                .padding(.top, standard ? 2 : 0)
+            } else if !hasFirst, let pill = detailPill {
+                pill
             }
+        }
+    }
+}
+
+/// A few lines of text that start after the ticket's pill and wrap under
+/// it, so the pill costs the first line some room and the rest none.
+struct PillParagraph: View {
+    let pill: TicketPill?
+    let text: String
+    let lines: Int
+
+    var body: some View {
+        if let pill {
+            // Clear text the pill's width holds its place in the first line.
+            let room = Text(verbatim: pill.ticket)
+                .font(.ui(size: Theme.TypeScale.meta, weight: .semibold))
+                .foregroundStyle(.clear)
+            let gap = Text(verbatim: " ").kerning(TicketPill.inset * 2 + 2)
+            Text("\(room)\(gap)\(Text(verbatim: text))")
+                .lineLimit(lines)
+                .overlay(alignment: .topLeading) { pill.offset(y: -1.5) }
+        } else {
+            Text(text).lineLimit(lines)
         }
     }
 }

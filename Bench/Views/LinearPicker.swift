@@ -118,6 +118,8 @@ struct TicketPill: View {
     /// Where a click opens it: "Linear" or "GitHub".
     var service = "Linear"
     var open: (() -> Void)?
+    /// The room on each side of the ticket inside the pill.
+    static let inset: CGFloat = 6
 
     var body: some View {
         Button { open?() } label: {
@@ -125,7 +127,7 @@ struct TicketPill: View {
                 .lineLimit(1)
                 .font(.ui(size: Theme.TypeScale.meta, weight: .semibold))
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, Self.inset)
                 .padding(.vertical, 1.5)
                 .background(Color.primary.opacity(0.08), in: Capsule())
                 .contentShape(Capsule())

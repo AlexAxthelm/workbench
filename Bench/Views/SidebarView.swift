@@ -889,11 +889,13 @@ private struct ProjectRow: View {
 
     /// What the row says, from the terminals, the repo and the stores.
     private func model(activity: TabActivity, monitor: RepoMonitor) -> SidebarRowModel {
-        var model = SidebarRowModel(name: title(branch: monitor.snapshot?.branch), isWorktree: project.isWorktree,
+        let name = title(branch: monitor.snapshot?.branch)
+        var model = SidebarRowModel(name: name, isWorktree: project.isWorktree,
                                     icon: .local(project, icons.image(for: project)), activity: activity)
+        model.nameHelp = nameHelp(title: name, branch: monitor.snapshot?.branch)
         model.shortcut = shortcut
         model.notifiesPhone = notifiesPhone
-        model.ticket = project.linear?.identifier ?? Self.issuePill(project.github)
+        model.ticket = pill
         model.ticketService = project.linear == nil ? "GitHub" : "Linear"
         if store.renamingProjectID == project.id {
             model.rename = .init(placeholder: project.folderName, name: project.name)
@@ -988,10 +990,36 @@ private struct ProjectRow: View {
         store.renamingProjectID = nil
     }
 
-    /// A worktree is named by its branch: the one it's on now, which is
-    /// the one it was made with unless Claude switched.
+    /// A worktree is named for what its agent was started from, an
+    /// issue, pull request or ticket, by that one's title. Any other is
+    /// named by its branch: the one it's on now, which is the one it was
+    /// made with unless Claude switched.
     private func title(branch: String?) -> String {
-        project.isWorktree ? (branch ?? project.branch ?? project.name) : project.name
+        guard project.isWorktree else { return project.name }
+        return AgentRowName.name(title: linkedTitle, branch: branch ?? project.branch, pill: pill) ?? project.name
+    }
+
+    /// The title of the issue, pull request or ticket the agent started
+    /// from. An agent from before titles were kept gets its issue's from
+    /// the project's GitHub list, once that's been read.
+    private var linkedTitle: String? {
+        if let title = project.linear?.title ?? project.github?.title { return title }
+        guard let link = project.github, let parent = project.parentID.flatMap(store.project) else { return nil }
+        let lists = GitHubLists.shared.lists(for: parent.url)
+        switch link.kind {
+        case .issue: return lists.issues.first { $0.number == link.number }?.title
+        case .pullRequest: return lists.pulls.first { $0.number == link.number }?.title
+        }
+    }
+
+    /// The row's pill: its Linear ticket or its GitHub issue.
+    private var pill: String? { project.linear?.identifier ?? Self.issuePill(project.github) }
+
+    /// The name's tooltip. A worktree's says its branch too, which the
+    /// name may leave out or cut short.
+    private func nameHelp(title: String, branch: String?) -> String {
+        guard project.isWorktree, let branch = branch ?? project.branch, branch != title else { return title }
+        return "\(title)\nOn \(branch)"
     }
 
     /// Shown only while the iPhone companion is on, since there's no phone
@@ -1390,6 +1418,8 @@ struct FinishedDetail: View {
     let at: Date?
     let changes: [FileChange]
     let lines: Int
+    /// The ticket's pill, leading the first line.
+    var pill: TicketPill?
     @Environment(\.motionLevel) private var motionLevel
     /// How much of each total is showing, from 0 to 1.
     @State private var counted = 1.0
@@ -1397,14 +1427,16 @@ struct FinishedDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let at {
-                TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Text("Finished " + Self.ago(at, now: context.date))
-                        .foregroundStyle(.tertiary)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    pill
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        Text("Finished " + Self.ago(at, now: context.date))
+                            .foregroundStyle(.tertiary)
+                    }
                 }
             }
-            Text(recap)
+            PillParagraph(pill: at == nil ? pill : nil, text: recap, lines: lines)
                 .foregroundStyle(.secondary)
-                .lineLimit(lines)
                 .help(recap)
             if !changes.isEmpty {
                 changeCounts
