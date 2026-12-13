@@ -29,22 +29,32 @@ platform :ios do
     sh("cd .. && python3 scripts/version.py --phone get").split
   end
 
-  def archive
+  # The new app (BenchNext, version 2.0) has its own version and build.
+  def next_version
+    sh("cd .. && python3 scripts/version.py --next get").split
+  end
+
+  def archive(scheme: "BenchPhone", directory: "build/phone", name: "Bench.ipa", settings: "")
     sh("cd .. && xcodegen generate")
     build_app(
       project: "Bench.xcodeproj",
-      scheme: "BenchPhone",
+      scheme: scheme,
       destination: "generic/platform=iOS",
-      output_directory: "build/phone",
-      output_name: "Bench.ipa",
+      output_directory: directory,
+      output_name: name,
       export_method: "app-store",
-      xcargs: auth_xcargs
+      xcargs: "#{auth_xcargs} #{settings}".strip
     )
   end
 
   desc "Archive and export the iPhone app without uploading or committing"
   lane :build_only do
     archive
+  end
+
+  desc "Archive and export the new iPhone app without uploading or committing"
+  lane :build_only_next do
+    archive(scheme: "BenchNext", directory: "build/next", name: "BenchNext.ipa", settings: NEXT_AS_CURRENT)
   end
 
   desc "Build the iPhone app and upload it to TestFlight"
@@ -70,6 +80,41 @@ platform :ios do
     upload_to_testflight(
       api_key: key,
       ipa: "build/phone/Bench.ipa",
+      changelog: File.exist?(notes_file) ? File.read(notes_file).strip : nil,
+      skip_waiting_for_build_processing: true
+    )
+  end
+
+  # The rebuilt app ships as version 2.0 of the current app: the lane
+  # builds the BenchNext target under the current app's bundle id and name
+  # (see Config/Signing.xcconfig), so testers update in place. Its build
+  # number carries on from the current app's. Notes are in
+  # fastlane/whattotest-next.txt.
+  NEXT_AS_CURRENT = "BENCH_NEXT_ID=BenchPhone BENCH_NEXT_NAME=Workbench"
+
+  desc "Build the new iPhone app (2.0) and upload it to TestFlight as the current app"
+  lane :beta_next do
+    key = api_key
+    latest = begin
+      latest_testflight_build_number(api_key: key, app_identifier: "me.birchtree.BenchPhone", initial_build_number: 0)
+    rescue StandardError => e
+      UI.user_error!("Couldn't read TestFlight builds (#{e.message}).")
+    end
+    version, current = next_version
+    build = [latest, current.to_i, phone_version.last.to_i].max + 1
+
+    sh("cd .. && python3 scripts/version.py --next set #{version} #{build}")
+    sh("cd .. && git add project.yml && git commit -q -m '#{version} build #{build}'")
+
+    archive(scheme: "BenchNext", directory: "build/next", name: "BenchNext.ipa", settings: NEXT_AS_CURRENT)
+    dsyms = File.join(lane_context[SharedValues::XCODEBUILD_ARCHIVE], "dSYMs")
+    sh("cd .. && scripts/upload-dsyms.sh #{dsyms.shellescape} me.birchtree.BenchPhone")
+
+    notes_file = File.join(__dir__, "whattotest-next.txt")
+    upload_to_testflight(
+      api_key: key,
+      app_identifier: "me.birchtree.BenchPhone",
+      ipa: "build/next/BenchNext.ipa",
       changelog: File.exist?(notes_file) ? File.read(notes_file).strip : nil,
       skip_waiting_for_build_processing: true
     )
