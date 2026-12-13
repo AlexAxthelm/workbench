@@ -294,10 +294,7 @@ struct BoardList: View {
         let board = (heldSnapshot ?? client.snapshot).map {
             Board(snapshot: (quietOnly ? $0.withoutSessions : $0).placing(pendingPlacement), order: pendingOrder, query: query)
         }
-        // Home is about sessions. Projects with nothing going on show
-        // there only when there's nothing else to show, or you searched.
-        let showsQuiet = quietOnly || !query.isEmpty || board?.hasActivity == false
-        return rows(board, saved: saved, quietOnly: quietOnly, showsQuiet: showsQuiet)
+        return rows(board, saved: saved)
         .listStyle(.plain)
         // Lets Recent and Inactive rows be shorter than the default 44.
         .environment(\.defaultMinListRowHeight, 34)
@@ -411,7 +408,7 @@ struct BoardList: View {
     }
 
     /// The list's rows, apart from everything hung on the list.
-    private func rows(_ board: Board?, saved: Bool, quietOnly: Bool, showsQuiet: Bool) -> some View {
+    private func rows(_ board: Board?, saved: Bool) -> some View {
         List {
                 if mode == .home {
                     if saved, let savedAt = client.savedAt {
@@ -434,12 +431,13 @@ struct BoardList: View {
                                 .bannerRow()
                         }
                     }
-                    if !quietOnly {
-                        sessionSection("Needs you", tint: PhoneTheme.waiting, rows: board.needsYou)
-                        sessionSection("Working", rows: board.working)
-                        sessionSection("Recent", rows: board.done)
+                    // As on the Mac: Overview first, then every project in
+                    // its section, a busy one as a card saying what's up.
+                    if mode == .home, !saved, query.isEmpty, !board.isEmpty {
+                        OverviewRow { home.showsDay = true }
+                            .bannerRow()
                     }
-                    if showsQuiet { quietSection(board) }
+                    quietSection(board)
                 } else if client.status == .connecting {
                     LoadingState()
                         .frame(height: 160)
@@ -518,26 +516,6 @@ struct BoardList: View {
             .listRowSeparator(.hidden)
     }
 
-    @ViewBuilder
-    private func sessionSection(_ title: String, tint: Color? = nil, rows: [SessionItem]) -> some View {
-        if !rows.isEmpty {
-            label(title, count: tint == nil ? nil : rows.count, tint: tint)
-            ForEach(rows) { item in
-                let selected = isSelected(item.project.id, session: item.session.id)
-                sessionLink(item) {
-                    SessionRowView(project: item.project, session: item.session,
-                                   icon: client.icons[item.project.parentID ?? item.project.id],
-                                   parentName: item.project.parentID.flatMap { id in client.snapshot?.projects.first { $0.id == id }?.name },
-                                   selected: selected)
-                }
-                .boardRow(selected: selected)
-                .swipeActions(edge: .leading) { placementButtons(item.project, leading: true) }
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) { placementButtons(item.project, leading: false) }
-                .contextMenu { placementMenu(item.project, session: item.session) }
-            }
-        }
-    }
-
     /// Whether a row can answer for its session: the Mac is there to hear
     /// it. (`canReply` is about messages, and is off while a question is up.)
     private func canAnswer(_ session: CompanionSession) -> Bool {
@@ -565,18 +543,20 @@ struct BoardList: View {
                 let key = entry.group.id.uuidString
                 FoldingHeader(title: entry.group.name, count: entry.projects.count, collapsed: foldBinding(key))
                     .foldingRow()
-                if !isFolded(key) {
-                    ForEach(entry.projects) { project in projectRow(project, in: entry.projects) }
-                }
+                ForEach(shown(entry.projects, folded: isFolded(key))) { project in projectRow(project, in: entry.projects) }
             }
         }
         if !ungrouped.isEmpty {
             FoldingHeader(title: "Ungrouped", count: ungrouped.count, collapsed: foldBinding("ungrouped"))
                 .foldingRow()
-            if !isFolded("ungrouped") {
-                ForEach(ungrouped) { project in projectRow(project, in: ungrouped, compact: true) }
-            }
+            ForEach(shown(ungrouped, folded: isFolded("ungrouped"))) { project in projectRow(project, in: ungrouped, compact: true) }
         }
+    }
+
+    /// A folded section's rows: only the busy ones, so folding hides
+    /// nothing that's going on.
+    private func shown(_ projects: [CompanionProject], folded: Bool) -> [CompanionProject] {
+        folded ? projects.filter { mode == .home && $0.leadSession != nil } : projects
     }
 
     private func isFolded(_ key: String) -> Bool {
@@ -617,18 +597,45 @@ struct BoardList: View {
         if !board.inactive.isEmpty {
             FoldingHeader(title: "Inactive", count: board.inactive.count, collapsed: $inactiveCollapsed)
                 .foldingRow()
-            if !inactiveCollapsed {
-                ForEach(board.inactive) { project in projectRow(project, in: board.inactive, compact: true, dimmed: true) }
-            }
+            // Folding Inactive away never hides something that's busy.
+            let shown = inactiveCollapsed ? board.inactive.filter { mode == .home && $0.leadSession != nil } : board.inactive
+            ForEach(shown) { project in projectRow(project, in: board.inactive, compact: true, dimmed: true) }
         }
     }
 
     /// While offline, a row says how many prompts wait for the Mac.
     /// `siblings` are the rows of its section: a worktree whose project is
     /// among them hangs off it.
+    @ViewBuilder
     private func projectRow(_ project: CompanionProject, in siblings: [CompanionProject], compact: Bool = false, dimmed: Bool = false) -> some View {
-        let selected = isSelected(project.id, session: nil)
         let nested = project.isWorktree && siblings.contains { $0.id == project.parentID }
+        if mode == .home, !client.isShowingSaved, let lead = project.leadSession {
+            ProjectCard(project: project, icon: client.icons[project.parentID ?? project.id],
+                        selected: isSplit && navigator.selected == project.id, nested: nested,
+                        canAnswer: canAnswer(lead)) { session in
+                navigator.open(projectID: project.id, sessionID: session.id)
+            }
+            // The card reaches past the rows' text edge, as the Mac's does,
+            // so its icon lines up with the quiet rows' icons. Pinned rows
+            // take the list's insets from the reorder, so the reach is
+            // drawn here rather than in the insets.
+            .padding(.horizontal, -8)
+            .padding(.vertical, 4)
+            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .swipeActions(edge: .leading) { placementButtons(project, leading: true) }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) { placementButtons(project, leading: false) }
+            .contextMenu { placementMenu(project, session: lead) }
+        } else {
+            quietRow(project, nested: nested, compact: compact, dimmed: dimmed)
+        }
+    }
+
+    /// A project with nothing going on: a plain row with its branch or
+    /// pull request.
+    private func quietRow(_ project: CompanionProject, nested: Bool, compact: Bool, dimmed: Bool) -> some View {
+        let selected = isSelected(project.id, session: nil)
         let queued = client.isShowingSaved ? queue.items(projectID: project.id).filter { $0.status != .expired }.count : 0
         // The list of projects shows busy ones too, with a mark for it.
         let busiest = mode == .projects ? client.snapshot?.projects.first { $0.id == project.id }?.sessions.map(\.activity).max { $0.urgency < $1.urgency } : nil
@@ -641,19 +648,6 @@ struct BoardList: View {
         .swipeActions(edge: .leading) { placementButtons(project, leading: true) }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) { placementButtons(project, leading: false) }
         .contextMenu { placementMenu(project) }
-    }
-
-    /// Opens a session: pushed on a phone, shown in the iPad's detail area.
-    @ViewBuilder
-    private func sessionLink(_ item: SessionItem, @ViewBuilder row: () -> some View) -> some View {
-        if isSplit {
-            Button { navigator.open(projectID: item.project.id, sessionID: item.session.id) } label: { row() }
-                .buttonStyle(.plain)
-        } else {
-            // No chevron: the row is the button, and it keeps the width.
-            NavigationLink(value: SessionRoute(projectID: item.project.id, sessionID: item.session.id)) { row() }
-                .navigationLinkIndicatorVisibility(.hidden)
-        }
     }
 
     /// Opens a project: pushed on a phone, picked in the iPad's sidebar.
@@ -867,20 +861,10 @@ private extension ProjectsSnapshot {
     }
 }
 
-/// One Claude tab, with the project it's in.
-private struct SessionItem: Identifiable {
-    let project: CompanionProject
-    let session: CompanionSession
-    var id: String { "\(project.id)/\(session.id)" }
-}
-
 /// The snapshot sorted into the list's sections.
 private struct Board {
-    var needsYou: [SessionItem] = []
-    var working: [SessionItem] = []
-    var done: [SessionItem] = []
-    /// Projects with nothing going on, by section, each project's
-    /// worktrees after it.
+    /// Projects by section, each project's worktrees after it. A busy
+    /// project stays in its section, as on the Mac.
     var pinned: [CompanionProject] = []
     var active: [CompanionProject] = []
     var recent: [CompanionProject] = []
@@ -895,9 +879,8 @@ private struct Board {
     /// How far back Recent reaches on the Mac, like "Last day".
     var recentHint = SidebarTimes.standard.recentHint
 
-    var hasActivity: Bool { !needsYou.isEmpty || !working.isEmpty || !done.isEmpty }
     var isEmpty: Bool {
-        !hasActivity && pinned.isEmpty && active.isEmpty && recent.isEmpty && inactive.isEmpty && unsorted.isEmpty
+        pinned.isEmpty && active.isEmpty && recent.isEmpty && inactive.isEmpty && unsorted.isEmpty
             && ungrouped.isEmpty && (groups ?? []).allSatisfy(\.projects.isEmpty)
     }
 
@@ -943,17 +926,7 @@ private struct Board {
         let ordered = groupOf == nil ? top.filter { $0.placement != .inactive } + inactiveTop : top
         for project in ordered {
             for each in [project] + snapshot.worktrees(of: project.id) {
-                var busy = false
-                for session in each.sessions where matches(each, session) {
-                    let item = SessionItem(project: each, session: session)
-                    switch session.activity {
-                    case .waiting, .attention: needsYou.append(item); busy = true
-                    case .working, .remoteWorking: working.append(item); busy = true
-                    case .done: done.append(item); busy = true
-                    case .idle: break
-                    }
-                }
-                guard !busy, matches(each, nil) else { continue }
+                guard matches(each, nil) || each.sessions.contains(where: { matches(each, $0) }) else { continue }
                 if let groupOf {
                     if let index = groupOf[project.id] { groups?[index].projects.append(each) } else { ungrouped.append(each) }
                     continue
@@ -967,115 +940,10 @@ private struct Board {
                 }
             }
         }
-        needsYou.sort { ($0.session.since ?? .distantPast) < ($1.session.since ?? .distantPast) }
-        working.sort { ($0.session.since ?? .distantFuture) < ($1.session.since ?? .distantFuture) }
-        done.sort { ($0.session.stoppedAt ?? .distantPast) > ($1.session.stoppedAt ?? .distantPast) }
     }
 }
 
 // MARK: - Rows
-
-/// A session that's working, waiting on you, or done: the project, which
-/// tab or branch, when, and what's going on in one line. What it's doing
-/// is a small mark on the corner of its icon.
-private struct SessionRowView: View {
-    let project: CompanionProject
-    let session: CompanionSession
-    let icon: Data?
-    /// The project a worktree belongs to, by name.
-    var parentName: String?
-    var selected = false
-
-    var body: some View {
-        HStack(spacing: 14) {
-            CompanionProjectIcon(project: project, icon: icon, size: 44, outlined: false)
-                .overlay(alignment: .bottomTrailing) {
-                    SessionBadge(activity: session.activity, backdrop: selected ? PhoneTheme.raised : PhoneTheme.canvas)
-                        .offset(x: 6, y: 6)
-                }
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text(title)
-                        .font(.system(.body, design: .rounded, weight: .semibold))
-                        .foregroundStyle(PhoneTheme.ink)
-                        .lineLimit(1)
-                        .layoutPriority(1)
-                    if let detail {
-                        Text(detail.text)
-                            .font(detail.isBranch ? .caption.monospaced() : .footnote)
-                            .foregroundStyle(PhoneTheme.inkMuted)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    Spacer(minLength: 6)
-                    if let since = session.since, [.working, .remoteWorking, .waiting].contains(session.activity) {
-                        ActiveTimer(since: since, activity: session.activity)
-                            .font(.footnote)
-                    } else if session.activity == .done, let stopped = session.stoppedAt {
-                        Age(date: stopped)
-                            .font(.footnote.monospacedDigit())
-                            .foregroundStyle(PhoneTheme.inkMuted)
-                    }
-                }
-                Text(line)
-                    .font(.subheadline)
-                    .foregroundStyle(PhoneTheme.inkMuted)
-                    .lineLimit(1)
-            }
-        }
-        .frame(minHeight: 66)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(PhoneTheme.label(for: session.activity))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private var title: String {
-        project.isWorktree ? (project.branch ?? project.name) : project.name
-    }
-
-    /// Which tab, when the project has more than one and the tab has a
-    /// name of its own.
-    private var tabLabel: String? {
-        guard project.sessions.count > 1, session.title != "Claude", !session.title.isEmpty else { return nil }
-        return session.title
-    }
-
-    /// Beside the name: the tab when the project has several, else the
-    /// branch (a worktree's name is its branch already, so it gets the
-    /// project it belongs to).
-    private var detail: (text: String, isBranch: Bool)? {
-        if let tab = tabLabel { return (tab, false) }
-        if project.isWorktree { return parentName.map { ($0, false) } }
-        return project.branch.map { ($0, true) }
-    }
-
-    private var line: String {
-        switch session.activity {
-        case .working, .remoteWorking:
-            var text = session.checklist?.current?.label ?? session.actionText ?? "Working"
-            if let host = session.remoteHost { text += " on \(host)" }
-            // Where it is in its list of steps, in the least room.
-            if let items = session.checklist, !items.isEmpty {
-                text += " · \(items.filter { $0.status == .completed }.count + 1) of \(items.count)"
-            }
-            return text
-        case .waiting:
-            if session.isAllowOrDeny, let command = session.command, !command.isEmpty {
-                return "\(session.permissionTitle): \(command.split(whereSeparator: \.isNewline).first.map(String.init) ?? command)"
-            }
-            return session.question ?? "Waiting for you"
-        case .done:
-            var text = session.summary?.split(whereSeparator: \.isNewline).first.map(String.init) ?? "Finished"
-            if let pr = project.pullRequest { text = "PR #\(pr.number) · " + text }
-            return text
-        case .attention:
-            return "Needs attention"
-        case .idle:
-            return ""
-        }
-    }
-}
 
 /// A project: its name and the most useful thing about it, the branch or
 /// pull request.
@@ -1368,7 +1236,7 @@ private struct ProjectStatusLine: View {
 
 /// How much of a project isn't committed yet, as "+124 −18": lines added
 /// in green and removed in red, in the diff's own type.
-private struct UncommittedCounts: View {
+struct UncommittedCounts: View {
     let additions: Int
     let deletions: Int
 
@@ -1393,7 +1261,7 @@ private struct UncommittedCounts: View {
 }
 
 /// The Linear ticket an agent was started from, in a small capsule.
-private struct TicketChip: View {
+struct TicketChip: View {
     let ticket: CompanionTicket
 
     var body: some View {
@@ -1629,24 +1497,6 @@ struct PlanUsageSheet: View {
     }
 }
 
-/// "now", "4m", "2h", "3d": how long ago, in the least room.
-private struct Age: View {
-    let date: Date
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            Text(Self.text(context.date.timeIntervalSince(date)))
-        }
-    }
-
-    static func text(_ seconds: TimeInterval) -> String {
-        let minutes = Int(seconds / 60)
-        if minutes < 1 { return "now" }
-        if minutes < 60 { return "\(minutes)m" }
-        if minutes < 1440 { return "\(minutes / 60)h" }
-        return "\(minutes / 1440)d"
-    }
-}
 
 extension View {
     /// The screens a project leads to, for whichever stack shows them.
