@@ -1,69 +1,63 @@
 import BenchKit
 import SwiftUI
 
-/// A project with no Claude session yet: a friendly place to start one,
-/// with a first message if you like, and the other ways into the project.
+/// The Mac's New Tab page: the project itself, a big way to start an
+/// agent (with an optional first message), the other ways in as tiles,
+/// and the last few conversations to pick back up.
 struct ProjectStartView: View {
     @Environment(CompanionClient.self) private var client
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.isSplitLayout) private var isSplitLayout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let project: CompanionProject
     @State private var prompt = ""
     @State private var starting = false
-    @State private var glowing = false
+    @State private var appeared = false
     @FocusState private var typing: Bool
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                hero
-                    .padding(.top, 36)
-                starter
-                    .padding(.top, 28)
-                VStack(spacing: 10) {
-                    NavigationLink(value: NewAgentRoute(projectID: project.id)) {
-                        ActionCard(symbol: "arrow.triangle.branch", title: "New Agent on a Branch",
-                                   detail: "The agent works in its own copy, so your files stay put")
-                    }
-                    if client.canBrowseFiles {
-                        NavigationLink(value: FilesRoute(projectID: project.id)) {
-                            ActionCard(symbol: "folder", title: "Files", detail: "Look through the project")
-                        }
-                    }
-                    NavigationLink(value: PastSessionsRoute(projectID: project.id)) {
-                        ActionCard(symbol: "clock.arrow.circlepath", title: "Past Sessions",
-                                   detail: "Pick up a conversation where it left off")
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    header
+                    starter.padding(.top, 28)
+                    tiles.padding(.top, 12)
+                    if let recents = client.pastSessions[project.id], !recents.isEmpty {
+                        recentList(Array(recents.prefix(4))).padding(.top, 36)
                     }
                 }
-                .buttonStyle(.cardPress)
-                .padding(.top, 28)
-                Text("You can also open an agent tab for \(project.name) in Workbench on your Mac.")
-                    .font(.footnote)
-                    .foregroundStyle(PhoneTheme.inkMuted)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 22)
-                    .padding(.horizontal, 12)
+                // On an iPad it stays a comfortable column instead of stretching.
+                .frame(maxWidth: 460)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 32)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                .opacity(appeared ? 1 : 0)
+                .offset(y: appeared || reduceMotion ? 0 : 6)
             }
-            // On an iPad it stays a comfortable column instead of stretching.
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 32)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .scrollDismissesKeyboard(.interactively)
         .background {
             ZStack {
                 PhoneTheme.canvas
-                RadialGradient(colors: [PhoneTheme.accent.opacity(glowing ? 0.24 : 0.14), .clear],
-                               center: UnitPoint(x: 0.5, y: 0.12), startRadius: 0, endRadius: 380)
+                GeometryReader { proxy in
+                    RadialGradient(colors: [PhoneTheme.accent.opacity(0.13), PhoneTheme.accent.opacity(0)],
+                                   center: UnitPoint(x: 0.5, y: 0.3), startRadius: 0,
+                                   endRadius: max(proxy.size.width, proxy.size.height) * 0.42)
+                }
             }
             .ignoresSafeArea()
+            .accessibilityHidden(true)
         }
         .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 4).repeatForever(autoreverses: true)) { glowing = true }
+            withAnimation(.easeOut(duration: 0.2)) { appeared = true }
+            if client.status == .connected { client.loadPastSessions(projectID: project.id) }
         }
-        // The new tab's session takes this screen's place once the Mac
-        // reports it. If it never does, let them try again.
+        .onChange(of: client.status) { _, status in
+            if status == .connected { client.loadPastSessions(projectID: project.id) }
+        }
+        // The new tab takes this page's place once the Mac reports it. If
+        // it never does, let them try again.
         .task(id: starting) {
             guard starting else { return }
             try? await Task.sleep(for: .seconds(12))
@@ -71,38 +65,38 @@ struct ProjectStartView: View {
         }
     }
 
-    private var hero: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                Circle()
-                    .fill(PhoneTheme.accent.opacity(0.14))
-                    .frame(width: 92, height: 92)
-                Circle()
-                    .strokeBorder(PhoneTheme.accent.opacity(0.35), lineWidth: 1)
-                    .frame(width: 92, height: 92)
-                Text("✻\u{FE0E}")
-                    .font(.system(size: 44, weight: .semibold))
-                    .foregroundStyle(PhoneTheme.accent)
-                    .rotationEffect(.degrees(glowing ? 8 : -8))
-            }
-            .shadow(color: PhoneTheme.accent.opacity(0.3), radius: 24, y: 8)
-            Text("Ready when you are")
-                .font(.system(.title2, design: .rounded, weight: .bold))
+    private var header: some View {
+        VStack(spacing: 12) {
+            CompanionProjectIcon(project: project, icon: client.icons[project.parentID ?? project.id], size: 72, outlined: false)
+                .shadow(color: .black.opacity(0.22), radius: 16, y: 8)
+                .scaleEffect(appeared || reduceMotion ? 1 : 0.92)
+                .accessibilityHidden(true)
+            Text(project.isWorktree ? (project.branch ?? project.name) : project.name)
+                .font(.system(size: 26, weight: .semibold, design: .rounded))
                 .foregroundStyle(PhoneTheme.ink)
-                .padding(.top, 20)
-            Text("Start an agent session in \(project.name) and it'll open right here.")
-                .font(.body)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .minimumScaleFactor(0.7)
+            if let place {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.triangle.branch").font(.caption2.weight(.semibold))
+                    Text(place).lineLimit(1).truncationMode(.middle)
+                }
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(PhoneTheme.inkMuted)
-                .multilineTextAlignment(.center)
-                .padding(.top, 6)
-                .padding(.horizontal, 16)
+            }
         }
+    }
+
+    /// The branch, or for a worktree (named for its branch) the repo.
+    private var place: String? {
+        project.isWorktree ? project.repoName : project.branch
     }
 
     /// An optional first message, and the button that starts the tab.
     private var starter: some View {
-        VStack(spacing: 12) {
-            TextField("What should your agent work on? (optional)", text: $prompt, axis: .vertical)
+        VStack(spacing: 10) {
+            TextField("What should it work on? (optional)", text: $prompt, axis: .vertical)
                 .lineLimit(1...5)
                 .focused($typing)
                 .font(.body)
@@ -141,38 +135,142 @@ struct ProjectStartView: View {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         client.newClaudeTab(projectID: project.id, prompt: text.isEmpty ? nil : text)
     }
-}
 
-/// One more way into the project: an icon, what it is, and a line on why.
-private struct ActionCard: View {
-    let symbol: String
-    let title: String
-    let detail: String
+    /// The other ways in, two to a row so they line up whatever their
+    /// labels say: as the Mac's New Tab page has them.
+    private var tiles: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            if project.isGit != false {
+                NavigationLink(value: NewAgentRoute(projectID: project.parentID ?? project.id)) {
+                    Tile(symbol: "arrow.triangle.branch", title: "Agent on a Branch")
+                }
+            }
+            NavigationLink(value: PastSessionsRoute(projectID: project.id)) {
+                Tile(symbol: "clock.arrow.circlepath", title: "Past Sessions")
+            }
+            if project.isGit != false {
+                NavigationLink(value: ChangesRoute(projectID: project.id)) {
+                    Tile(symbol: "plus.forwardslash.minus", title: "Changes", trailing: changeCounts)
+                }
+            }
+            if client.canBrowseFiles {
+                NavigationLink(value: FilesRoute(projectID: project.id)) {
+                    Tile(symbol: "folder", title: "Files")
+                }
+            }
+            if client.canRunShortcuts {
+                ForEach(project.shortcuts ?? []) { shortcut in
+                    Button {
+                        if shortcut.isRunning {
+                            client.stopShortcut(projectID: project.id, shortcutID: shortcut.id)
+                        } else {
+                            client.runShortcut(projectID: project.id, shortcutID: shortcut.id)
+                        }
+                    } label: {
+                        Tile(symbol: shortcut.isRunning ? "stop.fill" : shortcut.symbol, title: shortcut.name,
+                             tint: shortcut.isRunning ? PhoneTheme.done : nil,
+                             trailing: shortcut.isRunning ? (shortcut.ports.first.map { "Port \($0)" } ?? "Running") : nil)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.cardPress)
+    }
 
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(PhoneTheme.accent)
-                .frame(width: 38, height: 38)
-                .background(PhoneTheme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(.body, design: .rounded, weight: .semibold))
+    private var changeCounts: String? {
+        let added = project.uncommittedAdditions ?? 0, removed = project.uncommittedDeletions ?? 0
+        return added + removed == 0 ? nil : "+\(added) −\(removed)"
+    }
+
+    private func recentList(_ recents: [PastSessionSummary]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Pick up where you left off")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(PhoneTheme.inkMuted)
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(Array(recents.enumerated()), id: \.element.id) { index, recent in
+                    if index > 0 {
+                        Rectangle().fill(PhoneTheme.hairline).frame(height: 1).padding(.leading, 14)
+                    }
+                    Button {
+                        if let open = recent.openTabID, project.sessions.contains(where: { $0.id == open }) {
+                            navigator.switchTab(projectID: project.id, sessionID: open, isSplit: isSplitLayout)
+                        } else {
+                            client.resume(projectID: project.id, sessionID: recent.id)
+                        }
+                    } label: {
+                        recentRow(recent)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .background(PhoneTheme.surface, in: RoundedRectangle(cornerRadius: PhoneTheme.Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: PhoneTheme.Radius.card, style: .continuous).strokeBorder(PhoneTheme.hairline))
+            .clipShape(RoundedRectangle(cornerRadius: PhoneTheme.Radius.card, style: .continuous))
+        }
+    }
+
+    private func recentRow(_ recent: PastSessionSummary) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(recent.title ?? recent.firstPrompt ?? "Untitled")
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(PhoneTheme.ink)
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(PhoneTheme.inkMuted)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                if recent.title != nil, let detail = recent.lastPrompt ?? recent.firstPrompt {
+                    Text(detail).font(.footnote).foregroundStyle(PhoneTheme.inkMuted).lineLimit(1)
+                }
             }
             Spacer(minLength: 8)
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(PhoneTheme.inkMuted)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(recent.openTabID != nil ? "Open" : "Resume")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(PhoneTheme.accent)
+                Text(recent.modified, format: .relative(presentation: .named))
+                    .font(.caption)
+                    .foregroundStyle(PhoneTheme.inkMuted)
+                    .lineLimit(1)
+            }
         }
-        .padding(14)
-        .background(PhoneTheme.surface, in: RoundedRectangle(cornerRadius: PhoneTheme.Radius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: PhoneTheme.Radius.card, style: .continuous).strokeBorder(PhoneTheme.hairline))
-        .contentShape(RoundedRectangle(cornerRadius: PhoneTheme.Radius.card, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+}
+
+/// One of the New Tab page's ways in: an icon, a name, and a count or
+/// state on the right when it has one.
+private struct Tile: View {
+    let symbol: String
+    let title: String
+    var tint: Color?
+    var trailing: String?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(tint ?? PhoneTheme.ink.opacity(0.85))
+                .frame(width: 18)
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(PhoneTheme.ink.opacity(0.9))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 4)
+            if let trailing {
+                Text(trailing)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(PhoneTheme.inkMuted)
+                    .fixedSize()
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 46)
+        .phonePlate(in: RoundedRectangle(cornerRadius: PhoneTheme.Radius.control, style: .continuous), level: .mark)
+        .contentShape(RoundedRectangle(cornerRadius: PhoneTheme.Radius.control, style: .continuous))
     }
 }
