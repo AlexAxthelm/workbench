@@ -180,7 +180,7 @@ struct ProjectStartView: View {
             }
             if client.canPreview {
                 ForEach(project.servers ?? []) { server in
-                    NavigationLink(value: PreviewRoute(projectID: project.id, port: server.port)) {
+                    NavigationLink(value: PreviewRoute(projectID: project.id, port: server.port, from: "project")) {
                         Tile(symbol: "safari", title: "Preview", trailing: ":\(String(server.port))")
                     }
                 }

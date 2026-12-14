@@ -38,19 +38,23 @@ struct PreviewRoute: Hashable {
     var shortcutID: String?
     /// Where to start on the server, like "/settings". Empty is the top.
     var path = ""
+    /// Where it was opened from, for analytics: menu, project, details,
+    /// link or run.
+    var from = "menu"
 
-    init(projectID: UUID, port: Int?, shortcutID: String? = nil, path: String = "") {
+    init(projectID: UUID, port: Int?, shortcutID: String? = nil, path: String = "", from: String = "menu") {
         self.projectID = projectID
         self.port = port
         self.shortcutID = shortcutID
         self.path = path
+        self.from = shortcutID != nil && port == nil ? "run" : from
     }
 
     /// A link to a server on the Mac, like http://localhost:5173/about in
     /// the chat: the agent there means the Mac's localhost.
     init?(link url: URL, projectID: UUID) {
         guard let link = PreviewLink(url) else { return nil }
-        self.init(projectID: projectID, port: link.port, path: link.path)
+        self.init(projectID: projectID, port: link.port, path: link.path, from: "link")
     }
 
 }
@@ -275,6 +279,7 @@ struct PreviewScreen: View {
             home = url
             problem = nil
             _ = page.load(URLRequest(url: address(route.path, on: url)))
+            Analytics.capture(.previewOpened, ["from": route.from, "path": client.path == .tailscale ? "tailscale" : "local"])
         } catch {
             problem = "Workbench couldn't listen for the page on this \(Device.name): \(error.localizedDescription)"
         }

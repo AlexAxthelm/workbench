@@ -102,6 +102,10 @@ enum Analytics {
         case questionAnswered = "question_answered"
         case notificationOpened = "notification_opened"
         case notificationAnswered = "notification_answered"
+        /// A Mac dev server opened in the phone's browser (properties
+        /// `from`: menu, project, details, link or run; `path`: local or
+        /// tailscale).
+        case previewOpened = "preview_opened"
     }
 
     private static var started = false

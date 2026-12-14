@@ -255,7 +255,7 @@ struct SessionDetailsView: View {
             }
             ForEach(client.canPreview ? (project.servers ?? []) : []) { server in
                 DetailRule()
-                NavigationLink(value: PreviewRoute(projectID: projectID, port: server.port)) {
+                NavigationLink(value: PreviewRoute(projectID: projectID, port: server.port, from: "details")) {
                     DetailRow(symbol: "safari", title: "Preview", value: "localhost:\(String(server.port))", chevron: "chevron.right")
                 }
             }
