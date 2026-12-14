@@ -335,6 +335,10 @@ targets:
         NSLocalNetworkUsageDescription: Workbench looks for your Mac on your home network when Tailscale isn't available.
         NSBonjourServices:
           - _workbench._tcp
+        # Previews load the Mac's dev servers at http://localhost on the
+        # phone, through PreviewProxy.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         # The keychain group shared with the notification extension
         # (NotificationKeys in BenchKit).
         BenchSharedKeychainGroup: $(AppIdentifierPrefix)$(BENCH_BUNDLE_PREFIX).BenchPhone.shared

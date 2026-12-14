@@ -253,6 +253,12 @@ struct SessionDetailsView: View {
             NavigationLink(value: PastSessionsRoute(projectID: projectID)) {
                 DetailRow(symbol: "clock.arrow.circlepath", title: "Past sessions", chevron: "chevron.right")
             }
+            ForEach(client.canPreview ? (project.servers ?? []) : []) { server in
+                DetailRule()
+                NavigationLink(value: PreviewRoute(projectID: projectID, port: server.port)) {
+                    DetailRow(symbol: "safari", title: "Preview", value: "localhost:\(String(server.port))", chevron: "chevron.right")
+                }
+            }
             ForEach(shortcuts) { shortcut in
                 DetailRule()
                 Button {

@@ -9,13 +9,15 @@ struct BenchPhoneApp: App {
     @State private var navigator = Navigator()
     @State private var activities = ActivityManager()
     @State private var queue = QueueStore()
+    /// Opens the Mac's dev servers here (see PreviewProxy).
+    @State private var previews: PreviewProxy
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         // First, so a crash anywhere in launch is reported next time.
         Analytics.start()
         let client = CompanionClient(deviceName: UIDevice.current.name,
-                                     features: [CompanionFeature.alerts, CompanionFeature.turnTimes, CompanionFeature.results, CompanionFeature.interrupt, CompanionFeature.theme, CompanionFeature.queue, CompanionFeature.editQueue, CompanionFeature.agents, CompanionFeature.sendNow, CompanionFeature.placement, CompanionFeature.planUsage, CompanionFeature.artifacts, CompanionFeature.day, CompanionFeature.slashCommands, CompanionFeature.notificationPrefs, CompanionFeature.usage, CompanionFeature.imagePreviews, CompanionFeature.paging, CompanionFeature.sendTasks, CompanionFeature.linearTickets, CompanionFeature.agentLifecycle, CompanionFeature.shortcuts, CompanionFeature.branchControls, CompanionFeature.dashboard, CompanionFeature.codeReview, CompanionFeature.keepalive, CompanionFeature.sideQuestions, CompanionFeature.relay])
+                                     features: [CompanionFeature.alerts, CompanionFeature.turnTimes, CompanionFeature.results, CompanionFeature.interrupt, CompanionFeature.theme, CompanionFeature.queue, CompanionFeature.editQueue, CompanionFeature.agents, CompanionFeature.sendNow, CompanionFeature.placement, CompanionFeature.planUsage, CompanionFeature.artifacts, CompanionFeature.day, CompanionFeature.slashCommands, CompanionFeature.notificationPrefs, CompanionFeature.usage, CompanionFeature.imagePreviews, CompanionFeature.paging, CompanionFeature.sendTasks, CompanionFeature.linearTickets, CompanionFeature.agentLifecycle, CompanionFeature.shortcuts, CompanionFeature.branchControls, CompanionFeature.dashboard, CompanionFeature.codeReview, CompanionFeature.keepalive, CompanionFeature.sideQuestions, CompanionFeature.relay, CompanionFeature.previews])
         // The notification extension opens sealed notifications.
         client.opensSealedNotifications = true
         // Keeps each Mac's last project list, for when it's asleep.
@@ -28,6 +30,7 @@ struct BenchPhoneApp: App {
         // before it turned the relay on doesn't need scanning again.
         client.onRelayChange = { host, relay in pairing.setRelay(relay, for: host) }
         _client = State(initialValue: client)
+        _previews = State(initialValue: PreviewProxy(client: client))
         AppDelegate.client = client
         // Here rather than when the first screen appears: a button on a
         // notification can start the app with no screen at all.
@@ -77,6 +80,7 @@ struct BenchPhoneApp: App {
             .environment(navigator)
             .environment(activities)
             .environment(queue)
+            .environment(previews)
             .tint(PhoneTheme.accent)
             .environment(\.companionPalette, PhoneTheme.palette)
             .preferredColorScheme(MacTheme.shared.colorScheme)
@@ -138,8 +142,8 @@ struct BenchPhoneApp: App {
                       let project = client.snapshot?.projects.first(where: { $0.name == name }) else { return }
                 navigator.open(projectID: project.id, sessionID: project.sessions.first?.id)
                 // BENCH_OPEN_SCREEN=changes|diff|commit|agent|files|past goes one screen
-                // further, files:<folder> opens that folder, and file:<path>
-                // opens that file.
+                // further, files:<folder> opens that folder, file:<path>
+                // opens that file, and preview:<port> previews that port.
                 let screen = ProcessInfo.processInfo.environment["BENCH_OPEN_SCREEN"] ?? ""
                 switch screen {
                 case "changes", "diff", "commit": navigator.push(ChangesRoute(projectID: project.id))
@@ -152,6 +156,8 @@ struct BenchPhoneApp: App {
                     navigator.push(FilesRoute(projectID: project.id, folder: String(screen.dropFirst(6))))
                 case _ where screen.hasPrefix("file:"):
                     navigator.push(FileRoute(projectID: project.id, path: String(screen.dropFirst(5))))
+                case _ where screen.hasPrefix("preview:"):
+                    if let port = Int(screen.dropFirst(8)) { navigator.push(PreviewRoute(projectID: project.id, port: port)) }
                 default: break
                 }
             }

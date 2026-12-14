@@ -178,6 +178,13 @@ struct ProjectStartView: View {
                     Tile(symbol: "folder", title: "Files")
                 }
             }
+            if client.canPreview {
+                ForEach(project.servers ?? []) { server in
+                    NavigationLink(value: PreviewRoute(projectID: project.id, port: server.port)) {
+                        Tile(symbol: "safari", title: "Preview", trailing: ":\(String(server.port))")
+                    }
+                }
+            }
             if client.canRunShortcuts {
                 ForEach(project.shortcuts ?? []) { shortcut in
                     Button {

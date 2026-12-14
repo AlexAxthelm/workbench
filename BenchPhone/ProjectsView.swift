@@ -1512,6 +1512,7 @@ extension View {
             .navigationDestination(for: CommitRoute.self) { CommitScreen(route: $0) }
             .navigationDestination(for: FilesRoute.self) { FilesView(projectID: $0.projectID, folder: $0.folder) }
             .navigationDestination(for: FileRoute.self) { FileScreen(projectID: $0.projectID, path: $0.path) }
+            .navigationDestination(for: PreviewRoute.self) { PreviewScreen(route: $0) }
             .navigationDestination(for: PastSessionsRoute.self) { PastSessionsView(projectID: $0.projectID) }
             .navigationDestination(for: NewAgentRoute.self) { NewAgentView(projectID: $0.projectID) }
             .navigationDestination(for: SessionDetailsRoute.self) { SessionDetailsView(projectID: $0.projectID, sessionID: $0.sessionID) }

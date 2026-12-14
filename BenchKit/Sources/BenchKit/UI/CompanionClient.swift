@@ -15,7 +15,12 @@ public final class CompanionClient {
         case disconnected, connecting, connected
     }
 
-    public private(set) var status: Status = .disconnected
+    public private(set) var status: Status = .disconnected {
+        didSet {
+            // Preview streams live and die with the connection.
+            if oldValue == .connected, status != .connected { onTunnelsReset?() }
+        }
+    }
     public private(set) var snapshot: ProjectsSnapshot?
     /// Sidebar icons as PNG data, by project.
     public private(set) var icons: [UUID: Data] = [:]
@@ -783,6 +788,34 @@ public final class CompanionClient {
     public var canManageAgents: Bool { macFeatures.contains(CompanionFeature.agentLifecycle) }
     public var canRunShortcuts: Bool { macFeatures.contains(CompanionFeature.shortcuts) }
 
+    // MARK: Previews
+
+    /// True when this connection can open the Mac's dev servers: the Mac
+    /// offers previews, which it never does through the relay.
+    public var canPreview: Bool {
+        status == .connected && path != .relay && macFeatures.contains(CompanionFeature.previews)
+    }
+    /// True when previews would work but this connection goes through the
+    /// relay, which doesn't carry them.
+    public var previewNeedsDirectPath: Bool { status == .connected && path == .relay }
+    /// Tunnel frames from the Mac, for the previews' proxy.
+    @ObservationIgnored public var onTunnel: ((TunnelFrame) -> Void)?
+    /// Every preview stream is over: the connection dropped or was replaced.
+    @ObservationIgnored public var onTunnelsReset: (() -> Void)?
+
+    /// Sends a tunnel frame. `done` runs once it's written, or at once
+    /// when there's no connection to write it on.
+    public func sendTunnel(_ frame: TunnelFrame, done: @escaping @MainActor () -> Void) {
+        guard demo == nil, status == .connected, let task,
+              let data = try? CompanionCoding.encoder.encode(ClientMessage.tunnel(frame)) else {
+            Task { @MainActor in done() }
+            return
+        }
+        task.sendData(data) { _ in
+            Task { @MainActor in done() }
+        }
+    }
+
     public func runShortcut(projectID: UUID, shortcutID: String) {
         guard status == .connected, canRunShortcuts else { return }
         lastProblem = nil
@@ -1028,6 +1061,8 @@ public final class CompanionClient {
             // Before asking for transcripts, so they come with results.
             let asked = wantedFeatures.intersection(macFeatures)
             if !asked.isEmpty { send(.features(asked.sorted())) }
+            // A welcome means a new socket: streams on the old one are gone.
+            onTunnelsReset?()
             status = .connected
             attempts = 0
             problem = nil
@@ -1132,9 +1167,8 @@ public final class CompanionClient {
             addedProject = (path, projectID, problem)
         case .fileSaved(let projectID, let path, let problem):
             onFileSaved?(projectID, path, problem)
-        case .tunnel:
-            // Previews' streams. Nothing on this side asks for them yet.
-            break
+        case .tunnel(let frame):
+            onTunnel?(frame)
         case .problem(let text):
             lastProblem = text
         case .theme(let colors):

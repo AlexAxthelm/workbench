@@ -1320,6 +1320,7 @@ private struct ProjectMenuButton: View {
             branchLine: branchLine,
             ticket: project?.ticket,
             shortcuts: client.canRunShortcuts ? (project?.shortcuts ?? []) : [],
+            servers: client.canPreview ? (project?.servers ?? []) : [],
             canManageAgents: client.canManageAgents,
             isRemovableAgent: project?.isWorktree == true && project?.isExternalWorktree != true,
             hasCleanup: project?.cleanup != nil,
@@ -1399,6 +1400,8 @@ private struct ProjectMenuModel: Equatable {
     /// The Linear ticket the agent was started from.
     var ticket: CompanionTicket?
     var shortcuts: [CompanionShortcut]
+    /// Servers running in the project's tabs, to preview.
+    var servers: [CompanionDevServer]
     var canManageAgents: Bool
     var isRemovableAgent: Bool
     var hasCleanup: Bool
@@ -1469,6 +1472,16 @@ private struct ProjectMenuList: View, Equatable {
                 if let ticket = model.ticket {
                     Link(destination: ticket.url) {
                         Label("Open \(ticket.identifier) in Linear", benchSymbol: "ticket")
+                    }
+                }
+            }
+            if !model.servers.isEmpty {
+                Section("Preview") {
+                    ForEach(model.servers) { server in
+                        NavigationLink(value: PreviewRoute(projectID: projectID, port: server.port)) {
+                            Label("localhost:\(String(server.port))", benchSymbol: "safari")
+                            if let tab = server.tabTitle { Text(tab) }
+                        }
                     }
                 }
             }
