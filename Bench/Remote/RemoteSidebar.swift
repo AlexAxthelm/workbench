@@ -1,62 +1,58 @@
 import BenchKit
 import SwiftUI
 
-/// Pills across the top of the sidebar: this Mac, then every Mac it's
-/// paired with. The sidebar lists the projects on whichever is picked.
-struct DevicePills: View {
+/// One row across the top of the sidebar naming the Mac whose projects
+/// the sidebar lists. Clicking it opens a menu of this Mac and every Mac
+/// it's paired with, plus Add a Mac. The other Macs show as status dots
+/// at the row's trailing edge, so a dropped connection is still visible.
+struct MacSwitcher: View {
     @Environment(RemoteMacs.self) private var macs
     @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var colorScheme
     @State private var showsAddMac = false
     @State private var forgetting: String?
-    /// The Mac whose pill is being dragged to a new place in the row.
-    @State private var dragging: String?
+    @State private var isHovering = false
 
     var body: some View {
-        TitleAreaScrollView {
-            HStack(spacing: 6) {
-                pill(title: "This Mac", dot: nil, selected: store.sidebarHost == nil) { show(nil) }
-                    .help("Projects on this Mac")
-                ForEach(macs.macs) { mac in
-                    pill(title: macs.name(for: mac.host), dot: dotColor(mac.host), selected: store.sidebarHost == mac.host) {
-                        show(mac.host)
-                    }
-                    .help(helpText(mac.host))
-                    .onDrag {
-                        dragging = mac.host
-                        return NSItemProvider(object: mac.host as NSString)
-                    }
-                    .sidebarDrop(MacReorderDelegate(target: mac.host, dragging: $dragging, macs: macs))
-                    .contextMenu {
-                        Button("Reconnect") { macs.reconnect(host: mac.host) }
-                        if macs.macs.count > 1 {
-                            Divider()
-                            Button("Move Left") { macs.move(host: mac.host, by: -1) }
-                                .disabled(mac.host == macs.macs.first?.host)
-                            Button("Move Right") { macs.move(host: mac.host, by: 1) }
-                                .disabled(mac.host == macs.macs.last?.host)
-                        }
-                        Divider()
-                        Button("Forget \(macs.name(for: mac.host))…", role: .destructive) { forgetting = mac.host }
-                    }
-                }
-                Button {
-                    showsAddMac = true
-                } label: {
+        HStack(spacing: 2) {
+            Menu {
+                menuItems
+            } label: {
+                label.contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .help(current.map(helpText) ?? "Projects on this Mac. Click to switch Macs.")
+            .accessibilityLabel("Showing projects on \(currentName)")
+            .accessibilityHint("Opens a menu of your Macs")
+            // With no other Mac paired, a + right on the row, so adding one
+            // stays a click away rather than inside the menu.
+            if macs.macs.isEmpty {
+                Button { showsAddMac = true } label: {
                     Image(benchSymbol: "plus")
-                        .font(.ui(size: 10, weight: .semibold))
+                        .font(.ui(size: 11, weight: .medium))
                         .frame(width: 24, height: 24)
-                        .background { pillFace(Circle(), selected: false) }
-                        .contentShape(Circle())
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
                 .foregroundStyle(.secondary)
                 .help("Add a Mac running Workbench")
+                .accessibilityLabel("Add a Mac")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 3)
         }
-        .scrollClipDisabled()
+        .padding(.leading, 10)
+        .padding(.trailing, macs.macs.isEmpty ? 4 : 10)
+        .frame(height: 30)
+        .background {
+            RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
+                .fill(Color.primary.opacity(isHovering ? 0.08 : 0.05))
+        }
+        .onHover { isHovering = $0 }
+        .animation(Theme.Motion.hover, value: isHovering)
+        .padding(.horizontal, 10)
+        // Around the row, the window drags and zooms like a title bar.
+        .background(WindowTitleArea())
         .onChange(of: store.selectedRemote) { _, selection in
             if let selection { macs.lastProject[selection.host] = selection.projectID }
         }
@@ -84,71 +80,97 @@ struct DevicePills: View {
         #endif
     }
 
-    private func pill(title: String, dot: Color?, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                if let dot {
-                    Circle().fill(dot).frame(width: 6, height: 6)
+    /// The paired Mac the sidebar is showing, or nil for this Mac.
+    private var current: String? { store.sidebarHost }
+
+    private var currentName: String { current.map { macs.name(for: $0) } ?? "This Mac" }
+
+    private var label: some View {
+        HStack(spacing: 8) {
+            Image(benchSymbol: current == nil ? "laptopcomputer" : "desktopcomputer")
+                .font(.ui(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+                .overlay(alignment: .bottomTrailing) {
+                    // A paired Mac that isn't connected says so right here.
+                    if let current, macs.client(for: current)?.status != .connected {
+                        Circle().fill(dotColor(current))
+                            .frame(width: 6, height: 6)
+                            .offset(x: 2, y: 1)
+                    }
                 }
-                // Every pill keeps the width of its bold title, so picking
-                // one never changes the row's layout. An animated layout
-                // change in this sideways scroll view, which reaches under
-                // the title bar, made the pills jump up and slide back down.
-                ZStack {
-                    Text(title).font(.ui(size: 12, weight: .semibold)).hidden()
-                    Text(title).font(.ui(size: 12, weight: selected ? .semibold : .medium))
-                }
+            Text(currentName)
+                .font(.ui(size: 13, weight: .semibold))
                 .lineLimit(1)
-            }
-            .padding(.horizontal, 11)
-            .frame(height: 24)
-            // Only the colors animate, never where the pills sit.
-            .animation(.snappy(duration: 0.2)) { content in
-                content
-                    .foregroundStyle(selected ? Theme.onAccent : Color.primary.opacity(0.85))
-                    .background { pillFace(Capsule(style: .continuous), selected: selected) }
-            }
-            .contentShape(Capsule())
+                .truncationMode(.tail)
+            Image(benchSymbol: "chevron.up.chevron.down")
+                .font(.ui(size: 8.5, weight: .semibold))
+                .foregroundStyle(.tertiary)
+            Spacer(minLength: 6)
+            others
         }
-        .buttonStyle(.pressable)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 30)
     }
 
-    /// Shaped like BenchButtonStyle's primary and secondary buttons so the
-    /// Mac pills match the rest of the softened chrome in light and dark.
-    @ViewBuilder
-    private func pillFace<S: InsettableShape>(_ shape: S, selected: Bool) -> some View {
-        let dark = colorScheme == .dark
-        if selected {
-            shape.fill(Theme.accent.gradient)
-                .shadow(color: .black.opacity(dark ? 0.28 : 0.18), radius: 1.5, y: 1)
-                .overlay {
-                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.45 : 0.22), .white.opacity(0)],
-                                                      startPoint: .top, endPoint: .center), lineWidth: 1)
+    /// The Macs not being shown: a dot each for the paired ones, and a count.
+    @ViewBuilder private var others: some View {
+        let hosts = macs.macs.map(\.host).filter { $0 != current }
+        let count = hosts.count + (current == nil ? 0 : 1)
+        if count > 0 {
+            HStack(spacing: 3) {
+                ForEach(hosts.prefix(4), id: \.self) { host in
+                    Circle().fill(dotColor(host)).frame(width: 6, height: 6)
                 }
-        } else if !dark {
-            ZStack {
-                ZStack {
-                    shape.fill(.black).shadow(color: .black.opacity(0.09), radius: 1.5, y: 1)
-                    shape.fill(.black).blendMode(.destinationOut)
-                }
-                .compositingGroup()
-                shape.fill(LinearGradient(colors: [.white.opacity(0.90), .white.opacity(0.70)],
-                                          startPoint: .top, endPoint: .bottom))
-                shape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75)
+                Text("\(count) more")
+                    .font(.ui(size: Theme.TypeScale.meta, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .padding(.leading, hosts.isEmpty ? 0 : 2)
             }
-        } else {
-            ZStack {
-                ZStack {
-                    shape.fill(.black).shadow(color: .black.opacity(0.16), radius: 0.75, y: 1)
-                    shape.fill(.black).blendMode(.destinationOut)
-                }
-                .compositingGroup()
-                shape.fill(LinearGradient(colors: [Color.primary.opacity(0.09), Color.primary.opacity(0.04)],
-                                          startPoint: .top, endPoint: .bottom))
-                shape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75)
+            .fixedSize()
+        }
+    }
+
+    @ViewBuilder private var menuItems: some View {
+        Picker("Mac", selection: Binding(get: { current ?? "" }, set: { show($0.isEmpty ? nil : $0) })) {
+            Label { Text("This Mac") } icon: { Image(benchSymbol: "laptopcomputer") }
+                .tag("")
+            ForEach(macs.macs) { mac in
+                Label { Text(menuTitle(mac.host)) } icon: { Image(nsImage: Self.dot(NSColor(dotColor(mac.host)))) }
+                    .tag(mac.host)
             }
         }
+        .pickerStyle(.inline)
+        .labelsHidden()
+        Divider()
+        if let current {
+            Button("Reconnect \(macs.name(for: current))") { macs.reconnect(host: current) }
+            Button("Forget \(macs.name(for: current))…") { forgetting = current }
+            Divider()
+        }
+        Button("Add a Mac…") { showsAddMac = true }
+    }
+
+    /// A paired Mac's name, with what's wrong when it isn't connected.
+    private func menuTitle(_ host: String) -> String {
+        switch macs.client(for: host)?.status {
+        case .connected: macs.name(for: host)
+        case .connecting: "\(macs.name(for: host)) (Connecting)"
+        default: "\(macs.name(for: host)) (Not Connected)"
+        }
+    }
+
+    /// A colored dot for a menu item: menus draw SwiftUI colors as
+    /// template images, so it's drawn as a plain image instead.
+    private static func dot(_ color: NSColor) -> NSImage {
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in
+            color.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 5, y: 5, width: 6, height: 6)).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
 
     /// Switches the sidebar to a Mac, and the main area to the project you
@@ -179,7 +201,7 @@ struct DevicePills: View {
     private func helpText(_ host: String) -> String {
         let client = macs.client(for: host)
         switch client?.status {
-        case .connected: return "Projects on \(macs.name(for: host))"
+        case .connected: return "Projects on \(macs.name(for: host)). Click to switch Macs."
         default: return macs.problem(for: host) ?? (client?.status == .connecting ? "Connecting to \(host)" : "Not connected to \(host)")
         }
     }
@@ -634,28 +656,6 @@ struct PinnedRemoteRows: View {
             return client?.status == .connecting ? "Connecting to \(macs.name(for: host))…" : "\(macs.name(for: host)) isn't connected"
         }
         return "No longer in Workbench on \(macs.name(for: host))"
-    }
-}
-
-/// Reorders the paired Macs as a dragged pill passes over the others.
-/// The pills change places at once: this row never animates its layout.
-private struct MacReorderDelegate: DropDelegate {
-    let target: String
-    @Binding var dragging: String?
-    let macs: RemoteMacs
-
-    func validateDrop(info: DropInfo) -> Bool { dragging != nil }
-
-    func dropEntered(info: DropInfo) {
-        guard let dragging else { return }
-        macs.move(host: dragging, onto: target)
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
-
-    func performDrop(info: DropInfo) -> Bool {
-        dragging = nil
-        return true
     }
 }
 

@@ -120,23 +120,6 @@ final class RemoteMacs {
         save()
     }
 
-    /// Puts one Mac where another one sits in the row; the order is saved.
-    func move(host: String, onto target: String) {
-        guard host != target,
-              let from = macs.firstIndex(where: { $0.host == host }),
-              let to = macs.firstIndex(where: { $0.host == target }) else { return }
-        macs.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
-        save()
-    }
-
-    /// Moves one Mac a place left (-1) or right (1) in the row.
-    func move(host: String, by step: Int) {
-        guard let from = macs.firstIndex(where: { $0.host == host }),
-              macs.indices.contains(from + step) else { return }
-        macs.swapAt(from, from + step)
-        save()
-    }
-
     func client(for host: String) -> CompanionClient? { clients[host] }
 
     func reconnect(host: String) {

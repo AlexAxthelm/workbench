@@ -76,7 +76,7 @@ struct SidebarView: View {
     /// The Macs, the Overview, and the projects.
     @ViewBuilder private var projectsSidebar: some View {
         VStack(spacing: 0) {
-            DevicePills()
+            MacSwitcher()
                 .padding(.bottom, 10)
             // This Mac's list stays in place under another Mac's, so it
             // keeps its scroll position when you come back to it.
