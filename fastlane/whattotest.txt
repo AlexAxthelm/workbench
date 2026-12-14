@@ -5,3 +5,4 @@ New in 1.3.1:
 • Run and Preview starts a dev server and opens it.
 • Previews work over home Wi-Fi or Tailscale, not the relay.
 • Turn previews off in Workbench's Mac settings under iPhone.
+• Fixed some pages hiding their edges under the bars.
