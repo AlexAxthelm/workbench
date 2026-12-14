@@ -1,8 +1,10 @@
-Questions and permission requests now take the message box's place, so you answer them right where you'd type.
+Workbench on iPhone and iPad now looks and works a lot more like the Mac app, so moving between them feels natural.
 
-• The welcome has a new look to match the website.
-• Antigravity (beta): sessions from your Mac show up in chat, and its questions show up as questions you can answer.
-• Usage rings only turn yellow or orange when you're ahead of pace.
-• Code blocks in chat show their language.
-• On iPad, Shift+Return adds a new line in the message box.
-• Chat scrolls more smoothly, and the message box feels snappier.
+• The project list, New Tab page and message box are laid out like the Mac's.
+• A project's tabs sit across the top of the conversation.
+• Start Claude, Codex or Antigravity right from the New Tab page, and every installed agent shows up in the new tab menus.
+• Inspector tabs, the Changes buttons and the ⋯ menu work like they do on the Mac.
+• Overview is now its own screen.
+• The app reopens right where you left off.
+• Buttons, cards and the message box sit on solid plates, and your messages use the Mac's tinted bubble.
+• New icons throughout the app, a little rounder and a little more fun.
