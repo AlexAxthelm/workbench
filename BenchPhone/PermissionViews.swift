@@ -99,7 +99,7 @@ struct PermissionButtons: View {
             .disabled(chosen != nil)
             .accessibilityHidden(chosen != nil)
             if let chosen {
-                Label(chosen ? "Allowed" : "Denied", systemImage: chosen ? "checkmark.circle.fill" : "xmark.circle.fill")
+                Label(chosen ? "Allowed" : "Denied", benchSymbol: chosen ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .font((compact ? Font.subheadline : .body).weight(.semibold))
                     .foregroundStyle(chosen ? PhoneTheme.palette.done : PhoneTheme.inkMuted)
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
@@ -169,7 +169,7 @@ struct QuickAnswers: View {
                             .lineLimit(1)
                         Spacer(minLength: 4)
                         if chosen == index {
-                            Image(systemName: "checkmark.circle.fill")
+                            Image(benchSymbol: "checkmark.circle.fill")
                                 .foregroundStyle(PhoneTheme.palette.done)
                                 .transition(.opacity.combined(with: .scale(scale: 0.8)))
                         }

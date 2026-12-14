@@ -427,7 +427,7 @@ struct BoardList: View {
                             ContentUnavailableView.search(text: query)
                                 .bannerRow()
                         } else {
-                            ContentUnavailableView("No projects yet", systemImage: "folder",
+                            ContentUnavailableView("No projects yet", benchSymbol: "folder",
                                                    description: Text("Add a project in Workbench on your Mac and it shows up here."))
                                 .padding(.top, 40)
                                 .bannerRow()
@@ -676,19 +676,19 @@ struct BoardList: View {
         if client.canPlaceProjects, !usesGroups, !project.isWorktree, let isActive = project.isActive {
             if leading {
                 if project.isPinned == true {
-                    Button("Unpin", systemImage: "pin.slash") { pin(project, false) }
+                    Button("Unpin", benchSymbol: "pin.slash") { pin(project, false) }
                         .tint(PhoneTheme.remote)
                 } else {
-                    Button("Pin", systemImage: "pin") { pin(project, true) }
+                    Button("Pin", benchSymbol: "pin") { pin(project, true) }
                         .tint(PhoneTheme.remote)
                         .accessibilityLabel("Pin to Top")
                 }
             } else if isActive {
-                Button("Inactive", systemImage: "moon") { setActive(project, false) }
+                Button("Inactive", benchSymbol: "moon") { setActive(project, false) }
                     .tint(.gray)
                     .accessibilityLabel("Move to Inactive")
             } else {
-                Button("Active", systemImage: "sun.max") { setActive(project, true) }
+                Button("Active", benchSymbol: "sun.max") { setActive(project, true) }
                     .tint(PhoneTheme.accent)
                     .accessibilityLabel("Make Active")
             }
@@ -702,8 +702,8 @@ struct BoardList: View {
         if let session, canAnswer(session) {
             if session.isAllowOrDeny {
                 Section(session.question ?? session.permissionTitle) {
-                    Button("Allow", systemImage: "checkmark.circle") { client.answer(sessionID: session.id, allow: true) }
-                    Button("Deny", systemImage: "xmark.circle", role: .destructive) { client.answer(sessionID: session.id, allow: false) }
+                    Button("Allow", benchSymbol: "checkmark.circle") { client.answer(sessionID: session.id, allow: true) }
+                    Button("Deny", benchSymbol: "xmark.circle", role: .destructive) { client.answer(sessionID: session.id, allow: false) }
                 }
             } else if let question = session.quickQuestion {
                 Section(question.question) {
@@ -717,24 +717,24 @@ struct BoardList: View {
         }
         if client.canPlaceProjects, !usesGroups, !project.isWorktree, let isActive = project.isActive {
             if project.isPinned == true {
-                Button("Unpin", systemImage: "pin.slash") { pin(project, false) }
+                Button("Unpin", benchSymbol: "pin.slash") { pin(project, false) }
             } else {
-                Button("Pin to Top", systemImage: "pin") { pin(project, true) }
+                Button("Pin to Top", benchSymbol: "pin") { pin(project, true) }
             }
             if isActive {
-                Button("Move to Inactive", systemImage: "moon") { setActive(project, false) }
+                Button("Move to Inactive", benchSymbol: "moon") { setActive(project, false) }
             } else {
-                Button("Make Active", systemImage: "sun.max") { setActive(project, true) }
+                Button("Make Active", benchSymbol: "sun.max") { setActive(project, true) }
             }
         }
         Divider()
         NewAgentTabButtons(agents: client.snapshot?.agents) { client.newClaudeTab(projectID: project.id, prompt: nil, agent: $0) }
-        Button("New Agent on a Branch…", systemImage: "arrow.triangle.branch") {
+        Button("New Agent on a Branch…", benchSymbol: "arrow.triangle.branch") {
             navigator.push(NewAgentRoute(projectID: project.id))
         }
         if let session, client.canManageAgents {
             Divider()
-            Button("Close Tab", systemImage: "xmark.square", role: .destructive) {
+            Button("Close Tab", benchSymbol: "xmark.square", role: .destructive) {
                 pendingAgentAction = .closeSession(projectID: project.id, session: session)
             }
         }
@@ -979,7 +979,7 @@ private struct ProjectRowView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     if project.isWorktree, !nested {
-                        Image(systemName: "arrow.triangle.branch")
+                        Image(benchSymbol: "arrow.triangle.branch")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(PhoneTheme.inkMuted)
                     }
@@ -1059,7 +1059,7 @@ private struct FoldingHeader: View {
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(PhoneTheme.inkMuted)
                 Spacer(minLength: 6)
-                Image(systemName: "chevron.right")
+                Image(benchSymbol: "chevron.right")
                     .font(.caption.weight(.semibold))
                     .rotationEffect(.degrees(collapsed ? 0 : 90))
                     .foregroundStyle(PhoneTheme.inkMuted)
@@ -1079,9 +1079,9 @@ private struct ConnectionBanner: View {
             if client.status == .connecting {
                 ProgressView().controlSize(.small)
             } else if client.status == .connected {
-                Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(PhoneTheme.waiting)
+                Image(benchSymbol: "arrow.triangle.2.circlepath").foregroundStyle(PhoneTheme.waiting)
             } else {
-                Image(systemName: "wifi.exclamationmark").foregroundStyle(PhoneTheme.inkMuted)
+                Image(benchSymbol: "wifi.exclamationmark").foregroundStyle(PhoneTheme.inkMuted)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -1127,11 +1127,11 @@ struct OfflineNote: View {
     var body: some View {
         HStack(spacing: 12) {
             if client.needsRepair {
-                Image(systemName: "key").foregroundStyle(PhoneTheme.inkMuted)
+                Image(benchSymbol: "key").foregroundStyle(PhoneTheme.inkMuted)
             } else if client.status == .connecting && !client.hasFailedToReach {
                 ProgressView().controlSize(.small)
             } else {
-                Image(systemName: "moon.zzz").foregroundStyle(PhoneTheme.inkMuted)
+                Image(benchSymbol: "moon.zzz").foregroundStyle(PhoneTheme.inkMuted)
             }
             VStack(alignment: .leading, spacing: 2) {
                 if client.needsRepair {
@@ -1182,7 +1182,7 @@ private struct ProjectStatusLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Image(systemName: symbol.name)
+            Image(benchSymbol: symbol.name)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(symbol.color)
             Text(text)
@@ -1268,7 +1268,7 @@ struct TicketChip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "ticket")
+            Image(benchSymbol: "ticket")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(PhoneTheme.inkMuted)
             Text(verbatim: ticket.identifier)
@@ -1291,7 +1291,7 @@ private struct PullRequestChip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(color)
             // The state colors are too light to read as small text on a

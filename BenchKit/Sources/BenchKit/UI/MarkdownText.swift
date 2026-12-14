@@ -531,7 +531,7 @@ private struct CopyCorner: ViewModifier {
                     if let tag { LanguageTag(language: tag) }
                     if hovering || copied {
                         Button(action: copy) {
-                            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            Image(benchSymbol: copied ? "checkmark" : "doc.on.doc")
                                 .font(.system(size: 11, weight: .medium))
                                 .contentTransition(.symbolEffect(.replace))
                                 .foregroundStyle(copied ? palette.accent : palette.inkMuted)
@@ -784,7 +784,7 @@ struct CopiedBubble: View {
     static let height: CGFloat = 20
 
     var body: some View {
-        Label("Copied", systemImage: "checkmark")
+        Label("Copied", benchSymbol: "checkmark")
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(palette.ink)
             .padding(.horizontal, 7)

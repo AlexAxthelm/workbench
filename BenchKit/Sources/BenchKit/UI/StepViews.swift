@@ -429,7 +429,7 @@ private struct TimelineRow: View {
     private var line: some View {
         let wording = StepWording(step: step, isLive: isLive)
         return HStack(spacing: 8) {
-            Image(systemName: wording.symbol)
+            Image(benchSymbol: wording.symbol)
                 .font(.system(size: 11 * fonts.scale))
                 .foregroundStyle(failed ? StepColors.removed : palette.inkMuted)
                 .frame(width: 14)
@@ -463,7 +463,7 @@ private struct TimelineRow: View {
                 ProgressView().controlSize(.mini)
             }
             if opens {
-                Image(systemName: "chevron.right")
+                Image(benchSymbol: "chevron.right")
                     .font(.system(size: 8.5 * fonts.scale, weight: .bold))
                     .foregroundStyle(palette.inkMuted.opacity(0.7))
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
@@ -630,7 +630,7 @@ private struct EditRow: View {
         let failure = failure
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: isNewFile ? "doc.badge.plus" : "pencil")
+                Image(benchSymbol: isNewFile ? "doc.badge.plus" : "pencil")
                     .font(.system(size: 11 * fonts.scale, weight: .medium))
                     .foregroundStyle(failure == nil ? palette.ink.opacity(0.75) : StepColors.removed)
                     .frame(width: 14)
@@ -769,7 +769,7 @@ private struct StepChevron: View {
     let isOpen: Bool
 
     var body: some View {
-        Image(systemName: "chevron.right")
+        Image(benchSymbol: "chevron.right")
             .font(.system(size: 8.5 * fonts.scale, weight: .bold))
             .foregroundStyle(palette.inkMuted.opacity(0.7))
             .rotationEffect(.degrees(isOpen ? 90 : 0))
@@ -861,7 +861,7 @@ private struct CommandRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: "terminal")
+                Image(benchSymbol: "terminal")
                     .font(.system(size: 11 * fonts.scale))
                     .foregroundStyle(failed ? StepColors.removed : palette.ink.opacity(0.75))
                     .frame(width: 14)
@@ -920,7 +920,7 @@ private struct CommandRow: View {
                             withAnimation(.snappy(duration: 0.2)) { showsAll.toggle() }
                         } label: {
                             HStack(spacing: 4) {
-                                Image(systemName: "chevron.right")
+                                Image(benchSymbol: "chevron.right")
                                     .font(.system(size: 8.5 * fonts.scale, weight: .bold))
                                     .rotationEffect(.degrees(showsAll ? 90 : 0))
                                 Text(showsAll ? "Show less" : "Show all \(output.count) lines")
@@ -964,7 +964,7 @@ private struct CommandRow: View {
                     // No icon of its own: the line's symbol has already turned red.
                     Text("Failed").foregroundStyle(StepColors.removed)
                 } else {
-                    Image(systemName: "checkmark")
+                    Image(benchSymbol: "checkmark")
                         .font(.system(size: 9 * fonts.scale, weight: .bold))
                         .foregroundStyle(StepColors.added)
                         .accessibilityLabel("Done")
@@ -1037,7 +1037,7 @@ private struct ArtifactCard: View {
 
     var body: some View {
         HStack(spacing: 11) {
-            Image(systemName: ArtifactPublish.symbol(for: link?.icon))
+            Image(benchSymbol: ArtifactPublish.symbol(for: link?.icon))
                 .font(.system(size: 14 * fonts.scale, weight: .semibold))
                 .foregroundStyle(palette.accent)
                 .frame(width: 32, height: 32)
@@ -1120,7 +1120,7 @@ private struct PlanCard: View {
         let folds = height > folded + 40
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: "list.bullet.clipboard")
+                Image(benchSymbol: "list.bullet.clipboard")
                     .font(.system(size: 12 * fonts.scale, weight: .medium))
                     .foregroundStyle(palette.accent)
                 Text("Plan")

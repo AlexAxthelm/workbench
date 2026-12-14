@@ -30,7 +30,7 @@ struct ShellRunCard: View {
                 if lines.count > Self.ceiling { withAnimation(.snappy(duration: 0.2)) { showsAll.toggle() } }
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "terminal")
+                    Image(benchSymbol: "terminal")
                         .font(.system(size: 11.5 * fonts.scale))
                         .foregroundStyle(palette.inkMuted)
                     Text(run.typed)
@@ -118,7 +118,7 @@ struct CommandRunCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: "command")
+                Image(benchSymbol: "command")
                     .font(.system(size: 11.5 * fonts.scale))
                     .foregroundStyle(palette.inkMuted)
                 Text(run.typed)

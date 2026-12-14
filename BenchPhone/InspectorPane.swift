@@ -81,7 +81,7 @@ struct InspectorPane: View {
             folder = folder.split(separator: "/").dropLast().joined(separator: "/")
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "chevron.left").font(.footnote.weight(.semibold))
+                Image(benchSymbol: "chevron.left").font(.footnote.weight(.semibold))
                 Text(folder.split(separator: "/").last.map(String.init) ?? folder)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
@@ -150,7 +150,7 @@ struct OpenLink<Label: View>: View {
             Button { showInMain(item) } label: {
                 HStack {
                     label()
-                    Image(systemName: "chevron.right")
+                    Image(benchSymbol: "chevron.right")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(PhoneTheme.inkMuted.opacity(0.7))
                 }

@@ -210,7 +210,7 @@ struct SessionDetailsView: View {
                             .frame(width: 26)
                     } trailing: {
                         if tab.id == sessionID {
-                            Image(systemName: "checkmark")
+                            Image(benchSymbol: "checkmark")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(PhoneTheme.accent)
                         }
@@ -332,7 +332,7 @@ private struct DetailTile<Detail: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(PhoneTheme.ink)
                 .frame(height: 22)
@@ -418,7 +418,7 @@ private struct DetailRow<Leading: View, Trailing: View>: View {
             }
             trailing
             if let chevron {
-                Image(systemName: chevron)
+                Image(benchSymbol: chevron)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(PhoneTheme.inkMuted)
             }
@@ -444,7 +444,7 @@ private struct DetailSymbol: View {
     var tint: Color?
 
     var body: some View {
-        Image(systemName: name)
+        Image(benchSymbol: name)
             .font(.body.weight(.medium))
             .foregroundStyle(tint ?? PhoneTheme.ink)
             .frame(width: 26)

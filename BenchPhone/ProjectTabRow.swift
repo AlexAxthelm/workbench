@@ -32,7 +32,7 @@ struct ProjectTabRow: View {
                             .contextMenu {
                                 Button(role: .destructive) {
                                     closing = .closeSession(projectID: project.id, session: session)
-                                } label: { Label("Close Tab", systemImage: "xmark") }
+                                } label: { Label("Close Tab", benchSymbol: "xmark") }
                             }
                         }
                         if current == nil {
@@ -52,7 +52,7 @@ struct ProjectTabRow: View {
             Menu {
                 NewAgentTabButtons(agents: client.snapshot?.agents) { client.newClaudeTab(projectID: project.id, prompt: nil, agent: $0) }
             } label: {
-                Image(systemName: "plus")
+                Image(benchSymbol: "plus")
                     .font(.body.weight(.medium))
                     .foregroundStyle(PhoneTheme.ink.opacity(0.85))
                     .frame(width: 48, height: 40)
@@ -83,7 +83,7 @@ private struct TabChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.footnote)
                     .foregroundStyle(isSelected ? PhoneTheme.accent : PhoneTheme.inkMuted)
                 Text(title)

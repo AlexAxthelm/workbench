@@ -55,7 +55,7 @@ struct ProjectScreen: View {
             LoadingState(text: client.status == .connected ? "Loading your projects" : "Connecting to your Mac")
                 .background(PhoneTheme.canvas)
         } else {
-            ContentUnavailableView("Project closed", systemImage: "folder",
+            ContentUnavailableView("Project closed", benchSymbol: "folder",
                                    description: Text("It's no longer in Workbench's sidebar."))
         }
     }
@@ -575,7 +575,7 @@ private struct EarlierButton: View {
                 if isLoading {
                     ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: "arrow.up").font(.caption.weight(.semibold))
+                    Image(benchSymbol: "arrow.up").font(.caption.weight(.semibold))
                 }
                 Text(isLoading ? "Loading earlier messages" : "Earlier messages")
             }
@@ -637,7 +637,7 @@ struct ChangesButton: View {
     var body: some View {
         if let inspector {
             if inBar {
-                Button(inspector.isShown ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right", action: inspector.toggle)
+                Button(inspector.isShown ? "Hide Inspector" : "Show Inspector", benchSymbol: "sidebar.right", action: inspector.toggle)
             } else {
                 Button(action: inspector.toggle) {
                     circle("sidebar.right", on: inspector.isShown)
@@ -647,7 +647,7 @@ struct ChangesButton: View {
         } else if project.isGit != false {
             NavigationLink(value: ChangesRoute(projectID: project.id)) {
                 if inBar {
-                    Label("Changes", systemImage: "plus.forwardslash.minus")
+                    Label("Changes", benchSymbol: "plus.forwardslash.minus")
                 } else {
                     circle("plus.forwardslash.minus", on: false)
                 }
@@ -657,7 +657,7 @@ struct ChangesButton: View {
     }
 
     private func circle(_ symbol: String, on: Bool) -> some View {
-        Image(systemName: symbol)
+        Image(benchSymbol: symbol)
             .font(.body.weight(.semibold))
             .foregroundStyle(on ? PhoneTheme.accent : PhoneTheme.ink)
             .frame(width: 44, height: 44)
@@ -726,7 +726,7 @@ private struct ClosedSessionHeader: View {
                     if isLoading {
                         ActivityMark(activity: .working, size: 11)
                     } else {
-                        Image(systemName: "xmark.square")
+                        Image(benchSymbol: "xmark.square")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(PhoneTheme.inkMuted)
                     }
@@ -877,7 +877,7 @@ private struct SessionHeader: View {
                         status
                     } else if let place {
                         HStack(spacing: 4) {
-                            Image(systemName: "arrow.triangle.branch")
+                            Image(benchSymbol: "arrow.triangle.branch")
                                 .font(.caption2.weight(.semibold))
                             Text(place)
                                 .font(.caption.monospaced())
@@ -976,7 +976,7 @@ struct AgentsBar: View {
             } label: {
                 HStack(spacing: 8) {
                     if running.isEmpty {
-                        Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(StepColors.added)
+                        Image(benchSymbol: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(StepColors.added)
                     } else {
                         ProgressView().controlSize(.small)
                     }
@@ -993,7 +993,7 @@ struct AgentsBar: View {
                             .contentTransition(.opacity)
                     }
                     Spacer(minLength: 6)
-                    Image(systemName: "chevron.up")
+                    Image(benchSymbol: "chevron.up")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(PhoneTheme.inkMuted)
                         .rotationEffect(.degrees(expanded ? 180 : 0))
@@ -1080,7 +1080,7 @@ private struct FileSuggestions: View {
                 if index > 0 { Divider().padding(.leading, 14) }
                 Button { pick(mention) } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: mention.isDirectory ? "folder" : "doc")
+                        Image(benchSymbol: mention.isDirectory ? "folder" : "doc")
                             .font(.footnote)
                             .foregroundStyle(PhoneTheme.inkMuted)
                             .frame(width: 18)
@@ -1149,7 +1149,7 @@ private struct ModePill: View {
                         Text(option.name)
                         Text(option.detail)
                     } icon: {
-                        Image(systemName: option.symbol)
+                        Image(benchSymbol: option.symbol)
                     }
                     .tag(option)
                 }
@@ -1158,13 +1158,13 @@ private struct ModePill: View {
             .labelsHidden()
         } label: {
             if bare {
-                Image(systemName: shown.symbol)
+                Image(benchSymbol: shown.symbol)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(shown == .bypass ? PhoneTheme.error : PhoneTheme.inkMuted)
                     .touchArea(horizontal: 8, vertical: 10)
             } else {
             HStack(spacing: 4) {
-                Image(systemName: shown.symbol)
+                Image(benchSymbol: shown.symbol)
                     .imageScale(.small)
                 if !compact {
                     Text(shown.name)
@@ -1173,7 +1173,7 @@ private struct ModePill: View {
                 if switching != nil {
                     ProgressView().controlSize(.mini)
                 } else {
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image(benchSymbol: "chevron.up.chevron.down")
                         .imageScale(.small)
                 }
             }
@@ -1245,12 +1245,12 @@ struct ChecklistBar: View {
                             .lineLimit(1)
                         Spacer(minLength: 6)
                         if let running = agents?.filter(\.isRunning).count, running > 0 {
-                            Label("\(running)", systemImage: "person.2")
+                            Label("\(running)", benchSymbol: "person.2")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(PhoneTheme.inkMuted)
                                 .accessibilityLabel("\(running) agents working")
                         }
-                        Image(systemName: "chevron.up")
+                        Image(benchSymbol: "chevron.up")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(PhoneTheme.inkMuted)
                             .rotationEffect(.degrees(expanded ? 180 : 0))
@@ -1435,40 +1435,40 @@ private struct ProjectMenuList: View, Equatable {
     var body: some View {
         Menu {
             NavigationLink(value: SessionDetailsRoute(projectID: projectID, sessionID: model.sessionID)) {
-                Label("Session Details", systemImage: "info.circle")
+                Label("Session Details", benchSymbol: "info.circle")
             }
             Section(model.canRunCommand ? model.agentName : "\(model.agentName) (once it finishes)") {
                 ForEach(model.quickCommands) { command in
-                    Button(command.title, systemImage: command.symbol) { perform(.command(command)) }
+                    Button(command.title, benchSymbol: command.symbol) { perform(.command(command)) }
                         .disabled(!model.canRunCommand)
                 }
                 if model.canStop {
-                    Button("Stop", systemImage: "stop.circle", role: .destructive) { perform(.stop) }
+                    Button("Stop", benchSymbol: "stop.circle", role: .destructive) { perform(.stop) }
                 }
             }
             if model.canListArtifacts, inspector == nil {
                 Button { perform(.artifacts) } label: {
-                    Label("Artifacts", systemImage: "doc.richtext")
+                    Label("Artifacts", benchSymbol: "doc.richtext")
                     if let count = model.artifactCount, count > 0 { Text(count == 1 ? "1 page" : "\(count) pages") }
                 }
             }
             Section(model.branchLine ?? "") {
                 if inspector == nil {
                     NavigationLink(value: ChangesRoute(projectID: projectID)) {
-                        Label("Changes", systemImage: "plus.forwardslash.minus")
+                        Label("Changes", benchSymbol: "plus.forwardslash.minus")
                     }
                 }
                 if model.canBrowseFiles, inspector == nil {
                     NavigationLink(value: FilesRoute(projectID: projectID)) {
-                        Label("Files", systemImage: "folder")
+                        Label("Files", benchSymbol: "folder")
                     }
                 }
                 NavigationLink(value: PastSessionsRoute(projectID: projectID)) {
-                    Label("Past Sessions", systemImage: "clock.arrow.circlepath")
+                    Label("Past Sessions", benchSymbol: "clock.arrow.circlepath")
                 }
                 if let ticket = model.ticket {
                     Link(destination: ticket.url) {
-                        Label("Open \(ticket.identifier) in Linear", systemImage: "ticket")
+                        Label("Open \(ticket.identifier) in Linear", benchSymbol: "ticket")
                     }
                 }
             }
@@ -1477,11 +1477,11 @@ private struct ProjectMenuList: View, Equatable {
                     ForEach(model.shortcuts) { shortcut in
                         if shortcut.isRunning {
                             Button(role: .destructive) { perform(.stopShortcut(shortcut.id)) } label: {
-                                Label("Stop \(shortcut.name)", systemImage: "stop.fill")
+                                Label("Stop \(shortcut.name)", benchSymbol: "stop.fill")
                                 Text(shortcut.ports.isEmpty ? "Running" : "Running on port " + shortcut.ports.map { String($0) }.joined(separator: ", "))
                             }
                         } else {
-                            Button(shortcut.name, systemImage: shortcut.symbol) { perform(.runShortcut(shortcut.id)) }
+                            Button(shortcut.name, benchSymbol: shortcut.symbol) { perform(.runShortcut(shortcut.id)) }
                         }
                     }
                 }
@@ -1489,23 +1489,23 @@ private struct ProjectMenuList: View, Equatable {
             Divider()
             NewAgentTabButtons(agents: model.agents) { perform(.newTab($0)) }
             NavigationLink(value: NewAgentRoute(projectID: projectID)) {
-                Label("New Agent on a Branch…", systemImage: "arrow.triangle.branch")
+                Label("New Agent on a Branch…", benchSymbol: "arrow.triangle.branch")
             }
             if model.canManageAgents {
                 Divider()
-                Button("Close Tab", systemImage: "xmark.square", role: .destructive) { perform(.closeTab) }
+                Button("Close Tab", benchSymbol: "xmark.square", role: .destructive) { perform(.closeTab) }
                 if model.isRemovableAgent {
                     if model.hasCleanup {
-                        Button("Clean Up", systemImage: "checkmark.circle") { perform(.cleanUp) }
+                        Button("Clean Up", benchSymbol: "checkmark.circle") { perform(.cleanUp) }
                     }
-                    Button("Discard Agent", systemImage: "trash", role: .destructive) { perform(.discard) }
+                    Button("Discard Agent", benchSymbol: "trash", role: .destructive) { perform(.discard) }
                 }
             }
         } label: {
             if inBar {
-                Label("More", systemImage: "ellipsis")
+                Label("More", benchSymbol: "ellipsis")
             } else {
-                Image(systemName: "ellipsis")
+                Image(benchSymbol: "ellipsis")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(PhoneTheme.ink)
                     .frame(width: 44, height: 44)
@@ -1642,7 +1642,7 @@ private struct ComposeBar: View {
                     draft = suggestion
                     focused.wrappedValue = true
                 } label: {
-                    Label(suggestion, systemImage: "arrow.turn.down.right")
+                    Label(suggestion, benchSymbol: "arrow.turn.down.right")
                         .font(.subheadline)
                         .foregroundStyle(PhoneTheme.ink)
                         .lineLimit(1)
@@ -1658,7 +1658,7 @@ private struct ComposeBar: View {
             if isShellCommand {
                 // As in Claude Code's own prompt: `! make test` runs in the
                 // shell on the Mac, and Claude sees what it printed.
-                Label("Runs in the shell on the Mac. \(session.agentTitle) sees what it prints.", systemImage: "terminal")
+                Label("Runs in the shell on the Mac. \(session.agentTitle) sees what it prints.", benchSymbol: "terminal")
                     .font(.caption)
                     .foregroundStyle(shellTint)
                     .lineLimit(2)
@@ -1666,7 +1666,7 @@ private struct ComposeBar: View {
                     .padding(.horizontal, 8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if isSideQuestion {
-                Label("\(session.agentTitle) answers on the side. It isn't added to the conversation.", systemImage: "arrow.turn.down.right")
+                Label("\(session.agentTitle) answers on the side. It isn't added to the conversation.", benchSymbol: "arrow.turn.down.right")
                     .font(.caption)
                     .foregroundStyle(PhoneTheme.accent)
                     .lineLimit(2)
@@ -1829,7 +1829,7 @@ private struct ComposeBar: View {
             Spacer(minLength: 8)
             if let stop, session.activity == .working, !showsStop {
                 Button { stops += 1; stop() } label: {
-                    Label("Stop", systemImage: "stop.fill")
+                    Label("Stop", benchSymbol: "stop.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(PhoneTheme.ink)
                         .padding(.horizontal, 10)
@@ -1871,7 +1871,7 @@ private struct ComposeBar: View {
                 draft = ComposerDraft.leaving(draft)
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: "bubble.left.and.text.bubble.right")
+                    Image(benchSymbol: "bubble.left.and.text.bubble.right")
                         .font(.footnote.weight(.semibold))
                     Text("btw")
                         .font(.body.weight(.semibold))
@@ -1985,7 +1985,7 @@ private struct ComposeBar: View {
         } label: {
             HStack(spacing: 4) {
                 if costly {
-                    Image(systemName: "flame.fill")
+                    Image(benchSymbol: "flame.fill")
                         .foregroundStyle(ModelChoice.costlyColor)
                 }
                 Text(ModelChoice.label(model: session.model, switching: switchingModel))
@@ -1995,7 +1995,7 @@ private struct ComposeBar: View {
                     ProgressView()
                         .controlSize(.mini)
                 } else {
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image(benchSymbol: "chevron.up.chevron.down")
                         .imageScale(.small)
                         .foregroundStyle(PhoneTheme.inkMuted)
                 }
@@ -2026,7 +2026,7 @@ private struct ComposeBar: View {
         return Button {
             if showsStop { stops += 1; stop?() } else { submit() }
         } label: {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(showsStop ? .caption.weight(.bold) : .subheadline.weight(.bold))
                 .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(ink)
@@ -2050,7 +2050,7 @@ private struct ComposeBar: View {
             focused.wrappedValue = false
             showsSheet = true
         } label: {
-            Image(systemName: "plus")
+            Image(benchSymbol: "plus")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(PhoneTheme.ink)
                 .frame(width: 34, height: 34)
@@ -2183,7 +2183,7 @@ private struct ModelPicker: View {
                 }
                 Spacer(minLength: 8)
                 Button(action: close) {
-                    Image(systemName: "xmark")
+                    Image(benchSymbol: "xmark")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(PhoneTheme.inkMuted)
                         .frame(width: 28, height: 28)
@@ -2207,7 +2207,7 @@ private struct ModelPicker: View {
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(PhoneTheme.ink)
                                 if choice.isEconomy {
-                                    Image(systemName: "leaf.fill")
+                                    Image(benchSymbol: "leaf.fill")
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(PhoneTheme.done)
                                         .accessibilityHidden(true)
@@ -2218,7 +2218,7 @@ private struct ModelPicker: View {
                                 .foregroundStyle(PhoneTheme.inkMuted)
                                 .lineLimit(1)
                             if choice.usesLimitsFaster {
-                                Label(ModelChoice.usesLimitsFasterNote, systemImage: "flame.fill")
+                                Label(ModelChoice.usesLimitsFasterNote, benchSymbol: "flame.fill")
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(ModelChoice.costlyColor)
                                     .lineLimit(1)
@@ -2226,7 +2226,7 @@ private struct ModelPicker: View {
                         }
                         Spacer(minLength: 8)
                         if isCurrent {
-                            Image(systemName: "checkmark")
+                            Image(benchSymbol: "checkmark")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(PhoneTheme.accent)
                         }

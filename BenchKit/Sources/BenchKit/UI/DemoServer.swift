@@ -663,7 +663,7 @@ public final class DemoServer {
         +            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.separator))
                      Spacer()
                      if isFavorite {
-                         Image(systemName: "heart.fill")
+                         Image(benchSymbol: "heart.fill")
                              .foregroundStyle(.pink)
                      }
                  }
@@ -782,7 +782,7 @@ public final class DemoServer {
 
             var body: some View {
                 List(store.shoppingList.items) { item in
-                    Label(item.name, systemImage: item.isChecked ? "checkmark.circle.fill" : "circle")
+                    Label(item.name, benchSymbol: item.isChecked ? "checkmark.circle.fill" : "circle")
                 }
                 .navigationTitle("Shopping List")
             }

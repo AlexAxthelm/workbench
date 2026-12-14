@@ -213,7 +213,7 @@ struct SendTasksView: View {
                 Text(ToolWording.oneLine(message))
                     .lineLimit(2)
             } icon: {
-                Image(systemName: "text.bubble")
+                Image(benchSymbol: "text.bubble")
             }
             .font(.subheadline)
             .foregroundStyle(PhoneTheme.inkMuted)
@@ -247,7 +247,7 @@ struct SendTasksView: View {
         Button {
             withAnimation(.snappy) { tasks.append(DraftTask()) }
         } label: {
-            Label("Add a Task", systemImage: "plus")
+            Label("Add a Task", benchSymbol: "plus")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(PhoneTheme.inkMuted)
                 .touchArea(vertical: 12)
@@ -302,7 +302,7 @@ private struct TaskCard: View {
                 Spacer(minLength: 8)
                 if wide { branchField.frame(maxWidth: 240) }
                 Button(action: remove) {
-                    Image(systemName: "xmark")
+                    Image(benchSymbol: "xmark")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(PhoneTheme.inkMuted)
                         .frame(width: 32, height: 32)
@@ -338,7 +338,7 @@ private struct TaskCard: View {
                         Text(verbatim: "Starts from \(ticket.identifier): \(ticket.title)")
                             .lineLimit(2)
                     } icon: {
-                        Image(systemName: "ticket")
+                        Image(benchSymbol: "ticket")
                     }
                     .font(.footnote)
                     .foregroundStyle(PhoneTheme.inkMuted)
@@ -375,7 +375,7 @@ private struct TaskCard: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(needsProject ? PhoneTheme.waiting : PhoneTheme.ink)
                     .lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down")
+                Image(benchSymbol: "chevron.up.chevron.down")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(PhoneTheme.inkMuted)
             }
@@ -387,7 +387,7 @@ private struct TaskCard: View {
 
     private var branchField: some View {
         HStack(spacing: 6) {
-            Image(systemName: "arrow.triangle.branch")
+            Image(benchSymbol: "arrow.triangle.branch")
                 .font(.caption)
                 .foregroundStyle(PhoneTheme.inkMuted)
             TextField("feat/my-change", text: $task.branch)

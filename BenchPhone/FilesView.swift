@@ -83,7 +83,7 @@ struct FilesView: View {
                         Button { openFolder(entry.path) } label: {
                             HStack {
                                 FileRow(entry: entry, count: tree.children[entry.path]?.count)
-                                Image(systemName: "chevron.right")
+                                Image(benchSymbol: "chevron.right")
                                     .font(.footnote.weight(.semibold))
                                     .foregroundStyle(PhoneTheme.inkMuted.opacity(0.7))
                             }
@@ -206,7 +206,7 @@ private struct FileRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(tint)
                 .frame(width: tile, height: tile)

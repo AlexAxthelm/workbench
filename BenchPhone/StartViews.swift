@@ -19,10 +19,10 @@ struct NewAgentTabButtons: View {
     var body: some View {
         if let agents, !agents.isEmpty {
             ForEach(agents) { agent in
-                Button("New \(agent.name) Tab", systemImage: agent.symbol) { start(agent.id) }
+                Button("New \(agent.name) Tab", benchSymbol: agent.symbol) { start(agent.id) }
             }
         } else {
-            Button("New Agent Tab", systemImage: "plus.square") { start(nil) }
+            Button("New Agent Tab", benchSymbol: "plus.square") { start(nil) }
         }
     }
 }
@@ -41,32 +41,32 @@ struct ProjectMenu: ToolbarContent {
         if !client.isShowingSaved {
             if let inspector {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(inspector.isShown ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right", action: inspector.toggle)
+                    Button(inspector.isShown ? "Hide Inspector" : "Show Inspector", benchSymbol: "sidebar.right", action: inspector.toggle)
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     if inspector == nil {
                         NavigationLink(value: ChangesRoute(projectID: projectID)) {
-                            Label("Changes", systemImage: "plus.forwardslash.minus")
+                            Label("Changes", benchSymbol: "plus.forwardslash.minus")
                         }
                     }
                     if client.canBrowseFiles, inspector == nil {
                         NavigationLink(value: FilesRoute(projectID: projectID)) {
-                            Label("Files", systemImage: "folder")
+                            Label("Files", benchSymbol: "folder")
                         }
                     }
                     NavigationLink(value: PastSessionsRoute(projectID: projectID)) {
-                        Label("Past Sessions", systemImage: "clock.arrow.circlepath")
+                        Label("Past Sessions", benchSymbol: "clock.arrow.circlepath")
                     }
                     Divider()
                     NewAgentTabButtons(agents: client.snapshot?.agents) { client.newClaudeTab(projectID: projectID, prompt: nil, agent: $0) }
                     NavigationLink(value: NewAgentRoute(projectID: projectID)) {
-                        Label("New Agent on a Branch…", systemImage: "arrow.triangle.branch")
+                        Label("New Agent on a Branch…", benchSymbol: "arrow.triangle.branch")
                     }
                 } label: {
                     // A plain ⋯, like the chat's: the bar draws the circle.
-                    Label("More", systemImage: "ellipsis")
+                    Label("More", benchSymbol: "ellipsis")
                 }
             }
         }
@@ -199,7 +199,7 @@ private struct PastSessionCard: View {
             }
             if let lastPrompt {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "arrow.turn.down.right")
+                    Image(benchSymbol: "arrow.turn.down.right")
                         .font(.caption2.weight(.semibold))
                         .accessibilityHidden(true)
                     Text(lastPrompt).lineLimit(1)
@@ -213,7 +213,7 @@ private struct PastSessionCard: View {
             HStack(spacing: 8) {
                 if let branch = session.branch {
                     HStack(spacing: 5) {
-                        Image(systemName: "arrow.triangle.branch")
+                        Image(benchSymbol: "arrow.triangle.branch")
                             .font(.caption2.weight(.semibold))
                             .accessibilityHidden(true)
                         Text(branch)
@@ -231,7 +231,7 @@ private struct PastSessionCard: View {
                 Spacer(minLength: 8)
                 HStack(spacing: 4) {
                     Text(session.openTabID == nil ? "Resume" : "Open")
-                    Image(systemName: "arrow.up.right")
+                    Image(benchSymbol: "arrow.up.right")
                         .font(.caption2.weight(.bold))
                         .accessibilityHidden(true)
                 }
@@ -333,7 +333,7 @@ struct NewAgentView: View {
                 .padding(.horizontal, 4)
                 .padding(.top, 10)
                 if let problem = client.lastProblem {
-                    Label(problem, systemImage: "exclamationmark.triangle")
+                    Label(problem, benchSymbol: "exclamationmark.triangle")
                         .font(.subheadline)
                         .foregroundStyle(PhoneTheme.error)
                         .padding(14)
@@ -451,7 +451,7 @@ struct NewAgentView: View {
                         } else {
                             Text("Default Branch").font(.subheadline)
                         }
-                        Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
+                        Image(benchSymbol: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
                     }
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -488,7 +488,7 @@ struct NewAgentView: View {
                     } else {
                         Text(tickets == nil ? "Asking Linear…" : tickets?.isEmpty == true ? "None Assigned to You" : "None").font(.subheadline)
                     }
-                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
+                    Image(benchSymbol: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
                 }
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -505,7 +505,7 @@ struct NewAgentView: View {
 
     private func optionLabel(_ title: String, symbol: String) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(PhoneTheme.accent)
                 .frame(width: 20)

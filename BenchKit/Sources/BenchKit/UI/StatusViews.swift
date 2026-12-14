@@ -67,7 +67,7 @@ public struct ActivityMark: View {
                     #endif
                 }
             case .done:
-                Image(systemName: "checkmark.circle.fill")
+                Image(benchSymbol: "checkmark.circle.fill")
                     .font(.system(size: size * 1.1, weight: .semibold))
                     .foregroundStyle(palette.done)
             case .attention:

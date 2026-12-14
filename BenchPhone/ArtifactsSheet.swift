@@ -54,7 +54,7 @@ struct ArtifactsList: View {
             if let url = URL(string: link.url) { openURL(url) }
         } label: {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: link.symbol)
+                Image(benchSymbol: link.symbol)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(PhoneTheme.accent)
                     .frame(width: 34, height: 34)
@@ -75,7 +75,7 @@ struct ArtifactsList: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right")
+                Image(benchSymbol: "arrow.up.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(PhoneTheme.inkMuted)
                     .padding(.top, 4)
@@ -83,7 +83,7 @@ struct ArtifactsList: View {
         }
         .listRowBackground(PhoneTheme.surface)
         .contextMenu {
-            Button("Copy Link", systemImage: "doc.on.doc") { UIPasteboard.general.string = link.url }
+            Button("Copy Link", benchSymbol: "doc.on.doc") { UIPasteboard.general.string = link.url }
             if let url = URL(string: link.url) { ShareLink(item: url) }
         }
     }

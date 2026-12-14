@@ -57,8 +57,8 @@ struct PhoneSettings: View {
 
     private var demoSection: some View {
         Section {
-            Button("Pair with Your Mac", systemImage: "qrcode.viewfinder") { showsAddMac = true }
-            Button("Exit Demo", systemImage: "xmark") {
+            Button("Pair with Your Mac", benchSymbol: "qrcode.viewfinder") { showsAddMac = true }
+            Button("Exit Demo", benchSymbol: "xmark") {
                 pairing.isDemo = false
                 dismiss()
             }
@@ -80,7 +80,7 @@ struct PhoneSettings: View {
             // Touch and hold a row, then drag it. The chips above the
             // project list follow this order.
             .onMove { pairing.move(fromOffsets: $0, toOffset: $1) }
-            Button("Add a Mac", systemImage: "plus") { showsAddMac = true }
+            Button("Add a Mac", benchSymbol: "plus") { showsAddMac = true }
         }
         .listRowBackground(PhoneTheme.surface)
     }
@@ -110,7 +110,7 @@ struct PhoneSettings: View {
                     }
                 }
                 if let problem = client.pushProblem {
-                    Label(problem, systemImage: "exclamationmark.triangle")
+                    Label(problem, benchSymbol: "exclamationmark.triangle")
                         .font(.footnote)
                         .foregroundStyle(PhoneTheme.waiting)
                 }
@@ -137,7 +137,7 @@ struct PhoneSettings: View {
         Section {
             NavigationLink(value: UsageRoute()) {
                 HStack {
-                    Label("Usage and Costs", systemImage: "chart.bar.xaxis")
+                    Label("Usage and Costs", benchSymbol: "chart.bar.xaxis")
                     Spacer()
                     Text(UsageText.money(usage.cost(lastDays: 30)))
                         .foregroundStyle(PhoneTheme.inkMuted)
@@ -229,13 +229,13 @@ struct PhoneSettings: View {
         Section {
             LabeledContent("Version", value: Self.appVersion)
             Link(destination: URL(string: "https://workbenchapp.dev/support")!) {
-                Label("Help and Support", systemImage: "questionmark.circle")
+                Label("Help and Support", benchSymbol: "questionmark.circle")
             }
             Link(destination: URL(string: "https://workbenchapp.dev/privacy")!) {
-                Label("Privacy", systemImage: "hand.raised")
+                Label("Privacy", benchSymbol: "hand.raised")
             }
             if !pairing.isDemo {
-                Button("Try the Demo", systemImage: "sparkles") {
+                Button("Try the Demo", benchSymbol: "sparkles") {
                     pairing.isDemo = true
                     dismiss()
                 }
@@ -269,7 +269,7 @@ private struct MacRow: View {
     var body: some View {
         let current = host == pairing.info?.host
         HStack(spacing: 12) {
-            Image(systemName: "desktopcomputer")
+            Image(benchSymbol: "desktopcomputer")
                 .font(.title3)
                 .foregroundStyle(PhoneTheme.inkMuted)
                 .frame(width: 28)
@@ -290,7 +290,7 @@ private struct MacRow: View {
             }
             Spacer()
             if current, pairing.macs.count > 1 {
-                Image(systemName: "checkmark")
+                Image(benchSymbol: "checkmark")
                     .fontWeight(.semibold)
                     .foregroundStyle(PhoneTheme.accent)
             }
@@ -369,9 +369,9 @@ private struct MacScreen: View {
 
             Section {
                 if current {
-                    Button("Reconnect", systemImage: "arrow.clockwise") { client.retry() }
+                    Button("Reconnect", benchSymbol: "arrow.clockwise") { client.retry() }
                 } else {
-                    Button("Switch to This Mac", systemImage: "arrow.left.arrow.right") {
+                    Button("Switch to This Mac", benchSymbol: "arrow.left.arrow.right") {
                         pairing.select(host: host)
                         dismiss()
                     }
@@ -380,7 +380,7 @@ private struct MacScreen: View {
             .listRowBackground(PhoneTheme.surface)
 
             Section {
-                Button("Unpair", systemImage: "iphone.slash", role: .destructive) { confirmsUnpair = true }
+                Button("Unpair", benchSymbol: "iphone.slash", role: .destructive) { confirmsUnpair = true }
             } footer: {
                 Text("To pair again, scan the code in Workbench's settings on that Mac.")
             }
@@ -426,7 +426,7 @@ struct PhoneUsageScreen: View {
                     if usage.cacheSavings > 0 {
                         UsagePanel {
                             HStack(alignment: .firstTextBaseline) {
-                                Label("Prompt caching saved", systemImage: "bolt")
+                                Label("Prompt caching saved", benchSymbol: "bolt")
                                 Spacer()
                                 Text(UsageText.money(usage.cacheSavings))
                                     .fontWeight(.semibold)

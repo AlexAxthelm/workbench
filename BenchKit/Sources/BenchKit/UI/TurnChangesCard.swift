@@ -82,7 +82,7 @@ public struct TurnChangesCard: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Image(systemName: "plusminus")
+            Image(benchSymbol: "plusminus")
                 .font(.system(size: 11 * fonts.scale, weight: .semibold))
                 .foregroundStyle(palette.ink.opacity(0.75))
                 .frame(width: 14)
@@ -153,7 +153,7 @@ private struct TurnFileRow: View {
             actions?.openFile(changes, file)
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: file.isNewFile ? "doc.badge.plus" : "pencil")
+                Image(benchSymbol: file.isNewFile ? "doc.badge.plus" : "pencil")
                     .font(.system(size: 11 * fonts.scale, weight: .medium))
                     .foregroundStyle(palette.ink.opacity(0.75))
                     .frame(width: 14)

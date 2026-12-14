@@ -246,7 +246,7 @@ struct OverviewRow: View {
         let working = activities.filter { $0 == .working || $0 == .remoteWorking }.count
         Button(action: open) {
             HStack(spacing: 12) {
-                Image(systemName: "square.grid.2x2")
+                Image(benchSymbol: "square.grid.2x2")
                     .font(.body.weight(.medium))
                     .foregroundStyle(PhoneTheme.ink.opacity(0.85))
                     .frame(width: 28)

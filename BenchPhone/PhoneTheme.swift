@@ -235,7 +235,7 @@ struct EmptyStateSymbol: View {
     let appeared: Bool
 
     var body: some View {
-        Image(systemName: name)
+        Image(benchSymbol: name)
             .font(.system(size: 30, weight: .medium))
             .foregroundStyle(PhoneTheme.accent)
             .frame(width: 84, height: 84)

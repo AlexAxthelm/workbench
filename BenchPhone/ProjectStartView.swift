@@ -79,7 +79,7 @@ struct ProjectStartView: View {
                 .minimumScaleFactor(0.7)
             if let place {
                 HStack(spacing: 4) {
-                    Image(systemName: "arrow.triangle.branch").font(.caption2.weight(.semibold))
+                    Image(benchSymbol: "arrow.triangle.branch").font(.caption2.weight(.semibold))
                     Text(place).lineLimit(1).truncationMode(.middle)
                 }
                 .font(.footnote.weight(.medium))
@@ -113,7 +113,7 @@ struct ProjectStartView: View {
                         ProgressView()
                         Text("Starting Agent")
                     } else {
-                        Image(systemName: hasPrompt ? "arrow.up" : (defaultAgent?.symbol ?? "sparkle"))
+                        Image(benchSymbol: hasPrompt ? "arrow.up" : (defaultAgent?.symbol ?? "sparkle"))
                         Text(hasPrompt ? "Start with This Message" : defaultAgent.map { "Start \($0.name)" } ?? "Start Agent")
                     }
                 }
@@ -271,7 +271,7 @@ private struct Tile: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(tint ?? PhoneTheme.ink.opacity(0.85))
                 .frame(width: 18)

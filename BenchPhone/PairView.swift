@@ -90,7 +90,7 @@ struct PairView: View {
         WelcomePage {
             VStack(spacing: 26) {
                 Spacer()
-                Image(systemName: "macbook.and.iphone")
+                Image(benchSymbol: "macbook.and.iphone")
                     .font(.system(size: 58, weight: .light))
                     .foregroundStyle(mark)
                 VStack(spacing: 10) {
@@ -134,7 +134,7 @@ struct PairView: View {
                         let scan = Button {
                             showsScanner = true
                         } label: {
-                            Label("Scan Code", systemImage: "qrcode.viewfinder")
+                            Label("Scan Code", benchSymbol: "qrcode.viewfinder")
                         }
                         if isSheet {
                             scan.buttonStyle(.phonePrimary)

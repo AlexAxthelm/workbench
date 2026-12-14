@@ -184,7 +184,7 @@ struct MenuContent: View {
                     pairing.select(host: mac.host)
                 } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "laptopcomputer")
+                        Image(benchSymbol: "laptopcomputer")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(PhoneTheme.inkMuted)
                             .frame(width: 40, height: 40)
@@ -199,7 +199,7 @@ struct MenuContent: View {
                                 .foregroundStyle(PhoneTheme.inkMuted)
                         }
                         Spacer(minLength: 6)
-                        Image(systemName: "chevron.right")
+                        Image(benchSymbol: "chevron.right")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(PhoneTheme.inkMuted)
                     }
@@ -219,7 +219,7 @@ struct MenuContent: View {
     /// The Mac you're looking at, and the way into Settings.
     private var macHeader: some View {
         HStack(spacing: 12) {
-            Image(systemName: "laptopcomputer")
+            Image(benchSymbol: "laptopcomputer")
                 .font(.title3.weight(.medium))
                 .foregroundStyle(PhoneTheme.ink)
                 .frame(width: 48, height: 48)
@@ -307,7 +307,7 @@ private struct MenuRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 16) {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.body.weight(.medium))
                     .foregroundStyle(PhoneTheme.ink)
                     .frame(width: 26)

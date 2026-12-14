@@ -268,7 +268,7 @@ public struct TranscriptTurnView: View {
         return Group {
             if row.centered {
                 VStack(spacing: 3) {
-                    Label(message.text, systemImage: Self.systemSymbol)
+                    Label(message.text, benchSymbol: Self.systemSymbol)
                         .font(row.titleFont)
                         .foregroundStyle(palette.ink)
                     if let detail = message.detail {
@@ -280,7 +280,7 @@ public struct TranscriptTurnView: View {
                 }
             } else {
                 HStack(spacing: 8) {
-                    Image(systemName: Self.systemSymbol)
+                    Image(benchSymbol: Self.systemSymbol)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(message.text).font(row.titleFont).foregroundStyle(palette.ink)
                         if let detail = message.detail {
@@ -578,7 +578,7 @@ private struct ImageViewer: View {
             Button {
                 close()
             } label: {
-                Image(systemName: "xmark")
+                Image(benchSymbol: "xmark")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.white.opacity(closeHovered ? 1 : 0.85))
                     .frame(width: 40, height: 40)

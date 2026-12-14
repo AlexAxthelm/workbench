@@ -53,7 +53,7 @@ struct ChangesActionBar: View {
             }
             if run?.phase == .needsYou, let session {
                 Button { navigator.open(projectID: projectID, sessionID: session.id) } label: {
-                    Label("Answer \(session.agentTitle)", systemImage: "arrow.turn.down.right")
+                    Label("Answer \(session.agentTitle)", benchSymbol: "arrow.turn.down.right")
                 }
                 .buttonStyle(.phonePrimary)
             } else if !actions.isEmpty {
@@ -185,7 +185,7 @@ private struct ChangesActionButton: View {
 
     var body: some View {
         Button(action: tap) {
-            Label(action.name, systemImage: action.symbol)
+            Label(action.name, benchSymbol: action.symbol)
                 .labelStyle(.titleAndIcon)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(isMain ? PhoneTheme.accent : PhoneTheme.ink)
@@ -246,7 +246,7 @@ private struct ChangesRunCard: View {
                         Button(action: openSession) {
                             HStack(spacing: 3) {
                                 Text(run.isOver ? "See What \(session.agentTitle) Said" : "Watch \(session.agentTitle) Work")
-                                Image(systemName: "chevron.right").imageScale(.small)
+                                Image(benchSymbol: "chevron.right").imageScale(.small)
                             }
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(PhoneTheme.accent)
@@ -277,9 +277,9 @@ private struct ChangesRunCard: View {
         case .running: ActivityMark(activity: .working, size: 18)
         case .needsYou: ActivityMark(activity: .waiting, size: 16)
         case .succeeded:
-            Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(PhoneTheme.done)
+            Image(benchSymbol: "checkmark.circle.fill").font(.title3).foregroundStyle(PhoneTheme.done)
         case .failed:
-            Image(systemName: "exclamationmark.triangle.fill").font(.body).foregroundStyle(PhoneTheme.error)
+            Image(benchSymbol: "exclamationmark.triangle.fill").font(.body).foregroundStyle(PhoneTheme.error)
         }
     }
 
@@ -333,7 +333,7 @@ private struct PullRequestCard: View {
         HStack(spacing: 12) {
             Button { openURL(url) } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: isNew ? "checkmark.circle.fill" : "arrow.triangle.pull")
+                    Image(benchSymbol: isNew ? "checkmark.circle.fill" : "arrow.triangle.pull")
                         .font(isNew ? .title3 : .body.weight(.semibold))
                         .foregroundStyle(PhoneTheme.done)
                         .frame(width: 24, height: 24)
@@ -354,7 +354,7 @@ private struct PullRequestCard: View {
                         }
                     }
                     Spacer(minLength: 4)
-                    Image(systemName: "arrow.up.right")
+                    Image(benchSymbol: "arrow.up.right")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(PhoneTheme.inkMuted)
                 }
@@ -377,7 +377,7 @@ private struct CardDismissButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark")
+            Image(benchSymbol: "xmark")
                 .font(.caption.weight(.bold))
                 .foregroundStyle(PhoneTheme.inkMuted)
                 .frame(width: 24, height: 24)

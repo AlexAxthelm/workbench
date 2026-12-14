@@ -151,7 +151,7 @@ private struct FileRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: FileIcon.symbol(for: file.fileName))
+            Image(benchSymbol: FileIcon.symbol(for: file.fileName))
                 .font(.subheadline)
                 .foregroundStyle(PhoneTheme.inkMuted)
                 .frame(width: 22)
@@ -295,22 +295,22 @@ struct ChangesControls: View {
             Menu {
                 Section("Compare Against") {
                     Button { client.setBaseRef(projectID: projectID, ref: nil) } label: {
-                        if changes.chosenBase == nil { Label(defaultLabel, systemImage: "checkmark") } else { Text(defaultLabel) }
+                        if changes.chosenBase == nil { Label(defaultLabel, benchSymbol: "checkmark") } else { Text(defaultLabel) }
                     }
                     ForEach((changes.branches ?? []).filter { $0 != changes.branch }, id: \.self) { branch in
                         Button { client.setBaseRef(projectID: projectID, ref: branch) } label: {
-                            if changes.chosenBase == branch { Label(branch, systemImage: "checkmark") } else { Text(branch) }
+                            if changes.chosenBase == branch { Label(branch, benchSymbol: "checkmark") } else { Text(branch) }
                         }
                     }
                 }
             } label: {
                 if showsBase {
                     HStack(spacing: 4) {
-                        Image(systemName: "arrow.triangle.branch")
+                        Image(benchSymbol: "arrow.triangle.branch")
                         Text("vs \(changes.chosenBase ?? changes.baseRef ?? project?.defaultBranch ?? "default")")
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                        Image(benchSymbol: "chevron.up.chevron.down").imageScale(.small)
                     }
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(PhoneTheme.ink)
@@ -319,21 +319,21 @@ struct ChangesControls: View {
                     .background(PhoneTheme.surface, in: Capsule())
                     .touchArea(vertical: 7)
                 } else {
-                    Label("Compare Against", systemImage: "arrow.triangle.branch")
+                    Label("Compare Against", benchSymbol: "arrow.triangle.branch")
                 }
             }
             .accessibilityLabel("Compare Against")
             if showsBase { Spacer(minLength: 8) }
             Button { client.refreshChanges(projectID: projectID) } label: {
                 if showsBase {
-                    Image(systemName: "arrow.clockwise")
+                    Image(benchSymbol: "arrow.clockwise")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(PhoneTheme.ink)
                         .frame(width: 30, height: 30)
                         .background(PhoneTheme.surface, in: Circle())
                         .touchArea(horizontal: 7, vertical: 7)
                 } else {
-                    Label("Refresh", systemImage: "arrow.clockwise")
+                    Label("Refresh", benchSymbol: "arrow.clockwise")
                 }
             }
             .accessibilityLabel("Refresh")

@@ -45,7 +45,7 @@ public struct QuestionCard: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "questionmark.bubble.fill").foregroundStyle(palette.waiting)
+                Image(benchSymbol: "questionmark.bubble.fill").foregroundStyle(palette.waiting)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(single?.question ?? "\(agentName) has \(questions.count) questions")
                         .font(style.title)
@@ -118,7 +118,7 @@ public struct QuestionCard: View {
             Button {
                 readsPlan = true
             } label: {
-                Label("Read the Plan", systemImage: "list.bullet.clipboard")
+                Label("Read the Plan", benchSymbol: "list.bullet.clipboard")
                     .font(style.compactActions ? style.action.weight(.semibold) : .subheadline.weight(.semibold))
             }
             .buttonStyle(.pressable)
@@ -240,7 +240,7 @@ public struct QuestionCard: View {
                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: multi ? (isOn ? "checkmark.square.fill" : "square") : (isOn ? "largecircle.fill.circle" : "circle"))
+                Image(benchSymbol: multi ? (isOn ? "checkmark.square.fill" : "square") : (isOn ? "largecircle.fill.circle" : "circle"))
                     .font(style.heading)
                     .foregroundStyle(isOn ? palette.accent : palette.inkMuted)
                 VStack(alignment: .leading, spacing: 2) {

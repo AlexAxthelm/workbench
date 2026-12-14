@@ -329,7 +329,7 @@ public struct SymbolEmptyIllustration: View {
 
     public var body: some View {
         let settled = reduceMotion || motionLevel == .still || appeared
-        Image(systemName: symbol)
+        Image(benchSymbol: symbol)
             .font(.system(size: 26, weight: .regular))
             .foregroundStyle(palette.inkMuted)
             .frame(width: 64, height: 64)

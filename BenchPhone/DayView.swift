@@ -92,7 +92,7 @@ struct DayView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: inSheet ? .topBarLeading : .topBarTrailing) {
-                    Button("How this is counted", systemImage: "info.circle") { showsExplanation = true }
+                    Button("How this is counted", benchSymbol: "info.circle") { showsExplanation = true }
                 }
             }
             .sheet(isPresented: $showsExplanation) { DayExplanation() }
@@ -110,7 +110,7 @@ struct DayView: View {
                 ProgressView()
                 Text("Reading the day…")
             } else {
-                Image(systemName: "moon.zzz")
+                Image(benchSymbol: "moon.zzz")
                 Text(daysBack == 0 ? "No agent has worked yet today. When one does, its day is drawn here." : "No agent worked that day.")
             }
         }
@@ -242,7 +242,7 @@ struct DayView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(closed.count) closed agents")
                         .font(.subheadline.weight(.semibold))
-                    Image(systemName: "chevron.right")
+                    Image(benchSymbol: "chevron.right")
                         .font(.caption2.weight(.semibold))
                         .rotationEffect(.degrees(showsClosed ? 90 : 0))
                     Spacer(minLength: 8)

@@ -137,7 +137,7 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
                         pinned = true
                         withAnimation(.easeOut(duration: 0.2)) { position.scrollTo(edge: .bottom) }
                     } label: {
-                        Image(systemName: "arrow.down")
+                        Image(benchSymbol: "arrow.down")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(palette.ink)
                             .frame(width: 32, height: 32)

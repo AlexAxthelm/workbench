@@ -241,7 +241,7 @@ struct PickUpTicketsView: View {
             }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: Self.symbol(showing))
+                Image(benchSymbol: Self.symbol(showing))
                     .font(.subheadline)
                     .foregroundStyle(PhoneTheme.inkMuted)
                     .frame(width: 22)
@@ -250,7 +250,7 @@ struct PickUpTicketsView: View {
                     .foregroundStyle(PhoneTheme.ink)
                     .lineLimit(1)
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.up.chevron.down")
+                Image(benchSymbol: "chevron.up.chevron.down")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(PhoneTheme.inkMuted)
             }
@@ -266,7 +266,7 @@ struct PickUpTicketsView: View {
 
     private var searchField: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
+            Image(benchSymbol: "magnifyingglass")
                 .font(.subheadline)
                 .foregroundStyle(PhoneTheme.inkMuted)
             TextField("Search tickets", text: $search)
@@ -275,7 +275,7 @@ struct PickUpTicketsView: View {
                 .autocorrectionDisabled()
             if !search.isEmpty {
                 Button { search = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
+                    Image(benchSymbol: "xmark.circle.fill")
                         .foregroundStyle(PhoneTheme.inkMuted)
                         .touchArea(horizontal: 8, vertical: 8)
                 }
@@ -421,7 +421,7 @@ private struct TicketChoiceRow: View {
     var body: some View {
         Button(action: toggle) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: isRunning ? "circle.dashed" : isChosen ? "checkmark.circle.fill" : "circle")
+                Image(benchSymbol: isRunning ? "circle.dashed" : isChosen ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(isChosen && !isRunning ? PhoneTheme.accent : PhoneTheme.inkMuted.opacity(0.6))
                 VStack(alignment: .leading, spacing: 3) {
@@ -470,7 +470,7 @@ private struct TicketCard: View {
                 projectMenu(needsProject: needsProject)
                 Spacer(minLength: 8)
                 Button(action: remove) {
-                    Image(systemName: "xmark")
+                    Image(benchSymbol: "xmark")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(PhoneTheme.inkMuted)
                         .frame(width: 32, height: 32)
@@ -545,7 +545,7 @@ private struct TicketCard: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(needsProject ? PhoneTheme.waiting : PhoneTheme.ink)
                     .lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down")
+                Image(benchSymbol: "chevron.up.chevron.down")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(PhoneTheme.inkMuted)
             }
@@ -557,7 +557,7 @@ private struct TicketCard: View {
 
     private var branchField: some View {
         HStack(spacing: 6) {
-            Image(systemName: "arrow.triangle.branch")
+            Image(benchSymbol: "arrow.triangle.branch")
                 .font(.caption)
                 .foregroundStyle(PhoneTheme.inkMuted)
             TextField("feat/my-change", text: $ticket.branch)

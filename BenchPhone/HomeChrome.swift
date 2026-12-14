@@ -35,7 +35,7 @@ struct PlateCircle: View {
     var size: CGFloat = 44
 
     var body: some View {
-        Image(systemName: symbol)
+        Image(benchSymbol: symbol)
             .font(.body.weight(.semibold))
             .foregroundStyle(tint)
             .frame(width: size, height: size)
@@ -158,7 +158,7 @@ struct HomeBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
+            Image(benchSymbol: "magnifyingglass")
                 .font(.body.weight(.medium))
                 .foregroundStyle(PhoneTheme.inkMuted)
                 .accessibilityHidden(true)
@@ -173,7 +173,7 @@ struct HomeBar: View {
                 }
             if !query.isEmpty {
                 Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
+                    Image(benchSymbol: "xmark.circle.fill")
                         .foregroundStyle(PhoneTheme.inkMuted)
                         .frame(width: 30, height: 44)
                         .contentShape(Rectangle())
@@ -183,7 +183,7 @@ struct HomeBar: View {
             }
             if let start {
                 Button(action: start) {
-                    Image(systemName: "arrow.up")
+                    Image(benchSymbol: "arrow.up")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(PhoneTheme.onAccent)
                         .frame(width: 40, height: 40)
@@ -233,7 +233,7 @@ struct SessionBadge: View {
                 .frame(width: 20, height: 20)
                 .background(backdrop, in: Circle())
         case .done:
-            Image(systemName: "checkmark.circle.fill")
+            Image(benchSymbol: "checkmark.circle.fill")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(PhoneTheme.palette.done)
                 .frame(width: 20, height: 20)

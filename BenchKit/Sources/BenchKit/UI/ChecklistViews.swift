@@ -68,11 +68,11 @@ public struct ChecklistRows: View {
         Group {
             switch status {
             case .completed:
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.done)
+                Image(benchSymbol: "checkmark.circle.fill").foregroundStyle(palette.done)
             case .inProgress:
-                Image(systemName: "smallcircle.filled.circle").foregroundStyle(palette.working)
+                Image(benchSymbol: "smallcircle.filled.circle").foregroundStyle(palette.working)
             case .pending:
-                Image(systemName: "circle").foregroundStyle(usesPalette ? AnyShapeStyle(palette.inkMuted.opacity(0.6)) : AnyShapeStyle(.tertiary))
+                Image(benchSymbol: "circle").foregroundStyle(usesPalette ? AnyShapeStyle(palette.inkMuted.opacity(0.6)) : AnyShapeStyle(.tertiary))
             }
         }
         .font(.system(size: textSize + 1, weight: .medium))

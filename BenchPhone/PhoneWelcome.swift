@@ -175,7 +175,7 @@ struct PhoneWelcome<Pair: View>: View {
 
         var body: some View {
             HStack(alignment: .top, spacing: 16) {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(tint)
                     .frame(width: 44, height: 44)

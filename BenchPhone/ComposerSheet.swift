@@ -70,7 +70,7 @@ struct ComposerSheet: View {
                                             Text(option.name)
                                             Text(option.detail)
                                         } icon: {
-                                            Image(systemName: option.symbol)
+                                            Image(benchSymbol: option.symbol)
                                         }
                                         .tag(option)
                                     }
@@ -119,7 +119,7 @@ struct ComposerSheet: View {
     private func tile(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.title3.weight(.medium))
                     .frame(height: 26)
                 Text(title)
@@ -174,7 +174,7 @@ struct ComposerSheet: View {
                     .lineLimit(1)
             }
             if chevron {
-                Image(systemName: "chevron.right")
+                Image(benchSymbol: "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(PhoneTheme.inkMuted)
             }

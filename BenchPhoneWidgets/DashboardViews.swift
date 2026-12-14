@@ -134,8 +134,8 @@ struct DashboardLine: View {
         if row.kind == .done {
             Group {
                 switch row.checks {
-                case "passing": Label("Checks pass", systemImage: "checkmark.seal.fill").foregroundStyle(look.color(for: "done"))
-                case "failing": Label("Checks fail", systemImage: "xmark.seal.fill").foregroundStyle(.red)
+                case "passing": Label("Checks pass", benchSymbol: "checkmark.seal.fill").foregroundStyle(look.color(for: "done"))
+                case "failing": Label("Checks fail", benchSymbol: "xmark.seal.fill").foregroundStyle(.red)
                 case "pending": Text("Checks running").foregroundStyle(look.muted)
                 default: Text("Done").foregroundStyle(look.muted)
                 }
@@ -414,12 +414,12 @@ struct DashboardGlyph: View {
         let color = look.color(for: activity)
         switch activity {
         case "waiting", "attention":
-            Image(systemName: "hand.raised.fill")
+            Image(benchSymbol: "hand.raised.fill")
                 .font(.system(size: size * 0.85, weight: .semibold))
                 .foregroundStyle(color)
                 .frame(width: size, height: size)
         case "done":
-            Image(systemName: filled ? "checkmark.circle.fill" : "checkmark")
+            Image(benchSymbol: filled ? "checkmark.circle.fill" : "checkmark")
                 .font(.system(size: size * 0.95, weight: .semibold))
                 .foregroundStyle(color)
                 .frame(width: size, height: size)
@@ -690,7 +690,7 @@ struct StatusCircular: View {
     var body: some View {
         let headline = state.map(StatusHeadline.init)
         VStack(spacing: 0) {
-            Image(systemName: symbol(headline?.activity))
+            Image(benchSymbol: symbol(headline?.activity))
                 .font(.system(size: 13, weight: .semibold))
             if let count = headline?.count {
                 Text("\(count)")
