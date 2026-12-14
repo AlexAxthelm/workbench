@@ -158,7 +158,11 @@ struct BenchPhoneApp: App {
                 case _ where screen.hasPrefix("file:"):
                     navigator.push(FileRoute(projectID: project.id, path: String(screen.dropFirst(5))))
                 case _ where screen.hasPrefix("preview:"):
-                    if let port = Int(screen.dropFirst(8)) { navigator.push(PreviewRoute(projectID: project.id, port: port)) }
+                    // preview:<port> or preview:<port>/<path>
+                    let rest = screen.dropFirst(8)
+                    let port = Int(rest.prefix { $0.isNumber })
+                    let path = String(rest.drop { $0.isNumber })
+                    if let port { navigator.push(PreviewRoute(projectID: project.id, port: port, path: path)) }
                 case _ where screen.hasPrefix("runpreview:"):
                     // Runs that shortcut on the Mac, then previews its port.
                     let id = String(screen.dropFirst(11))

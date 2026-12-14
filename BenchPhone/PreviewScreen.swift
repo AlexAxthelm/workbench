@@ -69,7 +69,7 @@ struct PreviewScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     let route: PreviewRoute
 
-    @State private var page = WebPage()
+    @State private var page = WebPage(configuration: PreviewScreen.configuration)
     /// The Mac's port: the route's, or the shortcut's once it's listening.
     @State private var port: Int?
     /// The address the page was first loaded at, once the proxy is ready.
@@ -205,6 +205,29 @@ struct PreviewScreen: View {
     }
 
     private struct RunningKey: Equatable { var port: Int?; var running: Bool }
+
+    /// Pages that ask for viewport-fit=cover are laid out under the bars
+    /// and expected to stay clear of them with env(safe-area-inset-*),
+    /// which most don't do for bars like these: headers and edges ended up
+    /// under the bars, out of reach of scrolling. The bars here are solid,
+    /// so the page is shown as if it hadn't asked, between them.
+    static var configuration: WebPage.Configuration {
+        var configuration = WebPage.Configuration()
+        let script = """
+        (() => {
+          const fix = () => document.querySelectorAll('meta[name="viewport"]').forEach(meta => {
+            const content = meta.getAttribute('content') || '';
+            const fixed = content.replace(/,?\\s*viewport-fit\\s*=\\s*cover/gi, '');
+            if (fixed !== content) meta.setAttribute('content', fixed);
+          });
+          fix();
+          new MutationObserver(fix).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['content'] });
+        })();
+        """
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        return configuration
+    }
 
     /// Shown when the server stops while you're looking at it.
     private var stoppedBar: some View {
