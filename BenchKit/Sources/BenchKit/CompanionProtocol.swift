@@ -899,6 +899,9 @@ public enum ClientMessage: Codable, Sendable {
     case browseFolder(path: String?)
     /// Add this folder on the Mac as a project. Answered with `projectAdded`.
     case addProject(path: String)
+    /// A step of a preview's tunnel stream (see `TunnelMux`). Only to a
+    /// Mac that offers the previews feature.
+    case tunnel(TunnelFrame)
 }
 
 /// Mac to phone.
@@ -991,6 +994,9 @@ public enum ServerMessage: Codable, Sendable {
     /// The answer to `addProject`: the project, new or already there, or
     /// `problem` says why not.
     case projectAdded(path: String, projectID: UUID?, problem: String?)
+    /// A step of a preview's tunnel stream (see `TunnelMux`). Only to
+    /// clients that asked for the previews feature.
+    case tunnel(TunnelFrame)
 }
 
 /// A past conversation, as Bench's Past Sessions popover lists it.

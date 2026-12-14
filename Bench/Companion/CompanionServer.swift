@@ -807,6 +807,10 @@ final class CompanionServer {
             case .notAFolder:
                 send(.projectAdded(path: full, projectID: nil, problem: "There's no folder at \(full) on this Mac."), to: client)
             }
+        case .tunnel:
+            // Previews' streams. This Mac doesn't offer the previews
+            // feature yet, so no client sends them.
+            break
         case .removeProject(let id):
             guard client.isAuthorized, snapshots.store.project(id)?.isWorktree == false else { return }
             snapshots.store.removeProject(id)

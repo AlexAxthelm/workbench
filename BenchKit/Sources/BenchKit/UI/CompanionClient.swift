@@ -1132,6 +1132,9 @@ public final class CompanionClient {
             addedProject = (path, projectID, problem)
         case .fileSaved(let projectID, let path, let problem):
             onFileSaved?(projectID, path, problem)
+        case .tunnel:
+            // Previews' streams. Nothing on this side asks for them yet.
+            break
         case .problem(let text):
             lastProblem = text
         case .theme(let colors):
