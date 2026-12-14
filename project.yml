@@ -348,8 +348,8 @@ targets:
         CODE_SIGN_ENTITLEMENTS: BenchPhone/BenchPhone.entitlements
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         PRODUCT_NAME: Bench
-        MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: 96
+        MARKETING_VERSION: "1.3.1"
+        CURRENT_PROJECT_VERSION: 97
         SWIFT_VERSION: 6.0
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
@@ -394,8 +394,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(BENCH_BUNDLE_PREFIX).BenchPhone.notifications
         PRODUCT_NAME: BenchPhoneNotifications
         CODE_SIGN_ENTITLEMENTS: BenchPhoneNotifications/BenchPhoneNotifications.entitlements
-        MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: 96
+        MARKETING_VERSION: "1.3.1"
+        CURRENT_PROJECT_VERSION: 97
         SWIFT_VERSION: 6.0
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -425,8 +425,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(BENCH_BUNDLE_PREFIX).BenchPhone.widgets
         PRODUCT_NAME: BenchPhoneWidgets
         CODE_SIGN_ENTITLEMENTS: BenchPhoneWidgets/BenchPhoneWidgets.entitlements
-        MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: 96
+        MARKETING_VERSION: "1.3.1"
+        CURRENT_PROJECT_VERSION: 97
         SWIFT_VERSION: 6.0
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
