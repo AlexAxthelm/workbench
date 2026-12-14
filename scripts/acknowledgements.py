@@ -43,6 +43,7 @@ items = [
     ("glslang", "BSD and others", "https://github.com/KhronosGroup/glslang", find("N-V-__8AABzkUgIS*/LICENSE.txt")),
     ("Highway", "Apache 2.0 or BSD 3-Clause", "https://github.com/google/highway", find("N-V-__8AAGmZhABb*/LICENSE-BSD3")),
     ("JetBrains Mono", "SIL Open Font License 1.1", "https://www.jetbrains.com/lp/mono/", find("N-V-__8AAIC5lw*/OFL.txt")),
+    ("MingCute", "Apache 2.0", "https://www.mingcute.com", os.path.join(root, "scripts", "licenses", "MingCute-LICENSE.txt")),
     ("libpng", "libpng License", "http://www.libpng.org/pub/png/libpng.html", find("N-V-__8AAJrvXQ*/LICENSE")),
     ("libxev", "MIT", "https://github.com/mitchellh/libxev", find("libxev-*/LICENSE")),
     ("Nerd Fonts Symbols", "MIT and SIL Open Font License 1.1", "https://www.nerdfonts.com", find("N-V-__8AAMVLT*/LICENSE")),

@@ -9,7 +9,7 @@ let package = Package(
         .library(name: "BenchKit", targets: ["BenchKit"]),
     ],
     targets: [
-        .target(name: "BenchKit", resources: [.copy("Resources/IconPreviews")]),
+        .target(name: "BenchKit", resources: [.copy("Resources/IconPreviews"), .process("Resources/MingCute.xcassets")]),
         // Recorded sessions and the results expected from them are read
         // from the source folder (see Golden.swift), not bundled.
         .testTarget(name: "BenchKitTests", dependencies: ["BenchKit"], exclude: ["Fixtures", "Goldens"]),
