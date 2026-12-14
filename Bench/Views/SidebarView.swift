@@ -47,7 +47,7 @@ struct SidebarView: View {
                     .fill(Theme.accent.opacity(0.08))
                     .strokeBorder(Theme.accent.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
                     .overlay(alignment: .bottom) {
-                        Label("Drop to add a project", systemImage: "folder.badge.plus")
+                        Label("Drop to add a project", benchSymbol: "folder.badge.plus")
                             .font(.ui(size: 12, weight: .medium))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
@@ -470,14 +470,14 @@ private struct MergedWorktreesLine: View {
 
     var body: some View {
         HStack(spacing: compact ? 8 : 10) {
-            Image(systemName: "checkmark.circle.fill")
+            Image(benchSymbol: "checkmark.circle.fill")
                 .font(.ui(size: 11, weight: .medium))
                 .foregroundStyle(Theme.Status.merged)
                 .frame(width: 20, height: compact ? 16 : 18)
             HStack(spacing: 4) {
                 Text("\(worktrees.count) merged")
                     .rolls(with: worktrees.count)
-                Image(systemName: "chevron.right")
+                Image(benchSymbol: "chevron.right")
                     .font(.ui(size: 8, weight: .semibold))
                     .rotationEffect(.degrees(isFolded ? 0 : 90))
             }
@@ -526,7 +526,7 @@ struct SectionTitle: View {
     var body: some View {
         HStack(spacing: 5) {
             if let symbol {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.ui(size: 8.5, weight: .semibold))
                     .rotationEffect(.degrees(symbol == "pin.fill" ? 45 : 0))
             }
@@ -546,7 +546,7 @@ struct SectionTitle: View {
                 Button {
                     if let add { add() } else { ProjectPicker.present(store: store) }
                 } label: {
-                    Image(systemName: "plus")
+                    Image(benchSymbol: "plus")
                         .font(.ui(size: 11, weight: .semibold))
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
@@ -618,7 +618,7 @@ struct InactiveHeader: View {
             collapsed.toggle()
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "chevron.down")
+                Image(benchSymbol: "chevron.down")
                     .font(.ui(size: 8, weight: .bold))
                     .rotationEffect(.degrees(collapsed ? -90 : 0))
                     .frame(width: 10)
@@ -675,7 +675,7 @@ private struct GroupHeader: View {
         HStack(spacing: 0) {
             Button(action: toggle) {
                 HStack(spacing: 6) {
-                    Image(systemName: "chevron.down")
+                    Image(benchSymbol: "chevron.down")
                         .font(.ui(size: 8, weight: .bold))
                         .rotationEffect(.degrees(collapsed ? -90 : 0))
                         .frame(width: 10)
@@ -700,7 +700,7 @@ private struct GroupHeader: View {
                 Button {
                     ProjectPicker.present(store: store)
                 } label: {
-                    Image(systemName: "plus")
+                    Image(benchSymbol: "plus")
                         .font(.ui(size: 11, weight: .semibold))
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
@@ -777,7 +777,7 @@ private struct NewGroupButton: View {
             GroupNamePrompt.ask(title: "New Group", confirm: "Create") { store.createGroup(named: $0) }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "plus")
+                Image(benchSymbol: "plus")
                     .font(.ui(size: 9, weight: .semibold))
                     .frame(width: 10)
                 Text("New Group")
@@ -1281,7 +1281,7 @@ struct RowStatusLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             if let symbol {
-                Image(systemName: symbol.name)
+                Image(benchSymbol: symbol.name)
                     .font(.ui(size: 9, weight: .semibold))
                     .foregroundStyle(symbol.color)
             }

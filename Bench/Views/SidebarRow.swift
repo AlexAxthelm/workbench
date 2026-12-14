@@ -139,7 +139,7 @@ struct NewAgentButton: View {
         let shape = Capsule(style: .continuous)
         Button(action: action) {
             HStack(spacing: 3) {
-                Image(systemName: "plus")
+                Image(benchSymbol: "plus")
                     .font(.ui(size: 9.5, weight: .bold))
                 if isRowHovering {
                     Text("Agent")
@@ -356,7 +356,7 @@ struct SidebarRowBody: View {
     @ViewBuilder
     private var icon: some View {
         if model.isWorktree {
-            Image(systemName: "arrow.triangle.branch")
+            Image(benchSymbol: "arrow.triangle.branch")
                 .font(.ui(size: 12, weight: .medium))
                 .foregroundStyle(.secondary)
                 .frame(width: 20, height: 20)
@@ -386,7 +386,7 @@ struct SidebarRowBody: View {
                 .layoutPriority(model.macName == nil && ticket == nil ? 0 : 1)
                 .help(model.nameHelp ?? model.name)
             if model.notifiesPhone {
-                Image(systemName: "bell.fill")
+                Image(benchSymbol: "bell.fill")
                     .font(.ui(size: 9, weight: .semibold))
                     .foregroundStyle(Theme.Status.attention)
                     .help("Sending notifications to your iPhone")
@@ -480,7 +480,7 @@ struct SidebarRowBody: View {
             switch notice {
             case .stoppedByRestart:
                 HStack(spacing: 4) {
-                    Image(systemName: "arrow.clockwise.circle.fill")
+                    Image(benchSymbol: "arrow.clockwise.circle.fill")
                         .font(.ui(size: 9, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                     Text("Stopped by the restart")
@@ -598,7 +598,7 @@ private struct EditedFromLine: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "arrow.turn.down.right")
+            Image(benchSymbol: "arrow.turn.down.right")
                 .font(.ui(size: 9, weight: .semibold))
                 .foregroundStyle(from.isLive ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
             Text(from.isLive ? "Editing from \(from.name)" : "Edited from \(from.name)")

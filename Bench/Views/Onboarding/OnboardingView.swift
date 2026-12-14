@@ -442,7 +442,7 @@ private struct WelcomeStep: View {
 
         var body: some View {
             HStack(spacing: 7) {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.ui(size: 11, weight: .semibold))
                     .foregroundStyle(Brand.ember)
                 Text(text)
@@ -571,12 +571,12 @@ private struct SetupStep: View {
                 case .checking:
                     ProgressView().controlSize(.small)
                 case .ok:
-                    Label("Ready", systemImage: "checkmark.circle.fill")
+                    Label("Ready", benchSymbol: "checkmark.circle.fill")
                         .labelStyle(.titleAndIcon)
                         .foregroundStyle(Theme.Status.done)
                         .transition(.scale.combined(with: .opacity))
                 case .missing:
-                    Label("Needed", systemImage: "exclamationmark.circle.fill")
+                    Label("Needed", benchSymbol: "exclamationmark.circle.fill")
                         .foregroundStyle(Theme.Status.failed)
                 case .skipped:
                     Text("Optional")
@@ -601,7 +601,7 @@ private struct SetupStep: View {
             Panel(palette: palette) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 12) {
-                        Image(systemName: symbol)
+                        Image(benchSymbol: symbol)
                             .font(.ui(size: 15, weight: .semibold))
                             .foregroundStyle(palette.accent)
                             .frame(width: 34, height: 34)
@@ -659,7 +659,7 @@ private struct SetupStep: View {
         var body: some View {
             Panel(palette: palette) {
                 HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: symbol)
+                    Image(benchSymbol: symbol)
                         .font(.ui(size: 14, weight: .semibold))
                         .foregroundStyle(tint)
                         .frame(width: 30, height: 30)
@@ -774,7 +774,7 @@ private struct StyleStep: View {
                             Chip("Default", tint: palette.inkMuted)
                         }
                         Spacer()
-                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        Image(benchSymbol: selected ? "checkmark.circle.fill" : "circle")
                             .font(.ui(size: 17))
                             .foregroundStyle(selected ? palette.accent : palette.inkMuted.opacity(0.5))
                     }
@@ -838,7 +838,7 @@ private struct ChatPreview: View {
                 .foregroundStyle(palette.ink.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
-                Image(systemName: "pencil").font(.ui(size: 8, weight: .bold))
+                Image(benchSymbol: "pencil").font(.ui(size: 8, weight: .bold))
                 Text("ShoppingList.swift").font(.ui(size: 9, weight: .medium, design: .monospaced))
                 Text("+24").font(.ui(size: 9, weight: .semibold)).foregroundStyle(StepColors.added)
                 Spacer()
@@ -850,7 +850,7 @@ private struct ChatPreview: View {
             HStack {
                 Text("Message \(agentName)").font(.ui(size: 9)).foregroundStyle(palette.inkMuted)
                 Spacer()
-                Image(systemName: "arrow.up.circle.fill").font(.ui(size: 12)).foregroundStyle(palette.accent)
+                Image(benchSymbol: "arrow.up.circle.fill").font(.ui(size: 12)).foregroundStyle(palette.accent)
             }
             .padding(.horizontal, 9)
             .frame(height: 24)
@@ -1018,7 +1018,7 @@ private struct ProjectsStep: View {
     private var dropZone: some View {
         Button(action: choose) {
             HStack(spacing: 10) {
-                Image(systemName: "folder.badge.plus")
+                Image(benchSymbol: "folder.badge.plus")
                     .font(.ui(size: 16, weight: .medium))
                     .foregroundStyle(palette.accent)
                 Text(isTargeted ? "Drop to add" : "Drop folders here, or choose them…")
@@ -1100,7 +1100,7 @@ private struct SuggestionRow: View {
                 Text(suggestion.lastUsed, format: .relative(presentation: .named))
                     .font(.ui(size: 11))
                     .foregroundStyle(palette.inkMuted)
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                Image(benchSymbol: isOn ? "checkmark.circle.fill" : "circle")
                     .font(.ui(size: 18))
                     .foregroundStyle(isOn ? palette.accent : palette.inkMuted.opacity(0.45))
                     .contentTransition(.symbolEffect(.replace))
@@ -1156,7 +1156,7 @@ private struct PhoneStep: View {
                         .foregroundStyle(palette.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                     Link(destination: Companion.appStoreURL) {
-                        Label("Get the iPhone app on the App Store", systemImage: "arrow.up.right.square")
+                        Label("Get the iPhone app on the App Store", benchSymbol: "arrow.up.right.square")
                             .font(.ui(size: 13, weight: .medium))
                     }
                     .tint(palette.accent)
@@ -1209,7 +1209,7 @@ private struct PhoneStep: View {
                 paths
                 if let error = companion.tailscaleError {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                        Label(error, benchSymbol: "exclamationmark.triangle.fill")
                             .font(.ui(size: 12))
                             .foregroundStyle(palette.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1260,7 +1260,7 @@ private struct PhoneStep: View {
 
     private func path(_ symbol: String, _ name: String, _ note: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.system(size: 11))
                 .foregroundStyle(palette.inkMuted)
                 .frame(width: 16)
@@ -1281,7 +1281,7 @@ private struct PhoneDrawing: View {
             Capsule().fill(.black).frame(width: 52, height: 15).frame(maxWidth: .infinity).padding(.top, 8)
             HStack(spacing: 6) {
                 RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous).fill(palette.accent.gradient).frame(width: 20, height: 20)
-                    .overlay(Image(systemName: "sparkle").font(.ui(size: 9, weight: .bold)).foregroundStyle(.white))
+                    .overlay(Image(benchSymbol: "sparkle").font(.ui(size: 9, weight: .bold)).foregroundStyle(.white))
                 Text("Recipes").font(.ui(size: 11, weight: .semibold))
             }
             .padding(.top, 6)
@@ -1298,7 +1298,7 @@ private struct PhoneDrawing: View {
                 .foregroundStyle(palette.ink.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
-                Label("\(agentName) wants to run", systemImage: "hand.raised.fill")
+                Label("\(agentName) wants to run", benchSymbol: "hand.raised.fill")
                     .font(.ui(size: 9, weight: .semibold))
                     .foregroundStyle(palette.waitingInk)
                 Text("swift test").font(.ui(size: 9, design: .monospaced))
@@ -1317,7 +1317,7 @@ private struct PhoneDrawing: View {
             HStack {
                 Text("Message \(agentName)").font(.ui(size: 9)).foregroundStyle(palette.inkMuted)
                 Spacer()
-                Image(systemName: "arrow.up.circle.fill").font(.ui(size: 13)).foregroundStyle(palette.accent)
+                Image(benchSymbol: "arrow.up.circle.fill").font(.ui(size: 13)).foregroundStyle(palette.accent)
             }
             .padding(.horizontal, 9)
             .frame(height: 26)
@@ -1349,7 +1349,7 @@ private struct DoneStep: View {
                 Circle().fill(Brand.glass).frame(width: 96, height: 96)
                     .overlay(Circle().strokeBorder(Brand.glassEdge))
                     .scaleEffect(checked ? 1 : 0.6)
-                Image(systemName: "checkmark")
+                Image(benchSymbol: "checkmark")
                     .font(.ui(size: 40, weight: .bold))
                     .foregroundStyle(Brand.moon)
                     .symbolEffect(.bounce, value: checked)

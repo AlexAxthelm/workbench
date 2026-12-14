@@ -196,6 +196,7 @@ public enum BenchSymbol {
     /// like the menu bar item.
     public static func nsImage(_ systemName: String, accessibilityDescription: String? = nil) -> NSImage? {
         if let asset = assetName(for: systemName), let image = Bundle.module.image(forResource: asset) {
+            image.isTemplate = true
             image.accessibilityDescription = accessibilityDescription
             return image
         }

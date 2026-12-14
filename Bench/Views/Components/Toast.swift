@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import SwiftUI
+import BenchKit
 
 /// Short, non-blocking notices shown centered at the top of the window
 /// (or over a modal sheet that triggers one). Call `Toasts.shared.show(...)`
@@ -329,7 +330,7 @@ private struct ToastCardView: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            Image(systemName: toast.symbol)
+            Image(benchSymbol: toast.symbol)
                 .font(.ui(size: 12, weight: .semibold))
                 .foregroundStyle(iconColor)
                 .frame(width: 24, height: 24)
@@ -351,7 +352,7 @@ private struct ToastCardView: View {
                 }
             }
 
-            Image(systemName: "xmark")
+            Image(benchSymbol: "xmark")
                 .font(.ui(size: 9, weight: .semibold))
                 .foregroundStyle(isHovering ? .primary : .tertiary)
                 .frame(width: 18, height: 18)

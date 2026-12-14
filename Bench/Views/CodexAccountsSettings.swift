@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import BenchKit
 
 // MARK: - Settings > Accounts: Codex
 
@@ -115,7 +116,7 @@ private struct CodexAccountRow: View {
                     Button("Remove from Workbench…", role: .destructive) { confirmRemove() }
                 }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(benchSymbol: "ellipsis.circle")
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -178,7 +179,7 @@ struct CodexSignInSheet: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(.separator))
             HStack {
                 if signedIn {
-                    Label("Signed in", systemImage: "checkmark.circle.fill")
+                    Label("Signed in", benchSymbol: "checkmark.circle.fill")
                         .foregroundStyle(Theme.Status.done)
                         .fontWeight(.semibold)
                 } else {
@@ -335,7 +336,7 @@ struct AddCodexAccountSheet: View {
             }
             HStack {
                 if let signedIn, sameAsExisting == nil {
-                    Label("Signed in as \(signedIn.email ?? "your account")", systemImage: "checkmark.circle.fill")
+                    Label("Signed in as \(signedIn.email ?? "your account")", benchSymbol: "checkmark.circle.fill")
                         .foregroundStyle(Theme.Status.done)
                         .fontWeight(.semibold)
                 } else if signedIn == nil {

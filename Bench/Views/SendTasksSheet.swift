@@ -101,7 +101,7 @@ struct SendTasksSheet: View {
 
         // What you asked. Changing it means Claude splits it again.
         HStack(spacing: 8) {
-            Image(systemName: "text.bubble")
+            Image(benchSymbol: "text.bubble")
                 .font(.ui(size: 11))
                 .foregroundStyle(.tertiary)
             Text(ToolWording.oneLine(model.message))
@@ -154,7 +154,7 @@ struct SendTasksSheet: View {
             Button {
                 model.addTask()
             } label: {
-                Label("Add a Task", systemImage: "plus")
+                Label("Add a Task", benchSymbol: "plus")
             }
             .buttonStyle(.pressable)
             .foregroundStyle(.secondary)
@@ -252,7 +252,7 @@ private struct TaskCard: View {
                         Text(verbatim: "Starts from \(ticket.identifier): \(ticket.title)")
                             .lineLimit(1)
                     } icon: {
-                        Image(systemName: "ticket")
+                        Image(benchSymbol: "ticket")
                     }
                     .font(.ui(size: 11))
                     .foregroundStyle(.secondary)
@@ -284,7 +284,7 @@ private struct TaskCard: View {
                         model.setProject(project.id, for: task.id)
                     } label: {
                         if project.id == task.projectID {
-                            Label(project.name, systemImage: "checkmark")
+                            Label(project.name, benchSymbol: "checkmark")
                         } else {
                             Text(project.name)
                         }
@@ -297,7 +297,7 @@ private struct TaskCard: View {
                         .font(.ui(size: Theme.TypeScale.ui, weight: .semibold))
                         .foregroundStyle(needsProject ? AnyShapeStyle(ActivityBackground.waiting) : AnyShapeStyle(.primary))
                         .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image(benchSymbol: "chevron.up.chevron.down")
                         .font(.ui(size: 8, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }
@@ -309,7 +309,7 @@ private struct TaskCard: View {
             .fixedSize()
             .help("Choose the project")
             Spacer(minLength: 8)
-            Image(systemName: "arrow.triangle.branch")
+            Image(benchSymbol: "arrow.triangle.branch")
                 .font(.ui(size: 10, weight: .medium))
                 .foregroundStyle(.tertiary)
             TextField("feat/my-change", text: $task.branch)
@@ -323,7 +323,7 @@ private struct TaskCard: View {
             Button {
                 model.remove(task.id)
             } label: {
-                Image(systemName: "xmark")
+                Image(benchSymbol: "xmark")
                     .font(.ui(size: 10, weight: .semibold))
                     .frame(width: 20, height: 20)
                     .contentShape(Rectangle())

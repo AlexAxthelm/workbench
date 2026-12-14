@@ -90,7 +90,7 @@ struct RemoteProjectView: View {
                 start(project)
             }
         } else {
-            ContentUnavailableView("Project Closed", systemImage: "folder",
+            ContentUnavailableView("Project Closed", benchSymbol: "folder",
                                    description: Text("It's no longer in Workbench's sidebar on \(macs.name(for: host))."))
         }
     }
@@ -178,13 +178,13 @@ struct RemoteProjectView: View {
                             Button {
                                 client?.stopShortcut(projectID: projectID, shortcutID: shortcut.id)
                             } label: {
-                                Label("Stop \(shortcut.name)", systemImage: "stop.fill")
+                                Label("Stop \(shortcut.name)", benchSymbol: "stop.fill")
                             }
                         } else {
                             Button {
                                 client?.runShortcut(projectID: projectID, shortcutID: shortcut.id)
                             } label: {
-                                Label(shortcut.name, systemImage: shortcut.symbol)
+                                Label(shortcut.name, benchSymbol: shortcut.symbol)
                             }
                         }
                     }
@@ -193,7 +193,7 @@ struct RemoteProjectView: View {
             Divider()
             Button("Past Sessions…") { showsHistory = true }
         } label: {
-            Image(systemName: "plus")
+            Image(benchSymbol: "plus")
                 .font(.ui(size: 12, weight: .medium))
         } primaryAction: {
             client?.newClaudeTab(projectID: projectID, prompt: nil)
@@ -264,7 +264,7 @@ private struct ConnectionStrip: View {
                     .lineLimit(2)
                     .help(problem ?? "")
             } else {
-                Image(systemName: "wifi.exclamationmark").foregroundStyle(.secondary)
+                Image(benchSymbol: "wifi.exclamationmark").foregroundStyle(.secondary)
                 Text(problem ?? "Not connected to \(name).")
                     .lineLimit(2)
                     .help(problem ?? "")

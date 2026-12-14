@@ -45,7 +45,7 @@ struct AcknowledgementsView: View {
                     withAnimation(.snappy(duration: 0.2)) { binding(for: entry.id).wrappedValue.toggle() }
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "chevron.right")
+                        Image(benchSymbol: "chevron.right")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .rotationEffect(.degrees(isOpen ? 90 : 0))

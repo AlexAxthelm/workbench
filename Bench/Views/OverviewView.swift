@@ -174,7 +174,7 @@ struct OverviewView: View {
             if LiveActivitySetting.isAvailable {
                 Spacer(minLength: 0)
                 Toggle(isOn: $showsLiveActivity) {
-                    Label("Live Activity", systemImage: "menubar.rectangle")
+                    Label("Live Activity", benchSymbol: "menubar.rectangle")
                 }
                 .toggleStyle(.button)
                 .controlSize(.small)
@@ -438,7 +438,7 @@ private struct OverviewCard: View {
                 .font(.ui(size: 12))
                 .onSubmit(sendReply)
             Button(action: sendReply) {
-                Image(systemName: "paperplane.fill")
+                Image(benchSymbol: "paperplane.fill")
             }
             .buttonStyle(.borderless)
             .disabled(reply.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -536,7 +536,7 @@ private struct StateLabel: View {
     var body: some View {
         HStack(spacing: 4) {
             if let symbol {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.ui(size: 10, weight: .bold))
             }
             Text(text)
@@ -561,7 +561,7 @@ struct OverviewRow: View {
         let working = items.filter { $0.activity == .working || $0.activity == .remoteWorking }.count
         let selected = store.showsOverview
         HStack(spacing: 10) {
-            Image(systemName: "square.grid.2x2")
+            Image(benchSymbol: "square.grid.2x2")
                 .font(.ui(size: 14, weight: .medium))
                 .frame(width: 28, height: 28)
             Text("Overview")

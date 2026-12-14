@@ -1,5 +1,6 @@
 import Observation
 import SwiftUI
+import BenchKit
 import WebKit
 
 /// Keeps one web page per browser tab, so switching tabs doesn't reload it
@@ -203,7 +204,7 @@ struct PreviewView: View {
 
     private func message(symbol: String, title: String, detail: String, @ViewBuilder action: () -> some View) -> some View {
         VStack(spacing: 8) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.system(size: 28, weight: .light))
                 .foregroundStyle(.tertiary)
                 .padding(.bottom, 4)
@@ -280,7 +281,7 @@ struct PreviewView: View {
                 // The site and its lock; a click turns it into the field.
                 HStack(spacing: 5) {
                     if let mark = securityMark {
-                        Image(systemName: mark.symbol)
+                        Image(benchSymbol: mark.symbol)
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(mark.warns ? AnyShapeStyle(.orange) : AnyShapeStyle(.tertiary))
                             .help(mark.help)
@@ -343,7 +344,7 @@ struct PreviewView: View {
 
     private func button(_ symbol: String, help: String, disabled: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.ui(size: 12, weight: .medium))
                 .frame(width: 24, height: 22)
                 .contentShape(Rectangle())

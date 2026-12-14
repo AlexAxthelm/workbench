@@ -153,7 +153,7 @@ private struct SoundPicker: View {
             Button {
                 Chime.preview(sound)
             } label: {
-                Image(systemName: "speaker.wave.2")
+                Image(benchSymbol: "speaker.wave.2")
             }
             .help("Play")
             .accessibilityLabel("Play \(sound.title)")
@@ -279,11 +279,11 @@ private struct ChatTextSettings: View {
                         Button("Reset") { typography.resetSize() }
                     }
                     ControlGroup {
-                        Button { typography.zoomOut() } label: { Image(systemName: "textformat.size.smaller") }
+                        Button { typography.zoomOut() } label: { Image(benchSymbol: "textformat.size.smaller") }
                             .disabled(!typography.canZoomOut)
                             .help("Smaller")
                             .accessibilityLabel("Smaller text")
-                        Button { typography.zoomIn() } label: { Image(systemName: "textformat.size.larger") }
+                        Button { typography.zoomIn() } label: { Image(benchSymbol: "textformat.size.larger") }
                             .disabled(!typography.canZoomIn)
                             .help("Bigger")
                             .accessibilityLabel("Bigger text")
@@ -417,8 +417,8 @@ private struct AppearancePreview: View {
                 .animation(.easeInOut(duration: 0.2), value: identity)
             if builtIn {
                 Picker("Preview", selection: Binding(get: { dark }, set: { value in withAnimation(Theme.Motion.state) { showsDark = value } })) {
-                    Label("Light", systemImage: "sun.max").tag(false)
-                    Label("Dark", systemImage: "moon").tag(true)
+                    Label("Light", benchSymbol: "sun.max").tag(false)
+                    Label("Dark", benchSymbol: "moon").tag(true)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -513,7 +513,7 @@ private struct PreviewProjectRow: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.ui(size: 10, weight: .medium))
                 .frame(width: 14)
                 .foregroundStyle(isWorking ? colors.working : colors.chat.inkMuted)

@@ -434,7 +434,7 @@ private struct ChatBody: View {
                     .strokeBorder(palette.accent, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
                     .background(palette.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
                     .overlay {
-                        Label(dropTargeted.label, systemImage: dropTargeted.symbol)
+                        Label(dropTargeted.label, benchSymbol: dropTargeted.symbol)
                             .font(.ui(size: 14, weight: .semibold))
                             .foregroundStyle(palette.accent)
                     }
@@ -780,7 +780,7 @@ struct ChatChecklistBar: View {
                             .fades(with: items.current?.label)
                         Spacer(minLength: 6)
                         if let running = agents?.filter(\.isRunning).count, running > 0 {
-                            Label("\(running)", systemImage: "person.2")
+                            Label("\(running)", benchSymbol: "person.2")
                                 .font(type.text(11, weight: .medium))
                                 .foregroundStyle(palette.inkMuted)
                                 .help(running == 1 ? "1 agent working" : "\(running) agents working")
@@ -789,7 +789,7 @@ struct ChatChecklistBar: View {
                             .monospacedDigit()
                             .foregroundStyle(palette.inkMuted)
                             .rolls(with: [items.doneCount, items.count])
-                        Image(systemName: "chevron.up")
+                        Image(benchSymbol: "chevron.up")
                             .font(.system(size: 10 * type.scale, weight: .semibold))
                             .foregroundStyle(palette.inkMuted)
                             .rotationEffect(.degrees(expanded ? 180 : 0))
@@ -838,7 +838,7 @@ struct ChatAgentsBar: View {
             } label: {
                 HStack(spacing: 8) {
                     if running.isEmpty {
-                        Image(systemName: "checkmark").font(.system(size: 11 * type.scale, weight: .semibold)).foregroundStyle(StepColors.added)
+                        Image(benchSymbol: "checkmark").font(.system(size: 11 * type.scale, weight: .semibold)).foregroundStyle(StepColors.added)
                     } else {
                         ProgressView().controlSize(.mini)
                     }
@@ -856,7 +856,7 @@ struct ChatAgentsBar: View {
                             .contentTransition(.opacity)
                     }
                     Spacer(minLength: 6)
-                    Image(systemName: "chevron.up")
+                    Image(benchSymbol: "chevron.up")
                         .font(.system(size: 10 * type.scale, weight: .semibold))
                         .foregroundStyle(palette.inkMuted)
                         .rotationEffect(.degrees(expanded ? 180 : 0))
@@ -898,7 +898,7 @@ private struct LiveRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.done)
+            Image(benchSymbol: "checkmark.circle.fill").foregroundStyle(palette.done)
             Text(isDone ? label : lastLabel)
                 .foregroundStyle(palette.inkMuted)
         }
@@ -974,7 +974,7 @@ private struct ComposerStatus: View {
                 Button(action: interrupt) {
                     Group {
                         if hasDraft {
-                            Label("Stop", systemImage: "stop.fill")
+                            Label("Stop", benchSymbol: "stop.fill")
                         } else {
                             Text("esc")
                         }
@@ -1058,7 +1058,7 @@ private struct PermissionDock: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: style.radius ?? ChatTypography.dockRadius, style: .continuous)
         HStack(spacing: 12) {
-            Image(systemName: "checkmark.shield")
+            Image(benchSymbol: "checkmark.shield")
                 .font(.system(size: 17 * ChatTypography.shared.scale))
                 .foregroundStyle(palette.waiting)
             VStack(alignment: .leading, spacing: 3) {
@@ -1567,7 +1567,7 @@ private struct Composer: View {
         // An arrow that sends, and a square that stops while Claude works
         // and there's nothing to send.
         return Button(action: { if showsStop { interrupt?() } else { submit() } }) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.ui(size: showsStop ? 10 : 12, weight: .bold))
                 .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(ink)
@@ -1631,7 +1631,7 @@ private struct Composer: View {
                 } else if isSideQuestion {
                     // Stands for the `/btw` you typed.
                     HStack(spacing: 4) {
-                        Image(systemName: "bubble.left.and.text.bubble.right")
+                        Image(benchSymbol: "bubble.left.and.text.bubble.right")
                             .font(.ui(size: 11, weight: .semibold))
                         Text("btw")
                             .font(ChatStyle.input.weight(.semibold))
@@ -1720,7 +1720,7 @@ private struct Composer: View {
             }
             HStack(spacing: 8) {
                 Button(action: attach) {
-                    Image(systemName: "paperclip")
+                    Image(benchSymbol: "paperclip")
                         .font(.ui(size: 13))
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
@@ -1742,14 +1742,14 @@ private struct Composer: View {
                 if isShellCommand {
                     // As in Claude Code's own prompt: `! make test` runs
                     // in the shell, and Claude sees what it printed.
-                    Label("Runs in the shell. \(session.agentTitle) sees what it prints.", systemImage: "terminal")
+                    Label("Runs in the shell. \(session.agentTitle) sees what it prints.", benchSymbol: "terminal")
                         .font(.ui(size: 11))
                         .foregroundStyle(shellTint)
                         .lineLimit(1)
                         .padding(.leading, 4)
                         .transition(.opacity)
                 } else if isSideQuestion {
-                    Label("\(session.agentTitle) answers on the side. It isn't added to the conversation.", systemImage: "arrow.turn.down.right")
+                    Label("\(session.agentTitle) answers on the side. It isn't added to the conversation.", benchSymbol: "arrow.turn.down.right")
                         .font(.ui(size: 11))
                         .foregroundStyle(palette.accent)
                         .lineLimit(1)
@@ -2263,7 +2263,7 @@ private struct AttachmentThumbnail: View {
                     .resizable()
                     .aspectRatio(contentMode: .fill)
             } else {
-                Image(systemName: "photo")
+                Image(benchSymbol: "photo")
                     .font(.ui(size: 18))
                     .foregroundStyle(palette.inkMuted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2275,7 +2275,7 @@ private struct AttachmentThumbnail: View {
         .overlay(shape.strokeBorder(palette.hairline))
         .overlay(alignment: .topTrailing) {
             Button(action: remove) {
-                Image(systemName: "xmark")
+                Image(benchSymbol: "xmark")
                     .font(.ui(size: 8, weight: .bold))
                     .foregroundStyle(palette.ink)
                     .frame(width: 18, height: 18)
@@ -2305,13 +2305,13 @@ private struct QuickCommandMenu: View {
     var body: some View {
         Menu {
             ForEach(session.agentCatalog.quickCommands) { command in
-                Button(command.title, systemImage: command.symbol) {
+                Button(command.title, benchSymbol: command.symbol) {
                     if command.confirmation != nil { confirming = command } else { run(command) }
                 }
                 .help(command.help)
             }
         } label: {
-            Image(systemName: "slash.circle")
+            Image(benchSymbol: "slash.circle")
                 .font(.ui(size: 13))
                 .frame(width: 24, height: 24)
                 .contentShape(Rectangle())
@@ -2355,7 +2355,7 @@ private struct ModelPill: View {
         Button(action: open) {
             HStack(spacing: 3) {
                 if costly {
-                    Image(systemName: "flame.fill")
+                    Image(benchSymbol: "flame.fill")
                         .font(.ui(size: 9, weight: .semibold))
                         .transition(.opacity)
                 }
@@ -2369,7 +2369,7 @@ private struct ModelPill: View {
                         .scaleEffect(0.7)
                         .frame(width: 8, height: 8)
                 } else {
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image(benchSymbol: "chevron.up.chevron.down")
                         .font(.ui(size: 8, weight: .semibold))
                 }
             }
@@ -2436,7 +2436,7 @@ private struct ModePill: View {
                         Text(option.name)
                         Text(option.detail)
                     } icon: {
-                        Image(systemName: option.symbol)
+                        Image(benchSymbol: option.symbol)
                     }
                     .tag(option)
                 }
@@ -2445,7 +2445,7 @@ private struct ModePill: View {
             .labelsHidden()
         } label: {
             HStack(spacing: 3) {
-                Image(systemName: shown.symbol)
+                Image(benchSymbol: shown.symbol)
                     .font(.ui(size: 9, weight: .semibold))
                 Text(shown.name)
                     .font(.ui(size: 11, weight: .medium))
@@ -2457,7 +2457,7 @@ private struct ModePill: View {
                         .scaleEffect(0.7)
                         .frame(width: 8, height: 8)
                 } else {
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image(benchSymbol: "chevron.up.chevron.down")
                         .font(.ui(size: 8, weight: .semibold))
                 }
             }
@@ -2504,7 +2504,7 @@ private struct ProfilePill: View {
             clicked()
         } label: {
             HStack(spacing: 3) {
-                Image(systemName: "shield")
+                Image(benchSymbol: "shield")
                     .font(.ui(size: 9, weight: .semibold))
                 Text(permissions.profile ?? "Permissions")
                     .font(.ui(size: 11, weight: .medium))
@@ -2516,7 +2516,7 @@ private struct ProfilePill: View {
                         .scaleEffect(0.7)
                         .frame(width: 8, height: 8)
                 } else {
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image(benchSymbol: "chevron.up.chevron.down")
                         .font(.ui(size: 8, weight: .semibold))
                 }
             }
@@ -2550,7 +2550,7 @@ private struct PermissionList: View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 5) {
                 if picker.isConfirmation {
-                    Image(systemName: "exclamationmark.shield.fill")
+                    Image(benchSymbol: "exclamationmark.shield.fill")
                         .font(.ui(size: 11, weight: .semibold))
                         .foregroundStyle(palette.waiting)
                 }
@@ -2592,7 +2592,7 @@ private struct PermissionList: View {
                 .font(.ui(size: 13, weight: .semibold))
                 .foregroundStyle(palette.ink)
             if current {
-                Image(systemName: "checkmark")
+                Image(benchSymbol: "checkmark")
                     .font(.ui(size: 10, weight: .bold))
                     .foregroundStyle(palette.accent)
             }
@@ -2716,13 +2716,13 @@ private struct ModelPicker: View {
                             .font(.ui(size: 13, weight: .semibold))
                             .foregroundStyle(palette.ink)
                         if choice.isEconomy {
-                            Image(systemName: "leaf.fill")
+                            Image(benchSymbol: "leaf.fill")
                                 .font(.ui(size: 10, weight: .semibold))
                                 .foregroundStyle(palette.done)
                                 .accessibilityHidden(true)
                         }
                         if isCurrent {
-                            Image(systemName: "checkmark")
+                            Image(benchSymbol: "checkmark")
                                 .font(.ui(size: 10, weight: .bold))
                                 .foregroundStyle(palette.accent)
                         }
@@ -2733,7 +2733,7 @@ private struct ModelPicker: View {
                         .foregroundStyle(palette.inkMuted)
                         .lineLimit(1)
                     if choice.usesLimitsFaster {
-                        Label(ModelChoice.usesLimitsFasterNote, systemImage: "flame.fill")
+                        Label(ModelChoice.usesLimitsFasterNote, benchSymbol: "flame.fill")
                             .font(.ui(size: 11, weight: .medium))
                             .foregroundStyle(ModelChoice.costlyColor)
                             .lineLimit(1)
@@ -2984,7 +2984,7 @@ private struct FileSuggestions: View {
             ForEach(Array(mentions.enumerated()), id: \.element.id) { index, mention in
                 Button { pick(mention) } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: mention.isDirectory ? "folder" : FileIcon.symbol(for: mention.name))
+                        Image(benchSymbol: mention.isDirectory ? "folder" : FileIcon.symbol(for: mention.name))
                             .font(.ui(size: 12))
                             .foregroundStyle(palette.inkMuted)
                             .frame(width: 16)

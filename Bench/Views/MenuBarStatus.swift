@@ -75,7 +75,7 @@ final class MenuBarItem: NSObject, NSPopoverDelegate {
         }
         guard status != shown, let button = item.button else { return }
         shown = status
-        button.image = NSImage(systemSymbolName: status.symbol, accessibilityDescription: nil)
+        button.image = BenchSymbol.nsImage(status.symbol)
         button.title = status.title
         button.setAccessibilityLabel(status.spoken)
     }

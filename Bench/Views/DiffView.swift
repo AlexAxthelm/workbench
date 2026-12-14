@@ -79,7 +79,7 @@ struct DiffView: View {
             }
             if !change.isImage {
                 Toggle(isOn: $wraps) {
-                    Image(systemName: "text.word.spacing")
+                    Image(benchSymbol: "text.word.spacing")
                 }
                 .toggleStyle(.button)
                 .buttonStyle(.borderless)
@@ -97,7 +97,7 @@ struct DiffView: View {
                 Button {
                     NSWorkspace.shared.activateFileViewerSelecting([project.url.appendingPathComponent(change.path)])
                 } label: {
-                    Image(systemName: "folder")
+                    Image(benchSymbol: "folder")
                 }
                 .buttonStyle(.borderless)
                 .help("Show in Finder")
@@ -105,7 +105,7 @@ struct DiffView: View {
             Button {
                 NSWorkspace.shared.open(project.url.appendingPathComponent(change.path))
             } label: {
-                Image(systemName: "arrow.up.forward.app")
+                Image(benchSymbol: "arrow.up.forward.app")
             }
             .buttonStyle(.borderless)
             .help("Open in default app")
@@ -140,7 +140,7 @@ struct DiffView: View {
                 reviews.clear(project.id)
             } label: {
                 Label(comments.count == 1 ? "Send Comment to \(agentName)" : "Send \(comments.count) Comments to \(agentName)",
-                      systemImage: "paperplane.fill")
+                      benchSymbol: "paperplane.fill")
             }
             .buttonStyle(.prominent)
             .controlSize(.small)
@@ -319,7 +319,7 @@ private struct CommentCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "text.bubble.fill")
+            Image(benchSymbol: "text.bubble.fill")
                 .foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 2) {
                 if showsLocation {
@@ -332,7 +332,7 @@ private struct CommentCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Button(action: delete) {
-                Image(systemName: "trash")
+                Image(benchSymbol: "trash")
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)

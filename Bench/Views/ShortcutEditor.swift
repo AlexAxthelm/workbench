@@ -1,4 +1,5 @@
 import SwiftUI
+import BenchKit
 
 struct ShortcutRow: View {
     let shortcut: TabShortcut
@@ -6,7 +7,7 @@ struct ShortcutRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: shortcut.symbol)
+            Image(benchSymbol: shortcut.symbol)
                 .frame(width: 18)
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 1) {
@@ -48,7 +49,7 @@ struct ShortcutEditor: View {
                     .font(.system(.body, design: .monospaced))
                 Picker("Icon", selection: $shortcut.symbol) {
                     ForEach(TabShortcut.symbols, id: \.self) { symbol in
-                        Label(symbol, systemImage: symbol).labelStyle(.iconOnly).tag(symbol)
+                        Label(symbol, benchSymbol: symbol).labelStyle(.iconOnly).tag(symbol)
                     }
                 }
                 Picker("Projects", selection: $shortcut.projectID) {
@@ -97,7 +98,7 @@ struct ClaudeActionRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: action.symbol)
+            Image(benchSymbol: action.symbol)
                 .frame(width: 18)
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 1) {
@@ -140,7 +141,7 @@ struct ClaudeActionEditor: View {
                 TextField("Name", text: $action.name, prompt: Text("Rebase"))
                 Picker("Icon", selection: $action.symbol) {
                     ForEach(ClaudeAction.symbols, id: \.self) { symbol in
-                        Label(symbol, systemImage: symbol).labelStyle(.iconOnly).tag(symbol)
+                        Label(symbol, benchSymbol: symbol).labelStyle(.iconOnly).tag(symbol)
                     }
                 }
                 LabeledContent("Message") {

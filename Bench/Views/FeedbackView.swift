@@ -125,7 +125,7 @@ struct FeedbackView: View {
                     }
                 }
                 if screenshots.count < FeedbackScreenshot.maxCount {
-                    Button("Add Screenshot…", systemImage: "paperclip", action: pickScreenshots)
+                    Button("Add Screenshot…", benchSymbol: "paperclip", action: pickScreenshots)
                 }
             }
             Text("Add up to \(FeedbackScreenshot.maxCount) by choosing, dragging, or pasting. Check they don't show anything private, like code or names.")
@@ -178,7 +178,7 @@ struct FeedbackView: View {
 
     private var thanks: some View {
         VStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
+            Image(benchSymbol: "checkmark.circle.fill")
                 .font(.ui(size: 34))
                 .foregroundStyle(Theme.accent)
             Text("Thanks for the feedback")
@@ -234,7 +234,7 @@ private struct ScreenshotThumbnail: View {
             if let thumbnail = screenshot.thumbnail {
                 Image(nsImage: thumbnail).resizable().aspectRatio(contentMode: .fill)
             } else {
-                Image(systemName: "photo").foregroundStyle(.secondary)
+                Image(benchSymbol: "photo").foregroundStyle(.secondary)
             }
         }
         .frame(width: 56, height: 56)
@@ -242,7 +242,7 @@ private struct ScreenshotThumbnail: View {
         .overlay(shape.strokeBorder(Color.primary.opacity(0.12)))
         .overlay(alignment: .topTrailing) {
             Button(action: remove) {
-                Image(systemName: "xmark.circle.fill")
+                Image(benchSymbol: "xmark.circle.fill")
                     .font(.ui(size: 16))
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(Color.primary, Color(nsColor: .windowBackgroundColor))

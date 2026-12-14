@@ -56,7 +56,7 @@ struct SimulatorsCard: View {
         let age = simulator.age(at: now)
         let stopping = watch.shuttingDown.contains(simulator.id)
         return HStack(alignment: .center, spacing: 10) {
-            Image(systemName: simulator.kind.symbol)
+            Image(benchSymbol: simulator.kind.symbol)
                 .font(.ui(size: 15))
                 .foregroundStyle(age.color)
                 .frame(width: 18)

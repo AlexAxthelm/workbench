@@ -160,7 +160,7 @@ struct FocusRingPicker: View {
                         .overlay {
                             if choice == .system {
                                 // Marks the one swatch that isn't from the theme.
-                                Image(systemName: "apple.logo")
+                                Image(benchSymbol: "apple.logo")
                                     .font(.ui(size: 8, weight: .bold))
                                     .foregroundStyle(.white.opacity(0.9))
                             }

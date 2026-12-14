@@ -95,7 +95,7 @@ struct NewAgentSheet: View {
             HStack(spacing: 8) {
                 // Where the agent's copy of the repo will be.
                 Label(Worktrees.folder(forRepo: parent.url, branch: branch.isEmpty ? "branch" : branch).path.abbreviatingWithTilde,
-                      systemImage: "folder")
+                      benchSymbol: "folder")
                     .labelStyle(.titleAndIcon)
                     .font(.ui(size: 11))
                     .foregroundStyle(.tertiary)
@@ -222,7 +222,7 @@ struct NewAgentSheet: View {
 
             HStack(spacing: 14) {
                 Button(action: attach) {
-                    Image(systemName: "paperclip")
+                    Image(benchSymbol: "paperclip")
                         .font(.ui(size: 13))
                         .frame(width: 18, height: 18)
                         .contentShape(Rectangle())
@@ -264,7 +264,7 @@ struct NewAgentSheet: View {
             } label: {
                 HStack(spacing: 4) {
                     Text(agentName)
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image(benchSymbol: "chevron.up.chevron.down")
                         .font(.ui(size: 8, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }
@@ -342,7 +342,7 @@ struct NewAgentSheet: View {
                         Text(base.isEmpty ? "Default branch" : base)
                             .font(.ui(size: 12, design: .monospaced))
                             .lineLimit(1)
-                        Image(systemName: "chevron.up.chevron.down")
+                        Image(benchSymbol: "chevron.up.chevron.down")
                             .font(.ui(size: 8, weight: .semibold))
                             .foregroundStyle(.tertiary)
                     }
@@ -369,7 +369,7 @@ struct NewAgentSheet: View {
                         .truncationMode(.tail)
                         .opacity(showsSetup ? 0 : 1)
                     Spacer(minLength: 8)
-                    Image(systemName: "chevron.right")
+                    Image(benchSymbol: "chevron.right")
                         .font(.ui(size: 9, weight: .semibold))
                         .foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(showsSetup ? 90 : 0))
@@ -418,7 +418,7 @@ struct NewAgentSheet: View {
         HStack(spacing: 8) {
             Group {
                 if let symbol {
-                    Image(systemName: symbol)
+                    Image(benchSymbol: symbol)
                         .font(.ui(size: 11, weight: .medium))
                         .foregroundStyle(.tertiary)
                 } else {
@@ -448,12 +448,12 @@ struct NewAgentSheet: View {
                     Label {
                         Text(verbatim: ticket.identifier)
                     } icon: {
-                        Image(systemName: "ticket")
+                        Image(benchSymbol: "ticket")
                     }
                 }
                 .help(ticket.title)
                 Button(action: clearTicket) {
-                    Image(systemName: "xmark")
+                    Image(benchSymbol: "xmark")
                         .font(.ui(size: 9, weight: .semibold))
                         .padding(3)
                         .contentShape(Rectangle())
@@ -470,7 +470,7 @@ struct NewAgentSheet: View {
         } else {
             if issue == nil, LinearAccount.shared.isConnected {
                 Button { showsTickets = true } label: {
-                    Label("From Linear", systemImage: "ticket")
+                    Label("From Linear", benchSymbol: "ticket")
                 }
                 .buttonStyle(.plain)
                 .font(.ui(size: 12))
@@ -496,12 +496,12 @@ struct NewAgentSheet: View {
                         // Verbatim, or the number gets a thousands separator.
                         Text(verbatim: "Issue #\(issue.number)")
                     } icon: {
-                        Image(systemName: "smallcircle.filled.circle")
+                        Image(benchSymbol: "smallcircle.filled.circle")
                     }
                 }
                 .help(issue.title)
                 Button(action: clearIssue) {
-                    Image(systemName: "xmark")
+                    Image(benchSymbol: "xmark")
                         .font(.ui(size: 9, weight: .semibold))
                         .padding(3)
                         .contentShape(Rectangle())
@@ -517,7 +517,7 @@ struct NewAgentSheet: View {
             .transition(.opacity)
         } else if !issues.isEmpty {
             Button { showsIssues = true } label: {
-                Label("From Issue", systemImage: "smallcircle.filled.circle")
+                Label("From Issue", benchSymbol: "smallcircle.filled.circle")
             }
             .buttonStyle(.plain)
             .font(.ui(size: 12))
@@ -658,7 +658,7 @@ private struct PictureThumbnail: View {
                     .resizable()
                     .aspectRatio(contentMode: .fill)
             } else {
-                Image(systemName: "photo")
+                Image(benchSymbol: "photo")
                     .font(.ui(size: 16))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -670,7 +670,7 @@ private struct PictureThumbnail: View {
         .overlay(shape.strokeBorder(Color.primary.opacity(0.14)))
         .overlay(alignment: .topTrailing) {
             Button(action: remove) {
-                Image(systemName: "xmark")
+                Image(benchSymbol: "xmark")
                     .font(.ui(size: 8, weight: .bold))
                     .foregroundStyle(.primary)
                     .frame(width: 18, height: 18)

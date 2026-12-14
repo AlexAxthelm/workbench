@@ -322,7 +322,7 @@ struct ChangesList<FileMenu: View>: View {
                 .truncationMode(.middle)
                 .layoutPriority(1)
                 .help(snapshot.branch ?? "")
-            Image(systemName: "arrow.right")
+            Image(benchSymbol: "arrow.right")
                 .font(.ui(size: 8, weight: .semibold))
                 .foregroundStyle(.tertiary)
             BasePicker(current: snapshot.baseRef, shortName: shortBase, chosen: snapshot.chosenBase,
@@ -364,7 +364,7 @@ struct ChangesList<FileMenu: View>: View {
             Button { NSWorkspace.shared.open(pr.url) } label: {
                 HStack(spacing: 3) {
                     Text(verbatim: "#\(pr.number)").fontWeight(.medium)
-                    Image(systemName: "arrow.up.right").font(.ui(size: 8, weight: .semibold))
+                    Image(benchSymbol: "arrow.up.right").font(.ui(size: 8, weight: .semibold))
                 }
                 .contentShape(Rectangle())
             }
@@ -385,7 +385,7 @@ struct ChangesList<FileMenu: View>: View {
             Button(action: refresh) {
                 HStack(spacing: 4) {
                     if let ago { Text(ago) }
-                    Image(systemName: "arrow.clockwise")
+                    Image(benchSymbol: "arrow.clockwise")
                 }
                 .font(.ui(size: Theme.TypeScale.meta))
                 .foregroundStyle(.secondary)
@@ -428,7 +428,7 @@ struct ChangesList<FileMenu: View>: View {
         }
         return HStack(spacing: 4) {
             if let symbol {
-                Image(systemName: symbol.name)
+                Image(benchSymbol: symbol.name)
                     .font(.ui(size: 9, weight: .semibold))
                     .foregroundStyle(symbol.color)
             }
@@ -903,7 +903,7 @@ private struct ActionsGrid: View {
     private func button(_ item: ActionItem) -> some View {
         let isSuggested = item.id == suggested && !item.disabled
         let label = Button(action: item.perform) {
-            Label(item.title, systemImage: item.symbol)
+            Label(item.title, benchSymbol: item.symbol)
         }
         .disabled(item.disabled)
         .help(item.help)
@@ -970,7 +970,7 @@ private struct RowIcon: View {
     init(_ name: String, tint: Color? = nil) { self.name = name; self.tint = tint }
 
     var body: some View {
-        Image(systemName: name)
+        Image(benchSymbol: name)
             .font(.ui(size: 10.5))
             .foregroundStyle(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(.secondary))
             .frame(width: 15)
@@ -1014,7 +1014,7 @@ private struct FileRow: View {
                     // The column a folder's chevron takes.
                     Color.clear.frame(width: 10, height: 1)
                 }
-                Image(systemName: FileIcon.symbol(for: file.fileName))
+                Image(benchSymbol: FileIcon.symbol(for: file.fileName))
                     .font(.ui(size: 10))
                     .foregroundStyle(.secondary)
                     .frame(width: 14)
@@ -1074,13 +1074,13 @@ private struct FolderRow: View {
     var body: some View {
         Button(action: toggle) {
             HStack(spacing: 6) {
-                Image(systemName: "chevron.right")
+                Image(benchSymbol: "chevron.right")
                     .font(.ui(size: 8, weight: .bold))
                     .foregroundStyle(.secondary)
                     // At once, like the rows under it and the Files tree.
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     .frame(width: 10)
-                Image(systemName: "folder.fill")
+                Image(benchSymbol: "folder.fill")
                     .font(.ui(size: 10))
                     .foregroundStyle(Theme.accent.opacity(0.75))
                     .frame(width: 14)
@@ -1122,7 +1122,7 @@ private struct ListStyleToggle: View {
         Button {
             style = style == .list ? .tree : .list
         } label: {
-            Image(systemName: style == .list ? "list.bullet.indent" : "list.bullet")
+            Image(benchSymbol: style == .list ? "list.bullet.indent" : "list.bullet")
                 .font(.ui(size: 11))
                 .foregroundStyle(isHovering ? Color.primary : Color.secondary)
                 .frame(width: 20, height: 20)
@@ -1166,7 +1166,7 @@ private struct OtherProjectRow: View {
                 Text(other.files == 1 ? "1 file" : "\(other.files) files")
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-                Image(systemName: "arrow.right")
+                Image(benchSymbol: "arrow.right")
                     .font(.ui(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .opacity(isHovering ? 1 : 0.5)
@@ -1193,7 +1193,7 @@ private struct RowAction: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.ui(size: 10))
                 .frame(width: 18, height: 16)
                 .background(RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)
@@ -1330,20 +1330,20 @@ private struct BasePicker: View {
                 Button {
                     choose(nil)
                 } label: {
-                    if chosen == nil { Label("Default branch", systemImage: "checkmark") } else { Text("Default branch") }
+                    if chosen == nil { Label("Default branch", benchSymbol: "checkmark") } else { Text("Default branch") }
                 }
                 Divider()
                 ForEach(branches.prefix(40), id: \.self) { branch in
                     Button {
                         choose(branch)
                     } label: {
-                        if chosen == branch { Label(branch, systemImage: "checkmark") } else { Text(branch) }
+                        if chosen == branch { Label(branch, benchSymbol: "checkmark") } else { Text(branch) }
                     }
                 }
             } label: {
                 HStack(spacing: 3) {
                     label
-                    Image(systemName: "chevron.down")
+                    Image(benchSymbol: "chevron.down")
                         .font(.ui(size: 7.5, weight: .bold))
                         .foregroundStyle(.secondary)
                 }

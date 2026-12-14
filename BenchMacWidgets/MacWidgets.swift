@@ -211,8 +211,8 @@ private struct MacRosterRow: View {
         if row.kind == .done {
             Group {
                 switch row.checks {
-                case "passing": Label("Checks pass", systemImage: "checkmark.seal.fill").foregroundStyle(look.color(for: "done"))
-                case "failing": Label("Checks fail", systemImage: "xmark.seal.fill").foregroundStyle(.red)
+                case "passing": Label("Checks pass", benchSymbol: "checkmark.seal.fill").foregroundStyle(look.color(for: "done"))
+                case "failing": Label("Checks fail", benchSymbol: "xmark.seal.fill").foregroundStyle(.red)
                 case "pending": Text("Checks running").foregroundStyle(look.muted)
                 default: Text("Done").foregroundStyle(look.muted)
                 }
@@ -372,9 +372,9 @@ private struct MacStatusBadge: View {
         Group {
             switch activity {
             case "waiting", "attention":
-                Image(systemName: "hand.raised.fill").font(.system(size: size * 0.55, weight: .bold))
+                Image(benchSymbol: "hand.raised.fill").font(.system(size: size * 0.55, weight: .bold))
             case "done":
-                Image(systemName: "checkmark").font(.system(size: size * 0.55, weight: .heavy))
+                Image(benchSymbol: "checkmark").font(.system(size: size * 0.55, weight: .heavy))
             default:
                 Text("✻\u{FE0E}").font(.system(size: size * 0.78, weight: .bold))
             }

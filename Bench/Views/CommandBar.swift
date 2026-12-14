@@ -61,7 +61,7 @@ private struct CommandBarView: View {
         let items = rankedItems
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
+                Image(benchSymbol: "magnifyingglass")
                     .font(.ui(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
                 CommandBarField(text: $query, placeholder: "Go to a project or run an action",
@@ -72,7 +72,7 @@ private struct CommandBarView: View {
                     Button {
                         query = ""
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
+                        Image(benchSymbol: "xmark.circle.fill")
                             .foregroundStyle(.tertiary)
                             .frame(width: 20, height: 20)
                             .contentShape(Rectangle())
@@ -127,7 +127,7 @@ private struct CommandBarView: View {
             switch item {
             case .project(let project):
                 if project.isWorktree {
-                    Image(systemName: "arrow.triangle.branch")
+                    Image(benchSymbol: "arrow.triangle.branch")
                         .font(.ui(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                         .frame(width: 22, height: 22)
@@ -152,7 +152,7 @@ private struct CommandBarView: View {
                 if let project {
                     CompanionProjectIcon(project: project, icon: client?.icons[project.parentID ?? project.id], size: 22)
                 } else {
-                    Image(systemName: "desktopcomputer")
+                    Image(benchSymbol: "desktopcomputer")
                         .font(.ui(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
                         .frame(width: 22, height: 22)
@@ -167,7 +167,7 @@ private struct CommandBarView: View {
                     ActivityIndicator(activity: project.activity.tabActivity, size: 11)
                 }
             case .action(let action):
-                Image(systemName: action.symbol)
+                Image(benchSymbol: action.symbol)
                     .font(.ui(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: 22, height: 22)

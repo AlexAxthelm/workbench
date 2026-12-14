@@ -43,7 +43,7 @@ struct DevicePills: View {
                 Button {
                     showsAddMac = true
                 } label: {
-                    Image(systemName: "plus")
+                    Image(benchSymbol: "plus")
                         .font(.ui(size: 10, weight: .semibold))
                         .frame(width: 24, height: 24)
                         .background { pillFace(Circle(), selected: false) }
@@ -513,7 +513,7 @@ private struct RemoteGroupHeader: View {
         HStack(spacing: 0) {
             Button(action: toggle) {
                 HStack(spacing: 6) {
-                    Image(systemName: "chevron.down")
+                    Image(benchSymbol: "chevron.down")
                         .font(.ui(size: 8, weight: .bold))
                         .rotationEffect(.degrees(collapsed ? -90 : 0))
                         .frame(width: 10)
@@ -540,7 +540,7 @@ private struct RemoteGroupHeader: View {
             }
             if addsProject {
                 Button(action: add) {
-                    Image(systemName: "plus")
+                    Image(benchSymbol: "plus")
                         .font(.ui(size: 11, weight: .semibold))
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
@@ -597,7 +597,7 @@ struct PinnedRemoteRows: View {
     /// Shown until the Mac answers, or if the project left Bench there.
     private var away: some View {
         HStack(spacing: compact ? 8 : 10) {
-            Image(systemName: "cloud")
+            Image(benchSymbol: "cloud")
                 .font(.ui(size: compact ? 10 : 13))
                 .foregroundStyle(.secondary)
                 .frame(width: compact ? 18 : 28, height: compact ? 18 : 28)
@@ -1125,7 +1125,7 @@ struct MacNamePill: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(systemName: "cloud.fill").font(.ui(size: 8.5))
+            Image(benchSymbol: "cloud.fill").font(.ui(size: 8.5))
             Text(name).lineLimit(1).truncationMode(.tail)
         }
         .font(.ui(size: Theme.TypeScale.meta, weight: .semibold))

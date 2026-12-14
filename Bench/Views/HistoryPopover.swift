@@ -127,7 +127,7 @@ private struct HistoryRow: View {
                         Text(session.modified, format: .relative(presentation: .named))
                         if let branch = session.branch {
                             HStack(spacing: 3) {
-                                Image(systemName: "arrow.triangle.branch")
+                                Image(benchSymbol: "arrow.triangle.branch")
                                     .font(.ui(size: 9))
                                 Text(branch)
                                     .lineLimit(1)

@@ -21,7 +21,7 @@ struct RemotePastSessionsPopover: View {
             Divider()
             if let sessions {
                 if sessions.isEmpty {
-                    ContentUnavailableView("No Past Sessions", systemImage: "clock.arrow.circlepath",
+                    ContentUnavailableView("No Past Sessions", benchSymbol: "clock.arrow.circlepath",
                                            description: Text("Conversations in this project show up here once there are some."))
                 } else {
                     ScrollView {
@@ -41,7 +41,7 @@ struct RemotePastSessionsPopover: View {
                                             HStack(spacing: 8) {
                                                 Text(session.modified, format: .relative(presentation: .named))
                                                 if let branch = session.branch {
-                                                    Label(branch, systemImage: "arrow.triangle.branch").lineLimit(1)
+                                                    Label(branch, benchSymbol: "arrow.triangle.branch").lineLimit(1)
                                                 }
                                             }
                                             .font(.ui(size: 10))

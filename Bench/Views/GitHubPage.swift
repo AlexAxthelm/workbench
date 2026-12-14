@@ -147,7 +147,7 @@ struct GitHubPage: View {
                         }
                     } label: {
                         if choice == info.repo {
-                            Label(choice.slug, systemImage: "checkmark")
+                            Label(choice.slug, benchSymbol: "checkmark")
                         } else {
                             Text(verbatim: choice.slug)
                         }
@@ -160,7 +160,7 @@ struct GitHubPage: View {
                     Text(verbatim: info.repo.slug)
                         .font(.ui(size: 13, weight: .medium))
                         .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image(benchSymbol: "chevron.up.chevron.down")
                         .font(.ui(size: 8, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }
@@ -201,7 +201,7 @@ struct GitHubPage: View {
                         startProblem = nil
                         Task { await lists.load(repo: home.url) }
                     } label: {
-                        Image(systemName: "arrow.clockwise")
+                        Image(benchSymbol: "arrow.clockwise")
                             .font(.ui(size: 12, weight: .medium))
                             .frame(width: 26, height: 26)
                             .contentShape(Rectangle())
@@ -236,7 +236,7 @@ struct GitHubPage: View {
                     scope = choice
                 } label: {
                     if choice == scope {
-                        Label(choice.title(in: section), systemImage: "checkmark")
+                        Label(choice.title(in: section), benchSymbol: "checkmark")
                     } else {
                         Text(choice.title(in: section))
                     }
@@ -247,7 +247,7 @@ struct GitHubPage: View {
                 Text(scope.title(in: section))
                     .font(.ui(size: 12, weight: .medium))
                     .lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down")
+                Image(benchSymbol: "chevron.up.chevron.down")
                     .font(.ui(size: 8, weight: .semibold))
                     .foregroundStyle(.tertiary)
             }
@@ -267,7 +267,7 @@ struct GitHubPage: View {
 
     private var searchField: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
+            Image(benchSymbol: "magnifyingglass")
                 .font(.ui(size: 11, weight: .medium))
                 .foregroundStyle(.tertiary)
             TextField(section == .issues ? "Filter by title, number or label" : "Filter by title, number or author", text: $search)
@@ -282,7 +282,7 @@ struct GitHubPage: View {
                 Button {
                     search = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
+                    Image(benchSymbol: "xmark.circle.fill")
                         .font(.ui(size: 11))
                         .foregroundStyle(.tertiary)
                 }
@@ -493,7 +493,7 @@ private struct GitHubIssueRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "smallcircle.filled.circle")
+            Image(benchSymbol: "smallcircle.filled.circle")
                 .font(.ui(size: 13, weight: .medium))
                 .foregroundStyle(GitHubColors.open)
                 .frame(width: 16)
@@ -602,7 +602,7 @@ private struct GitHubPullRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "arrow.triangle.pull")
+            Image(benchSymbol: "arrow.triangle.pull")
                 .font(.ui(size: 12, weight: .semibold))
                 .foregroundStyle(pull.isDraft ? GitHubColors.draft : GitHubColors.open)
                 .frame(width: 16)
@@ -693,7 +693,7 @@ private struct GitHubPullRow: View {
                     Divider()
                     Button("Open on GitHub") { NSWorkspace.shared.open(pull.url) }
                 } label: {
-                    Image(systemName: "ellipsis")
+                    Image(benchSymbol: "ellipsis")
                         .font(.ui(size: 11, weight: .bold))
                         .frame(width: 24, height: 22)
                         .background(Theme.Fill.selected, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
@@ -878,7 +878,7 @@ private struct GitHubStatusPill: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.ui(size: 8.5, weight: .bold))
             Text(text)
                 .font(.ui(size: Theme.TypeScale.meta, weight: .semibold))
@@ -934,7 +934,7 @@ private struct GitHubNote: View {
     var body: some View {
         VStack(spacing: 10) {
             if let symbol {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.system(size: 26, weight: .regular))
                     .foregroundStyle(.tertiary)
                     .padding(.bottom, 2)
@@ -959,7 +959,7 @@ private struct GitHubNote: View {
                     Button {
                         Toasts.shared.copy(command, saying: "Command copied")
                     } label: {
-                        Image(systemName: "doc.on.doc")
+                        Image(benchSymbol: "doc.on.doc")
                             .font(.ui(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
                             .contentShape(Rectangle())

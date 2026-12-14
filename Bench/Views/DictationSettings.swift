@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import BenchKit
 
 /// Settings > Dictation: the switch (off until you turn it on), the key,
 /// the speech model's download, and the cleanup that uses Apple
@@ -88,7 +89,7 @@ struct DictationSettings: View {
                 .controlSize(.small)
                 .accessibilityLabel("Loading")
         case .ready, .unloaded:
-            Label("Ready", systemImage: "checkmark.circle.fill")
+            Label("Ready", benchSymbol: "checkmark.circle.fill")
                 .font(.ui(size: 12))
                 .foregroundStyle(Theme.Status.done)
         case .failed:

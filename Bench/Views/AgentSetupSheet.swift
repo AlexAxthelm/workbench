@@ -39,7 +39,7 @@ struct AgentSetupSheet: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(.separator))
             HStack {
                 if finished {
-                    Label(action == .install ? "Installed" : "Signed in", systemImage: "checkmark.circle.fill")
+                    Label(action == .install ? "Installed" : "Signed in", benchSymbol: "checkmark.circle.fill")
                         .foregroundStyle(Theme.Status.done)
                         .fontWeight(.semibold)
                         .transition(.opacity)

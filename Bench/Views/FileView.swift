@@ -101,7 +101,7 @@ struct FileView: View {
                     Button {
                         store.openPreview(url.standardizedFileURL, in: project.id)
                     } label: {
-                        Image(systemName: "globe")
+                        Image(benchSymbol: "globe")
                     }
                     .buttonStyle(.borderless)
                     .help("Open in a browser tab")
@@ -110,14 +110,14 @@ struct FileView: View {
                 Button {
                     NSWorkspace.shared.activateFileViewerSelecting([url])
                 } label: {
-                    Image(systemName: "folder")
+                    Image(benchSymbol: "folder")
                 }
                 .buttonStyle(.borderless)
                 .help("Show in Finder")
                 Button {
                     NSWorkspace.shared.open(url)
                 } label: {
-                    Image(systemName: "arrow.up.forward.app")
+                    Image(benchSymbol: "arrow.up.forward.app")
                 }
                 .buttonStyle(.borderless)
                 .help("Open in default app")
@@ -265,7 +265,7 @@ struct FileHeader<Leading: View, Actions: View>: View {
                     .foregroundStyle(.secondary)
                 if showsWrap {
                     Toggle(isOn: $wraps) {
-                        Image(systemName: "text.word.spacing")
+                        Image(benchSymbol: "text.word.spacing")
                     }
                     .toggleStyle(.button)
                     .buttonStyle(.borderless)
@@ -309,7 +309,7 @@ struct CopyFileButton: View {
             failed = false
             copied = true
         } label: {
-            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+            Image(benchSymbol: copied ? "checkmark" : "doc.on.doc")
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.borderless)
@@ -346,7 +346,7 @@ struct FileConflictBanner: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill")
+            Image(benchSymbol: "exclamationmark.triangle.fill")
                 .font(.ui(size: 13))
                 .foregroundStyle(.yellow)
             Text(conflict == .gone

@@ -31,7 +31,7 @@ struct DisclosureHeader<Trailing: View>: View {
     var body: some View {
         Button(action: toggle) {
             HStack(spacing: 6) {
-                Image(systemName: "chevron.right")
+                Image(benchSymbol: "chevron.right")
                     .font(.ui(size: 9, weight: .bold))
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(isCollapsed ? 0 : 90))

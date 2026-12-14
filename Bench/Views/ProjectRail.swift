@@ -1,4 +1,5 @@
 import SwiftUI
+import BenchKit
 
 /// What's left of the sidebar when it's collapsed: a thin column of
 /// project icons, so you can still see your projects and switch between
@@ -119,7 +120,7 @@ private struct RailOverviewButton: View {
     var body: some View {
         let waiting = OverviewView.items(store: store, terminals: terminals).filter { $0.activity == .waiting }.count
         let selected = store.showsOverview
-        Image(systemName: "square.grid.2x2")
+        Image(benchSymbol: "square.grid.2x2")
             .font(.ui(size: 14, weight: .medium))
             .frame(width: 38, height: 32)
             .background {

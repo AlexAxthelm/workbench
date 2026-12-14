@@ -78,7 +78,7 @@ private struct IssueRow: View {
                 }
                 Spacer(minLength: 6)
                 if isSelected {
-                    Image(systemName: "checkmark")
+                    Image(benchSymbol: "checkmark")
                         .font(.ui(size: 11, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                 }

@@ -71,7 +71,7 @@ struct TabChip<Badges: View>: View {
 
     private var chip: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.ui(size: Theme.TypeScale.meta))
                 .foregroundStyle(tint)
                 .allowsHitTesting(false)
@@ -97,7 +97,7 @@ struct TabChip<Badges: View>: View {
             badges
             if canClose {
                 Button(action: close) {
-                    Image(systemName: "xmark")
+                    Image(benchSymbol: "xmark")
                         .font(.ui(size: 8.5, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .frame(width: 16, height: 16)
@@ -365,20 +365,20 @@ struct SplitTabPair<First: View, Second: View>: View {
                 Button {
                     setAxis(.sideBySide)
                 } label: {
-                    Label("Side by Side", systemImage: "rectangle.split.2x1")
+                    Label("Side by Side", benchSymbol: "rectangle.split.2x1")
                 }
                 .disabled(axis == .sideBySide)
                 Button {
                     setAxis(.stacked)
                 } label: {
-                    Label("Stacked", systemImage: "rectangle.split.1x2")
+                    Label("Stacked", benchSymbol: "rectangle.split.1x2")
                 }
                 .disabled(axis == .stacked)
                 Button("Swap Sides", action: swap)
                 Divider()
                 Button("Unsplit", action: separate)
             } label: {
-                Image(systemName: axis == .sideBySide ? "rectangle.split.2x1" : "rectangle.split.1x2")
+                Image(benchSymbol: axis == .sideBySide ? "rectangle.split.2x1" : "rectangle.split.1x2")
                     .font(.ui(size: 11, weight: .medium))
                     .foregroundStyle(isOpen ? Color.primary.opacity(0.7) : Color.secondary)
                     .frame(width: 22, height: 20)
@@ -483,7 +483,7 @@ struct BarButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.ui(size: Theme.TypeScale.meta, weight: .medium))
                     .foregroundStyle(tint)
                 if let title, !isNarrow {
@@ -542,7 +542,7 @@ enum TabStripPreview {
                     }
                     chip("sparkle", .orange, "Codex", activity: .done)
                 } trailing: {
-                    Image(systemName: "plus").font(.ui(size: 12, weight: .medium)).frame(width: 28, height: 28)
+                    Image(benchSymbol: "plus").font(.ui(size: 12, weight: .medium)).frame(width: 28, height: 28)
                 }
                 Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
             }

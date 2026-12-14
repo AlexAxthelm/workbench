@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import BenchKit
 
 /// Settings > General: export your setup to a file, or import one.
 struct MoveSettingsGroup: View {
@@ -20,7 +21,7 @@ struct MoveSettingsGroup: View {
                 // A line of its own, so a file that wouldn't open doesn't
                 // pass for the row's description.
                 if let problem {
-                    Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    Label(problem, benchSymbol: "exclamationmark.triangle.fill")
                         .font(.ui(size: 12))
                         .foregroundStyle(Theme.Status.failed)
                         .fixedSize(horizontal: false, vertical: true)
@@ -137,7 +138,7 @@ struct ImportSettingsSheet: View {
                         detail: "From \(archive.fromMac), exported \(archive.exportedAt.formatted(date: .abbreviated, time: .shortened)). What you choose replaces the same part of this Mac's setup.")
             SectionChoices(sections: sections, chosen: $chosen)
             if let missing = missingFoldersNote {
-                Label(missing, systemImage: "exclamationmark.triangle.fill")
+                Label(missing, benchSymbol: "exclamationmark.triangle.fill")
                     .font(.ui(size: 12))
                     .symbolRenderingMode(.multicolor)
                     .fixedSize(horizontal: false, vertical: true)

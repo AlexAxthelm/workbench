@@ -184,7 +184,7 @@ private struct TicketCard: View {
                         model.setProject(project.id, for: ticket.id)
                     } label: {
                         if project.id == ticket.projectID {
-                            Label(project.name, systemImage: "checkmark")
+                            Label(project.name, benchSymbol: "checkmark")
                         } else {
                             Text(project.name)
                         }
@@ -197,7 +197,7 @@ private struct TicketCard: View {
                         .font(.ui(size: Theme.TypeScale.ui, weight: .semibold))
                         .foregroundStyle(needsProject ? AnyShapeStyle(ActivityBackground.waiting) : AnyShapeStyle(.primary))
                         .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image(benchSymbol: "chevron.up.chevron.down")
                         .font(.ui(size: 8, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }
@@ -209,7 +209,7 @@ private struct TicketCard: View {
             .fixedSize()
             .help("Choose the project")
             Spacer(minLength: 8)
-            Image(systemName: "arrow.triangle.branch")
+            Image(benchSymbol: "arrow.triangle.branch")
                 .font(.ui(size: 10, weight: .medium))
                 .foregroundStyle(.tertiary)
             TextField("feat/my-change", text: $ticket.branch)
@@ -223,7 +223,7 @@ private struct TicketCard: View {
             Button {
                 model.remove(ticket.id)
             } label: {
-                Image(systemName: "xmark")
+                Image(benchSymbol: "xmark")
                     .font(.ui(size: 10, weight: .semibold))
                     .frame(width: 20, height: 20)
                     .contentShape(Rectangle())

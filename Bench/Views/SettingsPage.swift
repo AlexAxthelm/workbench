@@ -153,7 +153,7 @@ struct SettingsSidebar: View {
 
     private var searchField: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
+            Image(benchSymbol: "magnifyingglass")
                 .font(.ui(size: 11, weight: .medium))
                 .foregroundStyle(.tertiary)
             TextField("Search settings", text: $query)
@@ -170,7 +170,7 @@ struct SettingsSidebar: View {
                 Button {
                     query = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
+                    Image(benchSymbol: "xmark.circle.fill")
                         .font(.ui(size: 11))
                         .foregroundStyle(.tertiary)
                 }
@@ -225,7 +225,7 @@ private struct SearchResultRow: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: entry.page.symbol)
+                Image(benchSymbol: entry.page.symbol)
                     .font(.ui(size: 12, weight: .medium))
                     .frame(width: 20)
                     .foregroundStyle(.secondary)
@@ -264,7 +264,7 @@ private struct SidebarNavRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.ui(size: 13, weight: .medium))
                     .frame(width: 20)
                     .foregroundStyle(isSelected ? Theme.accent : .secondary)
@@ -510,7 +510,7 @@ struct SettingsAdvanced<Content: View>: View {
                 withAnimation(Fold<EmptyView>.animation) { isOpen.toggle() }
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "chevron.right")
+                    Image(benchSymbol: "chevron.right")
                         .font(.ui(size: 10, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
@@ -610,7 +610,7 @@ private struct SettingsInfoButton: View {
         Button {
             isShown.toggle()
         } label: {
-            Image(systemName: "info.circle")
+            Image(benchSymbol: "info.circle")
                 .font(.ui(size: Theme.TypeScale.meta, weight: .medium))
                 .foregroundStyle(isHovering || isShown ? Color.primary : Color.secondary.opacity(0.75))
                 .frame(width: 16, height: 16)
@@ -961,7 +961,7 @@ private struct KeepWorkingStep: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.ui(size: 12, weight: .semibold))
                 .foregroundStyle(TerminalTheme.shared.working)
                 .frame(width: 16)
@@ -1152,7 +1152,7 @@ private struct AgentStatusRow: View {
         case .checking:
             ProgressView().controlSize(.small)
         case .ready:
-            Label("Ready", systemImage: "checkmark.circle.fill")
+            Label("Ready", benchSymbol: "checkmark.circle.fill")
                 .foregroundStyle(Theme.Status.done)
                 .font(.ui(size: 12, weight: .medium))
         case .signedOut:
@@ -1199,7 +1199,7 @@ private struct AgentStatusRow: View {
             withAnimation(Theme.Motion.layout) { isCommandOpen.toggle() }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "chevron.right")
+                Image(benchSymbol: "chevron.right")
                     .font(.ui(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(isCommandOpen ? 90 : 0))
@@ -1229,7 +1229,7 @@ private struct AgentStatusRow: View {
         } label: {
             HStack(spacing: 6) {
                 if !warnings.isEmpty {
-                    Image(systemName: "exclamationmark.triangle.fill")
+                    Image(benchSymbol: "exclamationmark.triangle.fill")
                         .font(.ui(size: 11))
                         .foregroundStyle(Theme.Status.waiting)
                 }
@@ -1287,7 +1287,7 @@ private struct AgentStatusRow: View {
                             Text(warning)
                                 .fixedSize(horizontal: false, vertical: true)
                         } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
+                            Image(benchSymbol: "exclamationmark.triangle.fill")
                                 .foregroundStyle(Theme.Status.waiting)
                         }
                         .font(.ui(size: 12))
@@ -1796,7 +1796,7 @@ private struct FullDiskAccessSettings: View {
                         detail: "Lets tools in your tabs read other apps' data. The 1Password command-line tool needs it to work with the 1Password app.",
                         more: "macOS treats everything you run in a tab as Workbench. Without Full Disk Access, macOS stops those tools from reading files that belong to other apps, and it doesn't ask first. The 1Password command-line tool (op) is one that's affected: it can't find the 1Password app, so it acts as if you have no accounts. Most terminal apps need the same permission for the same reason.") {
                 if isGranted {
-                    Label("On", systemImage: "checkmark.circle.fill")
+                    Label("On", benchSymbol: "checkmark.circle.fill")
                         .foregroundStyle(Theme.Status.done)
                         .font(.ui(size: 12, weight: .medium))
                 } else {

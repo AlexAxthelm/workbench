@@ -201,7 +201,7 @@ struct UpdateReadyButton: View {
                 showsNotes.toggle()
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "arrow.down.circle.fill")
+                    Image(benchSymbol: "arrow.down.circle.fill")
                         .foregroundStyle(Theme.accent)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Workbench \(version) is ready")
@@ -211,7 +211,7 @@ struct UpdateReadyButton: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.up")
+                    Image(benchSymbol: "chevron.up")
                         .font(.ui(size: 9, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }

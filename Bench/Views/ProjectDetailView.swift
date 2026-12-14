@@ -419,7 +419,7 @@ private struct StoppedByRestartBanner: View {
     var body: some View {
         if let note = RestartRecovery.shared.stopped(tabID: tabID, lastPrompt: session.details?.promptAt) {
             HStack(spacing: 10) {
-                Image(systemName: "arrow.clockwise.circle.fill")
+                Image(benchSymbol: "arrow.clockwise.circle.fill")
                     .font(.ui(size: 16))
                     .foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 1) {
@@ -440,7 +440,7 @@ private struct StoppedByRestartBanner: View {
                 Button {
                     withAnimation(Theme.Motion.layout) { RestartRecovery.shared.dismiss(tabID) }
                 } label: {
-                    Image(systemName: "xmark")
+                    Image(benchSymbol: "xmark")
                         .font(.ui(size: 10, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .frame(width: 20, height: 20)
@@ -823,7 +823,7 @@ private struct NewTabMenu: View {
                         Button {
                             run(dev, true)
                         } label: {
-                            Label(isRunning(dev) ? "\(dev) (running)" : dev, systemImage: "play.fill")
+                            Label(isRunning(dev) ? "\(dev) (running)" : dev, benchSymbol: "play.fill")
                         }
                     }
                     ForEach(list) { shortcut in
@@ -831,7 +831,7 @@ private struct NewTabMenu: View {
                             run(shortcut.command, shortcut.reusesRunningTab)
                         } label: {
                             Label(shortcut.reusesRunningTab && isRunning(shortcut.command) ? "\(shortcut.name) (running)" : shortcut.name,
-                                  systemImage: shortcut.symbol)
+                                  benchSymbol: shortcut.symbol)
                         }
                     }
                 }
@@ -845,7 +845,7 @@ private struct NewTabMenu: View {
             Button("Past Sessions…") { store.showsHistory = true }
             Button("Edit Shortcuts…") { store.settingsSection = .shortcuts }
         } label: {
-            Image(systemName: "plus")
+            Image(benchSymbol: "plus")
                 .font(.ui(size: 12, weight: .medium))
         } primaryAction: {
             // The New Tab page; from it, the button starts Claude.
@@ -1053,7 +1053,7 @@ private struct ChatToggle: View {
     private func segment(_ label: String, symbol: String, isOn: Bool, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             // Marks rather than words, so the room goes to the tabs.
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.ui(size: Theme.TypeScale.meta, weight: .medium))
                 .frame(width: 28)
                 .foregroundStyle(isOn ? Color.primary : Color.secondary)

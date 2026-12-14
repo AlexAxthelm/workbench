@@ -114,7 +114,7 @@ struct ReviewView: View {
                 Spacer(minLength: 8)
                 sourceSwitch
                 Toggle(isOn: $wraps) {
-                    Image(systemName: "text.word.spacing")
+                    Image(benchSymbol: "text.word.spacing")
                 }
                 .toggleStyle(.button)
                 .buttonStyle(.borderless)

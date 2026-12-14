@@ -186,11 +186,11 @@ struct SetupRow: View {
         case .checking:
             ProgressView().controlSize(.small).transition(.blurReplace)
         case .ok:
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.Status.done).transition(.blurReplace)
+            Image(benchSymbol: "checkmark.circle.fill").foregroundStyle(Theme.Status.done).transition(.blurReplace)
         case .missing:
-            Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.Status.failed).transition(.blurReplace)
+            Image(benchSymbol: "xmark.circle.fill").foregroundStyle(Theme.Status.failed).transition(.blurReplace)
         case .skipped:
-            Image(systemName: "minus.circle").foregroundStyle(.secondary).transition(.blurReplace)
+            Image(benchSymbol: "minus.circle").foregroundStyle(.secondary).transition(.blurReplace)
         }
     }
 

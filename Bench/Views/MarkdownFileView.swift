@@ -149,7 +149,7 @@ struct MarkdownFileView: View {
     private var findBar: some View {
         HStack(spacing: 6) {
             HStack(spacing: 5) {
-                Image(systemName: "magnifyingglass")
+                Image(benchSymbol: "magnifyingglass")
                     .font(.ui(size: 11))
                     .foregroundStyle(.secondary)
                 TextField("Find in preview", text: $query)
@@ -196,7 +196,7 @@ struct MarkdownFileView: View {
 
     private func stepButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.ui(size: 11, weight: .semibold))
                 .frame(width: 22, height: 22)
                 .contentShape(Rectangle())

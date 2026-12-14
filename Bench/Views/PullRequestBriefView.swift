@@ -456,7 +456,7 @@ struct PullRequestBriefView: View {
         case .extra: ("plus", Theme.Status.waiting)
         }
         return HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Image(systemName: symbol)
+            Image(benchSymbol: symbol)
                 .font(.ui(size: 9, weight: .bold))
                 .foregroundStyle(color)
                 .frame(width: 11)
@@ -584,7 +584,7 @@ struct PullRequestBriefView: View {
                 Button {
                     briefs.setLooked(!looked, concern: concern.id, for: project, number: number)
                 } label: {
-                    Image(systemName: looked ? "checkmark.square.fill" : "square")
+                    Image(benchSymbol: looked ? "checkmark.square.fill" : "square")
                         .font(.ui(size: 15))
                         .foregroundStyle(looked ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
                         .contentShape(Rectangle())
@@ -613,7 +613,7 @@ struct PullRequestBriefView: View {
                             chip(Self.label(kind), color: isCheck && !looked ? tint : nil)
                         }
                         if hasMore {
-                            Image(systemName: "chevron.right")
+                            Image(benchSymbol: "chevron.right")
                                 .font(.ui(size: 9, weight: .bold))
                                 .foregroundStyle(.tertiary)
                                 .rotationEffect(.degrees(isOpen ? 90 : 0))
@@ -766,7 +766,7 @@ struct PullRequestBriefView: View {
             .lineLimit(1)
             Spacer(minLength: 8)
             if pullRequest != nil, !isWriting {
-                Button { write() } label: { Image(systemName: "arrow.clockwise") }
+                Button { write() } label: { Image(benchSymbol: "arrow.clockwise") }
                     .buttonStyle(.borderless)
                     .help("Write this again")
                     .accessibilityLabel("Write this again")

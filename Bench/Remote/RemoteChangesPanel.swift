@@ -112,7 +112,7 @@ struct RemoteDiffView: View {
             Divider()
             if let lines {
                 if lines.isEmpty {
-                    ContentUnavailableView("No Diff", systemImage: "doc",
+                    ContentUnavailableView("No Diff", benchSymbol: "doc",
                                            description: Text(change.isBinary ? "This is a binary file." : "Git had nothing to show for this file."))
                 } else {
                     GeometryReader { geometry in

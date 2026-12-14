@@ -404,7 +404,7 @@ private struct AlertFace: View {
     /// and something will be lost.
     @ViewBuilder private var mark: some View {
         if isCritical {
-            Image(systemName: "exclamationmark.triangle.fill")
+            Image(benchSymbol: "exclamationmark.triangle.fill")
                 .font(.system(size: 30))
                 .foregroundStyle(palette.waiting)
                 .frame(height: 44)

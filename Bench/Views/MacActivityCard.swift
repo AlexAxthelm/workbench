@@ -120,13 +120,13 @@ struct MacActivityCard: View {
             }
             ForEach(lines) { line in
                 row(icon: line.project.map { AnyView(ProjectIcon(project: $0, image: icons.image(for: $0), size: 16)) }
-                        ?? AnyView(Image(systemName: "xmark.square").font(.ui(size: 10)).foregroundStyle(.secondary)),
+                        ?? AnyView(Image(benchSymbol: "xmark.square").font(.ui(size: 10)).foregroundStyle(.secondary)),
                     name: line.name, share: line.share, hasCPU: breakdown.hasCPU, emphasized: true)
             }
             Divider().gridCellUnsizedAxes(.horizontal)
-            row(icon: AnyView(Image(systemName: "hammer").font(.ui(size: 10)).foregroundStyle(.secondary).frame(width: 16)),
+            row(icon: AnyView(Image(benchSymbol: "hammer").font(.ui(size: 10)).foregroundStyle(.secondary).frame(width: 16)),
                 name: "Workbench", share: breakdown.workbench, hasCPU: breakdown.hasCPU, emphasized: false)
-            row(icon: AnyView(Image(systemName: "square.grid.2x2").font(.ui(size: 10)).foregroundStyle(.secondary).frame(width: 16)),
+            row(icon: AnyView(Image(benchSymbol: "square.grid.2x2").font(.ui(size: 10)).foregroundStyle(.secondary).frame(width: 16)),
                 name: "Other apps", share: breakdown.other, hasCPU: breakdown.hasCPU, emphasized: false)
         }
         .font(.callout)

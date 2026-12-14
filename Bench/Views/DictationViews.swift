@@ -27,7 +27,7 @@ struct DictationMicButton: View {
                         .fill(palette.accent.opacity(isMine ? 0.2 : 0))
                         .scaleEffect(isMine ? 0.85 + CGFloat(dictation.level) * 0.3 : 0.6)
                         .animation(.easeOut(duration: 0.1), value: dictation.level)
-                    Image(systemName: isMine ? "mic.fill" : "mic")
+                    Image(benchSymbol: isMine ? "mic.fill" : "mic")
                         .font(.ui(size: 13))
                         .foregroundStyle(isMine ? palette.accent : palette.inkMuted)
                 }
@@ -143,8 +143,8 @@ enum DictationPreview {
                 let row = VStack(alignment: .leading, spacing: 8) {
                     Text(state.0).font(.ui(size: 11, weight: .semibold)).foregroundStyle(palette.inkMuted)
                     HStack(spacing: 8) {
-                        Image(systemName: "paperclip").font(.ui(size: 13)).frame(width: 24, height: 24).foregroundStyle(palette.inkMuted)
-                        Image(systemName: "slash.circle").font(.ui(size: 13)).frame(width: 24, height: 24).foregroundStyle(palette.inkMuted)
+                        Image(benchSymbol: "paperclip").font(.ui(size: 13)).frame(width: 24, height: 24).foregroundStyle(palette.inkMuted)
+                        Image(benchSymbol: "slash.circle").font(.ui(size: 13)).frame(width: 24, height: 24).foregroundStyle(palette.inkMuted)
                         DictationMicButton(target: box, isEnabled: true) {}
                         if Dictation.shared.activeTarget == box { DictationStatusLabel() }
                         Spacer(minLength: 0)

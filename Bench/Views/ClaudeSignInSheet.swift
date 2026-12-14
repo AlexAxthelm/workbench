@@ -34,7 +34,7 @@ struct ClaudeSignInSheet: View {
                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(.separator))
             HStack {
                 if signedIn {
-                    Label("Signed in", systemImage: "checkmark.circle.fill")
+                    Label("Signed in", benchSymbol: "checkmark.circle.fill")
                         .foregroundStyle(Theme.Status.done)
                         .fontWeight(.semibold)
                         .transition(.opacity)

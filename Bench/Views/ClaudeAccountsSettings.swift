@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import BenchKit
 
 // MARK: - Settings > Accounts
 
@@ -171,7 +172,7 @@ private struct AccountRow: View {
                     Button("Remove from Workbench…", role: .destructive) { confirmRemove() }
                 }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(benchSymbol: "ellipsis.circle")
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -507,7 +508,7 @@ struct AddAccountSheet: View {
             }
             HStack {
                 if let signedIn, sameAsExisting == nil {
-                    Label("Signed in as \(signedIn.email ?? "your account")", systemImage: "checkmark.circle.fill")
+                    Label("Signed in as \(signedIn.email ?? "your account")", benchSymbol: "checkmark.circle.fill")
                         .foregroundStyle(Theme.Status.done)
                         .fontWeight(.semibold)
                 } else if signedIn == nil {

@@ -54,7 +54,7 @@ private struct InspectorTab: View {
         Button(action: select) {
             HStack(spacing: 4) {
                 if iconOnly {
-                    Image(systemName: symbol)
+                    Image(benchSymbol: symbol)
                         .font(.ui(size: Theme.TypeScale.bodySmall))
                 } else {
                     SteadyWeightText(text: title, size: Theme.TypeScale.bodySmall, weight: isSelected ? .semibold : .regular)
@@ -226,7 +226,7 @@ private struct ServerRow: View {
     var body: some View {
         Button(action: openInTab) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "antenna.radiowaves.left.and.right")
+                Image(benchSymbol: "antenna.radiowaves.left.and.right")
                     .font(.ui(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.Status.done)
                     .frame(width: 28, height: 28)
@@ -327,7 +327,7 @@ private struct ArtifactRow: View {
     var body: some View {
         Button(action: open) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: link.symbol)
+                Image(benchSymbol: link.symbol)
                     .font(.ui(size: 12, weight: .semibold))
                     .foregroundStyle(palette.accent)
                     .frame(width: 28, height: 28)

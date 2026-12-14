@@ -83,7 +83,7 @@ struct TicketsPage: View {
                     Button {
                         Task { await model.load(from: store) }
                     } label: {
-                        Image(systemName: "arrow.clockwise")
+                        Image(benchSymbol: "arrow.clockwise")
                             .font(.ui(size: 12, weight: .medium))
                             .frame(width: 26, height: 26)
                             .contentShape(Rectangle())
@@ -116,7 +116,7 @@ struct TicketsPage: View {
                     model.setScope(scope, store: store)
                 } label: {
                     if scope == model.scope {
-                        Label(scope.title, systemImage: "checkmark")
+                        Label(scope.title, benchSymbol: "checkmark")
                     } else {
                         Text(scope.title)
                     }
@@ -127,7 +127,7 @@ struct TicketsPage: View {
                 Text(model.scope.title)
                     .font(.ui(size: 13, weight: .medium))
                     .lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down")
+                Image(benchSymbol: "chevron.up.chevron.down")
                     .font(.ui(size: 8, weight: .semibold))
                     .foregroundStyle(.tertiary)
             }
@@ -154,7 +154,7 @@ struct TicketsPage: View {
                     model.setSort(sort, store: store)
                 } label: {
                     if sort == model.sort {
-                        Label(sort.title, systemImage: "checkmark")
+                        Label(sort.title, benchSymbol: "checkmark")
                     } else {
                         Text(sort.title)
                     }
@@ -162,7 +162,7 @@ struct TicketsPage: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: "arrow.up.arrow.down")
+                Image(benchSymbol: "arrow.up.arrow.down")
                     .font(.ui(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                 Text(model.sort.title)
@@ -187,7 +187,7 @@ struct TicketsPage: View {
     private var searchField: some View {
         @Bindable var model = model
         return HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
+            Image(benchSymbol: "magnifyingglass")
                 .font(.ui(size: 11, weight: .medium))
                 .foregroundStyle(.tertiary)
             TextField("Filter by title, ticket or label", text: $model.search)
@@ -202,7 +202,7 @@ struct TicketsPage: View {
                 Button {
                     model.search = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
+                    Image(benchSymbol: "xmark.circle.fill")
                         .font(.ui(size: 11))
                         .foregroundStyle(.tertiary)
                 }
@@ -320,7 +320,7 @@ struct TicketsPage: View {
                     Button {
                         model.clearChosen()
                     } label: {
-                        Image(systemName: "xmark")
+                        Image(benchSymbol: "xmark")
                             .font(.ui(size: 9, weight: .bold))
                             .frame(width: 18, height: 18)
                             .contentShape(Rectangle())
@@ -368,7 +368,7 @@ private struct TicketGroupHeader: View {
     var body: some View {
         Button(action: toggle) {
             HStack(spacing: 9) {
-                Image(systemName: "chevron.right")
+                Image(benchSymbol: "chevron.right")
                     .font(.ui(size: 8, weight: .bold))
                     .foregroundStyle(.tertiary)
                     .rotationEffect(.degrees(isFolded ? 0 : 90))
@@ -493,7 +493,7 @@ private struct TicketRow: View {
         ZStack {
             if isChosen {
                 RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous).fill(Theme.accent)
-                Image(systemName: "checkmark")
+                Image(benchSymbol: "checkmark")
                     .font(.system(size: 8.5, weight: .heavy))
                     .foregroundStyle(Theme.onAccent)
             } else {
@@ -584,7 +584,7 @@ private struct TicketsNote: View {
     var body: some View {
         VStack(spacing: 10) {
             if let symbol {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.system(size: 26, weight: .regular))
                     .foregroundStyle(.tertiary)
                     .padding(.bottom, 2)

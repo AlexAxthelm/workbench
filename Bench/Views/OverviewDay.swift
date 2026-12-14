@@ -99,7 +99,7 @@ struct OverviewDay: View {
                 ProgressView().controlSize(.small)
                 Text("Reading the day…")
             } else {
-                Image(systemName: "moon.zzz")
+                Image(benchSymbol: "moon.zzz")
                 Text(daysBack == 0 ? "No agent has worked yet today. When one does, its day is drawn here." : "No agent worked that day.")
             }
         }
@@ -383,7 +383,7 @@ private struct DayTimelinePanel: View {
         HStack(spacing: 0) {
             Button { withAnimation(Theme.Motion.state) { showsClosed.toggle() } } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "chevron.right")
+                    Image(benchSymbol: "chevron.right")
                         .font(.ui(size: 10, weight: .semibold))
                         .rotationEffect(.degrees(showsClosed ? 90 : 0))
                         .frame(width: 16)
@@ -559,7 +559,7 @@ struct DayExplanationButton: View {
 
     var body: some View {
         Button { isShown.toggle() } label: {
-            Image(systemName: "info.circle")
+            Image(benchSymbol: "info.circle")
                 .font(.ui(size: 13))
                 .foregroundStyle(.secondary)
                 .contentShape(Rectangle())

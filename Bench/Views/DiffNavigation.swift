@@ -92,7 +92,7 @@ struct ChangeStepButtons: View {
         let label = Button {
             step(forward)
         } label: {
-            Image(systemName: forward ? "chevron.down" : "chevron.up")
+            Image(benchSymbol: forward ? "chevron.down" : "chevron.up")
                 .frame(width: 20, height: 18)
         }
         .buttonStyle(.borderless)

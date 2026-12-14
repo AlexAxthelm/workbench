@@ -63,7 +63,7 @@ struct LinearStatusIcon: View {
                 LinearStatusPie(fraction: fraction).fill(color).padding(line * 2)
             case "completed", "canceled", "duplicate":
                 Circle().fill(color)
-                Image(systemName: type == "completed" ? "checkmark" : "xmark")
+                Image(benchSymbol: type == "completed" ? "checkmark" : "xmark")
                     .font(.system(size: size * 0.5, weight: .heavy))
                     .foregroundStyle(scheme == .dark ? Color.black : Color.white)
             default:
@@ -110,7 +110,7 @@ struct LinearPriorityIcon: View {
                 RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
                     .fill(Color(.sRGB, red: 0.96, green: 0.45, blue: 0.16))
                     .overlay {
-                        Image(systemName: "exclamationmark")
+                        Image(benchSymbol: "exclamationmark")
                             .font(.system(size: size * 0.62, weight: .heavy))
                             .foregroundStyle(.white)
                     }
@@ -162,7 +162,7 @@ struct LinearPill: View {
             if let dot {
                 Circle().fill(dot).frame(width: 7, height: 7)
             } else if let symbol {
-                Image(systemName: symbol)
+                Image(benchSymbol: symbol)
                     .font(.ui(size: 9, weight: .semibold))
                     .foregroundStyle(.tertiary)
             }
