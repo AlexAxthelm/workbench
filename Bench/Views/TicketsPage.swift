@@ -522,7 +522,7 @@ private struct TicketRow: View {
                     .help(issue.isMine == true ? "Assigned to you" : "Assigned to \(name)")
             }
             if let date = showsCreated ? issue.created : issue.updated {
-                Text(date.formatted(.dateTime.month(.abbreviated).day()))
+                Text(Self.shortDate(date))
                     .font(.ui(size: Theme.TypeScale.meta).monospacedDigit())
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 44, alignment: .trailing)
@@ -530,6 +530,14 @@ private struct TicketRow: View {
             }
         }
         .fixedSize()
+    }
+
+    /// "Today" and "Yesterday" for the last two days, so a fresh ticket
+    /// reads as fresh; the month and day for anything older.
+    static func shortDate(_ date: Date, calendar: Calendar = .current) -> String {
+        if calendar.isDateInToday(date) { return String(localized: "Today") }
+        if calendar.isDateInYesterday(date) { return String(localized: "Yesterday") }
+        return date.formatted(.dateTime.month(.abbreviated).day())
     }
 
     /// Who has it, for VoiceOver, in a list where that's shown.
