@@ -1,5 +1,6 @@
 New in 1.3:
 • Start Codex or Antigravity right from the New Tab page.
+• New tab menus list every agent. Hold + in the tab row too.
 • The project list, New Tab page and message box match the Mac.
 • A project's tabs sit across the top of the conversation.
 • Inspector tabs, Changes buttons and the ⋯ menu work like the Mac's.
