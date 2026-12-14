@@ -1580,6 +1580,12 @@ private struct CompanionSettings: View {
                             more: "With the relay on, this Mac and your paired devices each connect out to a relay server, which passes messages between them when they can't reach each other directly. It needs no account and nothing else installed. Messages are encrypted on your devices with keys made from the pairing code, which the relay never has, so it can't read your projects, code, or prompts, and it stores none of it. It does see that a Mac and a device are talking, from which network addresses, and how much. Leave it off and nothing ever goes through a server.",
                             isOn: Binding(get: { companion.relay.isOn }, set: { companion.relay.setOn($0) }))
             }
+            SettingsGroup(title: "Previews") {
+                SettingsRow("Let paired devices open dev servers",
+                            detail: "Open a server running in a Workbench tab, like localhost:5173, on your iPhone.",
+                            more: "Your iPhone can open a dev server you or an agent started in a Workbench tab, to try a site on a real phone. It works over your home network and Tailscale, not the relay. Only servers running in Workbench's tabs can be opened, never anything else on this Mac.",
+                            isOn: $companion.allowsPreviews)
+            }
             SettingsGroup(title: "Status") {
                 SettingsRow(title: "Server") {
                     Text(companion.server.isRunning ? "Running" : (companion.server.lastError ?? "Starting…"))

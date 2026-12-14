@@ -59,7 +59,8 @@ struct CompanionSnapshots {
                 claudeAccountID: store.claudeAccountID(for: project.id),
                 uncommittedAdditions: uncommitted?.reduce(0) { $0 + $1.additions },
                 uncommittedDeletions: uncommitted?.reduce(0) { $0 + $1.deletions },
-                ticket: project.linear.map { CompanionTicket(identifier: $0.identifier, url: $0.url) })
+                ticket: project.linear.map { CompanionTicket(identifier: $0.identifier, url: $0.url) },
+                servers: ports.servers(for: project).map { CompanionDevServer(port: $0.port.port, tabTitle: $0.tabTitle) })
         }
         return ProjectsSnapshot(projects: projects, selectedProjectID: store.selectedProjectID, groups: groups,
                                 claudeAccounts: claudeAccounts, inactiveAfter: store.sidebarTimes.inactiveAfter,

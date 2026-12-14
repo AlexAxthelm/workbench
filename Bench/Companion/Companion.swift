@@ -17,6 +17,14 @@ final class Companion {
             }
         }
     }
+    /// Whether paired devices may open dev servers running in Workbench's
+    /// tabs. On unless turned off.
+    var allowsPreviews: Bool {
+        didSet {
+            UserDefaults.standard.set(allowsPreviews, forKey: Self.previewsKey)
+            server.allowsPreviews = allowsPreviews
+        }
+    }
     private(set) var token: String
     /// The Mac's tailnet name, once Tailscale has told us.
     private(set) var hostName: String?
@@ -60,6 +68,7 @@ final class Companion {
     @ObservationIgnored private var isLoadingIdentity = false
 
     private static let enabledKey = "companion.enabled"
+    private static let previewsKey = "companion.previews"
     /// Debug builds share the release app's defaults, so they keep theirs
     /// apart, as they do their identity (see `identityPlace`).
     #if DEBUG
@@ -76,11 +85,14 @@ final class Companion {
         let token = Self.loadOrMakeToken()
         self.token = token
         isEnabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
+        let allowsPreviews = UserDefaults.standard.object(forKey: Self.previewsKey) as? Bool ?? true
+        self.allowsPreviews = allowsPreviews
         // The server reads the token each time, so a regenerated one takes
         // effect without a restart.
         var current = token
         server = CompanionServer(snapshots: snapshots, token: { current })
         tokenReader = { current = $0 }
+        server.allowsPreviews = allowsPreviews
         let server = server
         // The relay reads the token from a place it can reach off the main
         // actor, kept in step with the one above.

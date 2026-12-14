@@ -19,6 +19,21 @@ extension CompanionFeature {
     public static let previews = "previews"
 }
 
+/// A server listening under one of a project's tabs on the Mac, which a
+/// preview can open.
+public struct CompanionDevServer: Codable, Sendable, Hashable, Identifiable {
+    public var port: Int
+    /// The title of the tab it's running in.
+    public var tabTitle: String?
+
+    public var id: Int { port }
+
+    public init(port: Int, tabTitle: String? = nil) {
+        self.port = port
+        self.tabTitle = tabTitle
+    }
+}
+
 /// One step of a tunnel stream. Streams are opened by the phone only; the
 /// rest go both ways.
 public enum TunnelFrame: Codable, Sendable, Hashable {

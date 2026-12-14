@@ -106,6 +106,8 @@ final class CompanionServer {
         /// fresh; one that goes quiet for a minute has gone away.
         var lastHeard = Date.now
         var keepsAlive: Bool { features.contains(CompanionFeature.keepalive) }
+        /// Its preview streams, once it opens one.
+        var previews: PreviewTunnels?
         /// Transcript frames in flight, in order. Making previews of a
         /// frame's pictures takes a moment, and a frame with none mustn't
         /// overtake one with some.
@@ -172,6 +174,32 @@ final class CompanionServer {
     /// phone doesn't offer it on a Mac that can't.
     static var offered: [String] {
         features + (LinearAccount.shared.isConnected ? [CompanionFeature.linearTickets, CompanionFeature.linearScopes] : [])
+    }
+
+    /// What this Mac offers this client: previews only while they're
+    /// allowed, and never through the relay, whose traffic costs something
+    /// and whose speed would make a dev server feel broken.
+    func offered(to client: Client) -> [String] {
+        Self.offered + (allowsPreviews && client.relay == nil ? [CompanionFeature.previews] : [])
+    }
+
+    /// Whether paired devices may open this Mac's dev servers (Settings >
+    /// iPhone). Turning it off ends the streams that are open.
+    var allowsPreviews = true {
+        didSet {
+            guard !allowsPreviews else { return }
+            for client in clients.values { client.previews?.reset() }
+        }
+    }
+
+    /// Why a preview may not connect to this port, or nil when it may: a
+    /// server listening under one of Workbench's tabs.
+    private func previewProblem(port: Int) -> String? {
+        guard allowsPreviews else { return "Previews are turned off in Workbench's settings on this Mac." }
+        guard snapshots.ports.portsByTab.values.contains(where: { $0.contains { $0.port == port } }) else {
+            return "Port \(port) isn't a server running in a Workbench tab."
+        }
+        return nil
     }
 
     /// What this Mac offers beyond the protocol version.
@@ -431,6 +459,8 @@ final class CompanionServer {
 
     func remove(_ client: Client) {
         guard clients.removeValue(forKey: ObjectIdentifier(client)) != nil else { return }
+        client.previews?.reset()
+        client.previews = nil
         client.close()
         for monitor in client.watchingFiles.values { monitor.release() }
         client.watchingFiles = [:]
@@ -554,7 +584,7 @@ final class CompanionServer {
             }
         case .features(let wanted):
             guard client.isAuthorized else { return }
-            client.features = Set(wanted).intersection(Self.offered)
+            client.features = Set(wanted).intersection(offered(to: client))
             if client.features.contains(CompanionFeature.relay) {
                 send(.relay(relayEndpoint?()), to: client)
             }
@@ -809,10 +839,20 @@ final class CompanionServer {
             case .notAFolder:
                 send(.projectAdded(path: full, projectID: nil, problem: "There's no folder at \(full) on this Mac."), to: client)
             }
-        case .tunnel:
-            // Previews' streams. This Mac doesn't offer the previews
-            // feature yet, so no client sends them.
-            break
+        case .tunnel(let frame):
+            guard client.isAuthorized, client.features.contains(CompanionFeature.previews) else { return }
+            if client.previews == nil {
+                client.previews = PreviewTunnels(
+                    send: { [weak self, weak client] frame, done in
+                        guard let self, let client else { return }
+                        self.send(.tunnel(frame), to: client, done: done)
+                    },
+                    check: { [weak self] port in
+                        guard let self else { return "This Mac is closing." }
+                        return self.previewProblem(port: port)
+                    })
+            }
+            client.previews?.receive(frame)
         case .removeProject(let id):
             guard client.isAuthorized, snapshots.store.project(id)?.isWorktree == false else { return }
             snapshots.store.removeProject(id)
@@ -948,7 +988,7 @@ final class CompanionServer {
             Analytics.capture(.iphonePaired)
         }
         send(.welcome(macName: Host.current().localizedName ?? "Mac", protocolVersion: companionProtocolVersion,
-                      features: Self.offered,
+                      features: offered(to: client),
                       appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String), to: client)
         let icons = snapshots.iconData()
         lastIcons = icons
@@ -1098,21 +1138,30 @@ final class CompanionServer {
     /// The most a frame may be, under the 32 MB the clients accept.
     static let frameBudget = 24 << 20
 
-    func send(_ message: ServerMessage, to client: Client) {
-        guard let data = try? CompanionCoding.encoder.encode(message) else { return }
-        send(data: data, to: client)
+    /// Sends a message. `done`, when given, runs once it's written (or the
+    /// connection gave up on it).
+    func send(_ message: ServerMessage, to client: Client, done: (@MainActor () -> Void)? = nil) {
+        guard let data = try? CompanionCoding.encoder.encode(message) else {
+            done?()
+            return
+        }
+        send(data: data, to: client, done: done)
     }
 
-    func send(data: Data, to client: Client) {
+    func send(data: Data, to client: Client, done: (@MainActor () -> Void)? = nil) {
         // Binary, so neither end makes a UTF-8 string of a frame that can
         // run to megabytes. Clients have always taken both.
         guard let connection = client.connection else {
             client.sendThroughRelay(data)
+            done?()
             return
         }
         let metadata = NWProtocolWebSocket.Metadata(opcode: .binary)
         let context = NWConnection.ContentContext(identifier: "message", metadata: [metadata])
-        connection.send(content: data, contentContext: context, isComplete: true, completion: .contentProcessed { _ in })
+        connection.send(content: data, contentContext: context, isComplete: true, completion: .contentProcessed { _ in
+            guard let done else { return }
+            MainActor.assumeIsolated { done() }
+        })
     }
 
     /// Passes a tab's side question on to the clients watching it. While

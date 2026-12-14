@@ -532,6 +532,9 @@ public struct CompanionProject: Codable, Sendable, Hashable, Identifiable {
     /// The Linear ticket an agent was started from. Nil otherwise, and
     /// from older Macs.
     public var ticket: CompanionTicket?
+    /// Servers listening under the project's tabs, like a dev server an
+    /// agent started, whatever started them. Nil from older Macs.
+    public var servers: [CompanionDevServer]?
 
     public var isWorktree: Bool { parentID != nil }
 
@@ -543,7 +546,9 @@ public struct CompanionProject: Codable, Sendable, Hashable, Identifiable {
                 shortcuts: [CompanionShortcut]? = nil, isGit: Bool? = nil,
                 hasCustomName: Bool? = nil, hasCustomIcon: Bool? = nil, hasHiddenWorktrees: Bool? = nil,
                 notifiesPhone: Bool? = nil, claudeAccountID: UUID? = nil,
-                uncommittedAdditions: Int? = nil, uncommittedDeletions: Int? = nil, ticket: CompanionTicket? = nil) {
+                uncommittedAdditions: Int? = nil, uncommittedDeletions: Int? = nil, ticket: CompanionTicket? = nil,
+                servers: [CompanionDevServer]? = nil) {
+        self.servers = servers
         self.ticket = ticket
         self.uncommittedAdditions = uncommittedAdditions
         self.uncommittedDeletions = uncommittedDeletions
