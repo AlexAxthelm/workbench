@@ -143,7 +143,8 @@ struct BenchPhoneApp: App {
                 navigator.open(projectID: project.id, sessionID: project.sessions.first?.id)
                 // BENCH_OPEN_SCREEN=changes|diff|commit|agent|files|past goes one screen
                 // further, files:<folder> opens that folder, file:<path>
-                // opens that file, and preview:<port> previews that port.
+                // opens that file, preview:<port> previews that port, and
+                // runpreview:<shortcut> runs a shortcut and previews it.
                 let screen = ProcessInfo.processInfo.environment["BENCH_OPEN_SCREEN"] ?? ""
                 switch screen {
                 case "changes", "diff", "commit": navigator.push(ChangesRoute(projectID: project.id))
@@ -158,6 +159,17 @@ struct BenchPhoneApp: App {
                     navigator.push(FileRoute(projectID: project.id, path: String(screen.dropFirst(5))))
                 case _ where screen.hasPrefix("preview:"):
                     if let port = Int(screen.dropFirst(8)) { navigator.push(PreviewRoute(projectID: project.id, port: port)) }
+                case _ where screen.hasPrefix("runpreview:"):
+                    // Runs that shortcut on the Mac, then previews its port.
+                    let id = String(screen.dropFirst(11))
+                    navigator.push(PreviewRoute(projectID: project.id, port: nil, shortcutID: id))
+                    // Sent once connected: this can run off the saved snapshot.
+                    Task {
+                        while client.status != .connected { try? await Task.sleep(for: .milliseconds(200)) }
+                        if let shortcut = client.snapshot?.projects.first(where: { $0.id == project.id })?.shortcuts?.first(where: { $0.id == id }) {
+                            client.startServer(projectID: project.id, shortcut: shortcut)
+                        }
+                    }
                 default: break
                 }
             }

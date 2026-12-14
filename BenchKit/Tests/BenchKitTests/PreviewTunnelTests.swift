@@ -222,4 +222,22 @@ private func bytes(_ count: Int, seed: UInt8 = 0) -> Data {
         let data = try CompanionCoding.encoder.encode(TunnelFrame.data(id: 1, bytes: Data([0, 255])))
         #expect(try CompanionCoding.decoder.decode(TunnelFrame.self, from: data) == .data(id: 1, bytes: Data([0, 255])))
     }
+
+    @Test func localLinksOpenInAPreview() {
+        #expect(PreviewLink(URL(string: "http://localhost:5173")!) == PreviewLink(URL(string: "http://127.0.0.1:5173/")!))
+        let deep = PreviewLink(URL(string: "http://localhost:3000/settings/profile?tab=2")!)
+        #expect(deep?.port == 3000)
+        #expect(deep?.path == "/settings/profile?tab=2")
+        #expect(PreviewLink(URL(string: "http://[::1]:8080/a")!)?.path == "/a")
+        #expect(PreviewLink(URL(string: "http://0.0.0.0:4321")!)?.port == 4321)
+        #expect(PreviewLink(URL(string: "HTTP://LOCALHOST:5173/")!)?.port == 5173)
+    }
+
+    @Test func otherLinksDont() {
+        #expect(PreviewLink(URL(string: "https://example.com:5173")!) == nil)
+        #expect(PreviewLink(URL(string: "http://localhost")!) == nil)
+        #expect(PreviewLink(URL(string: "file:///Users/me/index.html")!) == nil)
+        #expect(PreviewLink(URL(string: "ws://localhost:5173")!) == nil)
+        #expect(PreviewLink(URL(string: "http://my-mac.local:5173")!) == nil)
+    }
 }

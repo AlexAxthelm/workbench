@@ -2,10 +2,57 @@ import BenchKit
 import SwiftUI
 import WebKit
 
+extension CompanionShortcut {
+    /// Whether it's likely to start a server worth previewing: the dev
+    /// server button, or a command that sounds like one.
+    var looksLikeServer: Bool {
+        if id == "dev" { return true }
+        let words = command.lowercased()
+        return ["dev", "serve", "start", "preview", "watch", "http.server", "vite", "next"].contains { words.contains($0) }
+    }
+}
+
+extension CompanionClient {
+    /// Starts a shortcut's server for a preview. A shortcut whose tab is
+    /// still open after its server stopped counts as running on the Mac,
+    /// which won't start it twice, so that tab is closed first.
+    func startServer(projectID: UUID, shortcut: CompanionShortcut) {
+        guard shortcut.isRunning else {
+            runShortcut(projectID: projectID, shortcutID: shortcut.id)
+            return
+        }
+        stopShortcut(projectID: projectID, shortcutID: shortcut.id)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            runShortcut(projectID: projectID, shortcutID: shortcut.id)
+        }
+    }
+}
+
 /// A dev server on the Mac, opened on this phone.
 struct PreviewRoute: Hashable {
     var projectID: UUID
-    var port: Int
+    /// The Mac's port. Nil while waiting for `shortcutID`'s server to start.
+    var port: Int?
+    /// A shortcut that was just run, whose first port is the one to open.
+    var shortcutID: String?
+    /// Where to start on the server, like "/settings". Empty is the top.
+    var path = ""
+
+    init(projectID: UUID, port: Int?, shortcutID: String? = nil, path: String = "") {
+        self.projectID = projectID
+        self.port = port
+        self.shortcutID = shortcutID
+        self.path = path
+    }
+
+    /// A link to a server on the Mac, like http://localhost:5173/about in
+    /// the chat: the agent there means the Mac's localhost.
+    init?(link url: URL, projectID: UUID) {
+        guard let link = PreviewLink(url) else { return nil }
+        self.init(projectID: projectID, port: link.port, path: link.path)
+    }
+
 }
 
 /// A browser for one of the Mac's dev servers, like the Mac's preview tab:
@@ -15,14 +62,38 @@ struct PreviewRoute: Hashable {
 struct PreviewScreen: View {
     @Environment(CompanionClient.self) private var client
     @Environment(PreviewProxy.self) private var proxy
+    @Environment(\.scenePhase) private var scenePhase
     let route: PreviewRoute
 
     @State private var page = WebPage()
+    /// The Mac's port: the route's, or the shortcut's once it's listening.
+    @State private var port: Int?
     /// The address the page was first loaded at, once the proxy is ready.
     @State private var home: URL?
     @State private var problem: String?
+    /// The shortcut that runs this server, when one does, to run it again.
+    @State private var shortcutID: String?
+    /// The server was seen running in the project's tabs since it loaded.
+    @State private var wasRunning = false
     @State private var isGoingToPath = false
     @State private var typedPath = ""
+    @State private var gaveUpWaiting = false
+    /// Waiting for a server that was restarted: its old port doesn't count
+    /// until it has been seen gone.
+    @State private var waitsForRestart = false
+
+    private var project: CompanionProject? { client.snapshot?.projects.first { $0.id == route.projectID } }
+    private var shortcut: CompanionShortcut? {
+        guard let id = shortcutID ?? route.shortcutID else { return nil }
+        return project?.shortcuts?.first { $0.id == id }
+    }
+    /// Whether the server is listening on the Mac, as far as the phone
+    /// knows. True when the Mac doesn't say.
+    private var isRunning: Bool {
+        guard let port, let servers = project?.servers else { return true }
+        return servers.contains { $0.port == port }
+    }
+    private var portText: String { port.map { "localhost:\(String($0))" } ?? "localhost" }
 
     var body: some View {
         Group {
@@ -31,7 +102,21 @@ struct PreviewScreen: View {
                                    message: "Previews work over your home network or Tailscale. Right now Workbench reaches your Mac through the relay.",
                                    symbol: "safari")
             } else if let problem {
-                EmptyStateScaffold(title: "Can't open port \(route.port)", message: problem, symbol: "safari")
+                EmptyStateScaffold(title: "Can't open \(portText)", message: problem, symbol: "safari")
+            } else if port == nil {
+                if gaveUpWaiting {
+                    EmptyStateScaffold(title: "\(shortcut?.name ?? "The server") didn't start a server",
+                                       message: "It's running on your Mac but isn't listening on a port yet. Check its tab there.",
+                                       symbol: "safari")
+                } else {
+                    VStack(spacing: 12) {
+                        ProgressView()
+                        Text("Starting \(shortcut?.name ?? "the server")…")
+                            .font(.subheadline)
+                            .foregroundStyle(PhoneTheme.inkMuted)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             } else if home == nil {
                 LoadingState()
             } else {
@@ -41,11 +126,14 @@ struct PreviewScreen: View {
                     // Kept between the bars rather than under them, so the
                     // bars' controls sit on the app's colors, not the page's.
                     .clipped()
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if wasRunning, !isRunning { stoppedBar }
+                    }
             }
         }
         .background(PhoneTheme.canvas)
         // The page's title over where it is, like a browser's address bar.
-        .navigationTitle(page.title.isEmpty ? "localhost:\(String(route.port))" : page.title)
+        .navigationTitle(page.title.isEmpty ? portText : page.title)
         .navigationSubtitle(addressText)
         .navigationBarTitleDisplayMode(.inline)
         // Solid bars in the app's colors: a page is usually light, and the
@@ -63,26 +151,88 @@ struct PreviewScreen: View {
             Button("Cancel", role: .cancel) {}
             Button("Go") { go(to: typedPath) }
         } message: {
-            Text("A page on localhost:\(String(route.port)).")
+            Text("A page on \(portText).")
         }
-        .task(id: client.canPreview) { await start() }
-        // The connection dropped and came back: the streams were lost
-        // with it, so load the page again.
+        .onAppear {
+            if port == nil { port = route.port }
+            if shortcutID == nil {
+                shortcutID = route.shortcutID
+                waitsForRestart = route.port == nil && shortcut?.isRunning == true
+            }
+        }
+        // Waits for a shortcut that was just run to start listening.
+        .onChange(of: shortcut?.ports, initial: true) { _, ports in
+            guard port == nil else { return }
+            if waitsForRestart {
+                if ports?.isEmpty != false { waitsForRestart = false }
+                return
+            }
+            if let first = ports?.first { port = first }
+        }
+        .task(id: route.shortcutID) {
+            guard route.port == nil else { return }
+            try? await Task.sleep(for: .seconds(60))
+            if port == nil { gaveUpWaiting = true }
+        }
+        // Keyed on the port too: a shortcut's port arrives after the screen
+        // opens, while `isRunning` (true without a port) doesn't change.
+        .onChange(of: RunningKey(port: port, running: isRunning), initial: true) { _, key in
+            guard key.running, port != nil else { return }
+            if wasRunning == false, home != nil {
+                // Back after stopping: the page is stale.
+                _ = page.reload()
+            }
+            wasRunning = true
+            // Remember which shortcut runs it, so Run Again works after
+            // its ports are gone.
+            if shortcutID == nil, let port {
+                shortcutID = project?.shortcuts?.first { $0.ports.contains(port) }?.id
+            }
+        }
+        .task(id: "\(client.canPreview) \(port ?? 0)") { await start() }
+        // The connection dropped and came back, or the app was away: the
+        // streams were lost, and iOS may have taken the listener too.
         .onChange(of: client.status) { old, new in
-            if new == .connected, old != .connected, home != nil { _ = page.reload() }
+            if new == .connected, old != .connected { Task { await resume() } }
         }
+        .onChange(of: scenePhase) { old, new in
+            if new == .active, old == .background { Task { await resume() } }
+        }
+    }
+
+    private struct RunningKey: Equatable { var port: Int?; var running: Bool }
+
+    /// Shown when the server stops while you're looking at it.
+    private var stoppedBar: some View {
+        HStack(spacing: 12) {
+            Text("The server on \(portText) stopped.")
+                .font(.subheadline)
+                .foregroundStyle(PhoneTheme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let shortcut, client.canRunShortcuts {
+                Button("Run Again") {
+                    wasRunning = false
+                    client.startServer(projectID: route.projectID, shortcut: shortcut)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(PhoneTheme.accent)
+                .foregroundStyle(PhoneTheme.onAccent)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(PhoneTheme.surface)
     }
 
     /// The page's address as the Mac knows it: localhost and the Mac's
     /// port, whatever local port it came through.
     private var addressText: String {
-        guard let url = page.url, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            return "localhost:\(route.port)"
+        guard let port, let url = page.url, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return portText
         }
-        parts.port = route.port
         let path = (parts.percentEncodedPath.isEmpty ? "/" : parts.percentEncodedPath)
             + (parts.percentEncodedQuery.map { "?\($0)" } ?? "")
-        return "localhost:\(route.port)\(path == "/" ? "" : path)"
+        return "localhost:\(String(port))\(path == "/" ? "" : path)"
     }
 
     @ViewBuilder
@@ -119,22 +269,42 @@ struct PreviewScreen: View {
     }
 
     private func start() async {
-        guard client.canPreview, home == nil else { return }
+        guard client.canPreview, home == nil, let port else { return }
         do {
-            let url = try await proxy.address(for: route.port)
+            let url = try await proxy.address(for: port)
             home = url
             problem = nil
-            _ = page.load(URLRequest(url: url))
+            _ = page.load(URLRequest(url: address(route.path, on: url)))
         } catch {
             problem = "Workbench couldn't listen for the page on this \(Device.name): \(error.localizedDescription)"
         }
     }
 
+    /// After the connection or the app comes back: makes sure the listener
+    /// is still there (on a new port if it had to move), then loads the
+    /// page again.
+    private func resume() async {
+        guard client.canPreview, let port, let home else { return }
+        guard let url = try? await proxy.address(for: port) else { return }
+        if url == home {
+            _ = page.reload()
+        } else {
+            self.home = url
+            let path = page.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedPath } ?? ""
+            _ = page.load(URLRequest(url: address(path, on: url)))
+        }
+    }
+
     private func go(to path: String) {
         guard let home else { return }
+        _ = page.load(URLRequest(url: address(path, on: home)))
+    }
+
+    /// A path on the local address.
+    private func address(_ path: String, on base: URL) -> URL {
         let trimmed = path.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, trimmed != "/" else { return base }
         let full = trimmed.hasPrefix("/") ? trimmed : "/" + trimmed
-        guard let url = URL(string: full, relativeTo: home) else { return }
-        _ = page.load(URLRequest(url: url))
+        return URL(string: full, relativeTo: base)?.absoluteURL ?? base
     }
 }

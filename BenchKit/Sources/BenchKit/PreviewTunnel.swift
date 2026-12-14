@@ -34,6 +34,26 @@ public struct CompanionDevServer: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
+/// A link to a server on the Mac's own machine, like
+/// `http://localhost:5173/about`, which a preview can open.
+public struct PreviewLink: Sendable, Hashable {
+    public var port: Int
+    /// The path and query, like "/about?tab=2". Empty for the top.
+    public var path: String
+
+    private static let localHosts: Set<String> = ["localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"]
+
+    public init?(_ url: URL) {
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = url.host()?.lowercased(), Self.localHosts.contains(host),
+              let port = url.port, (1...65535).contains(port) else { return nil }
+        var path = url.path(percentEncoded: true)
+        if let query = url.query(percentEncoded: true) { path += "?\(query)" }
+        self.port = port
+        self.path = path == "/" ? "" : path
+    }
+}
+
 /// One step of a tunnel stream. Streams are opened by the phone only; the
 /// rest go both ways.
 public enum TunnelFrame: Codable, Sendable, Hashable {

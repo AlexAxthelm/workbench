@@ -174,6 +174,13 @@ struct SessionView: View {
 
     var body: some View {
         conversationView
+            // A link to the Mac's localhost, like the address of a dev
+            // server an agent just started, opens in a preview here.
+            .environment(\.openURL, OpenURLAction { url in
+                guard client.canPreview, let route = PreviewRoute(link: url, projectID: projectID) else { return .systemAction }
+                navigator.push(route)
+                return .handled
+            })
             .modifier(SessionHaptics(answersSent: answersSent, activity: session?.activity, model: session?.model))
             // The bar lives in the scroll view's safe area, so the scroll
             // view knows where its visible bottom is: the last message
@@ -1277,6 +1284,7 @@ struct ChecklistBar: View {
 /// The ⋯ menu as a round button, for the custom header.
 private struct ProjectMenuButton: View {
     @Environment(CompanionClient.self) private var client
+    @Environment(Navigator.self) private var navigator
     let projectID: UUID
     let session: CompanionSession
     var inBar = false
@@ -1321,6 +1329,7 @@ private struct ProjectMenuButton: View {
             ticket: project?.ticket,
             shortcuts: client.canRunShortcuts ? (project?.shortcuts ?? []) : [],
             servers: client.canPreview ? (project?.servers ?? []) : [],
+            canPreview: client.canPreview,
             canManageAgents: client.canManageAgents,
             isRemovableAgent: project?.isWorktree == true && project?.isExternalWorktree != true,
             hasCleanup: project?.cleanup != nil,
@@ -1372,6 +1381,12 @@ private struct ProjectMenuButton: View {
             client.runShortcut(projectID: projectID, shortcutID: id)
         case .stopShortcut(let id):
             client.stopShortcut(projectID: projectID, shortcutID: id)
+        case .runAndPreview(let id):
+            // The preview waits for the server's port, then opens it.
+            if let shortcut = project?.shortcuts?.first(where: { $0.id == id }) {
+                client.startServer(projectID: projectID, shortcut: shortcut)
+            }
+            navigator.push(PreviewRoute(projectID: projectID, port: nil, shortcutID: id))
         case .newTab(let agent):
             client.newClaudeTab(projectID: projectID, prompt: nil, agent: agent)
         case .closeTab:
@@ -1402,6 +1417,7 @@ private struct ProjectMenuModel: Equatable {
     var shortcuts: [CompanionShortcut]
     /// Servers running in the project's tabs, to preview.
     var servers: [CompanionDevServer]
+    var canPreview: Bool
     var canManageAgents: Bool
     var isRemovableAgent: Bool
     var hasCleanup: Bool
@@ -1415,6 +1431,7 @@ private enum ProjectMenuRequest {
     case artifacts
     case runShortcut(String)
     case stopShortcut(String)
+    case runAndPreview(String)
     case newTab(AgentID?)
     case closeTab
     case cleanUp
@@ -1495,6 +1512,9 @@ private struct ProjectMenuList: View, Equatable {
                             }
                         } else {
                             Button(shortcut.name, benchSymbol: shortcut.symbol) { perform(.runShortcut(shortcut.id)) }
+                            if model.canPreview, shortcut.looksLikeServer {
+                                Button("Run and Preview", benchSymbol: "safari") { perform(.runAndPreview(shortcut.id)) }
+                            }
                         }
                     }
                 }
