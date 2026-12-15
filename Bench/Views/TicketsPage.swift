@@ -1,13 +1,14 @@
 import BenchKit
 import SwiftUI
 
-/// Linear tickets, filling the main area and laid out the way Linear
-/// lists them: under their statuses, one line each, with priority, labels
-/// and project. A menu by the title chooses whose: yours, the ones nobody
-/// has taken, or a whole team's, and another puts the newest first in one
-/// list instead. Tick the ones to work on and a bar offers to pick them
-/// up; a ticket that already has an agent takes you to it instead. A
-/// ticket's name opens it in Linear.
+/// Linear's tickets in a project's tab, like the GitHub tab: every open
+/// ticket in your teams, as a board of status columns or a list. A menu by
+/// the title narrows it to yours, nobody's or one team's, and the filter
+/// menu to labels and Linear projects. Drag a card to another column to
+/// change its status; click a ticket to open its details beside the list,
+/// where its status, priority and assignee change and comments go in. Tick
+/// tickets in the list and a bar offers to pick them up; a ticket that
+/// already has an agent offers to go to it instead.
 struct TicketsPage: View {
     @Environment(AppStore.self) private var store
     @State private var model: PickUpTicketsModel
@@ -36,13 +37,23 @@ struct TicketsPage: View {
                     .padding(.bottom, 10)
             }
             Rectangle().fill(Theme.Fill.hairline).frame(height: 1)
-            content
+            HStack(spacing: 0) {
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottom) { actionBar }
+                if model.openIssue != nil, model.isConnected {
+                    Rectangle().fill(Theme.Fill.hairline).frame(width: 1)
+                    TicketDetailPanel(model: model)
+                        .frame(width: TicketsLayout.panelWidth)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(TerminalTheme.shared.canvas)
-        .overlay(alignment: .bottom) { actionBar }
         .animation(Theme.Motion.state, value: model.chosenIssues.isEmpty)
-        .navigationTitle("Tickets")
+        .animation(Theme.Motion.layout, value: model.openIssue == nil)
+        .onExitCommand { if model.openIssue != nil { model.showDetails(nil) } }
         .sheet(isPresented: Binding(
             get: { model.isReviewing },
             set: { if !$0 { model.chooseAgain() } }
@@ -65,7 +76,7 @@ struct TicketsPage: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("Tickets")
+                Text("Linear")
                     .font(.ui(size: Theme.TypeScale.page, weight: .semibold))
                     .fixedSize()
                 if model.isConnected { scopeMenu }
@@ -76,7 +87,9 @@ struct TicketsPage: View {
             }
             Spacer(minLength: 8)
             if model.isConnected {
-                sortMenu
+                layoutPicker
+                filterMenu
+                if model.layout == .list { sortMenu }
                 if model.isLoading {
                     ProgressView().controlSize(.small)
                 } else {
@@ -102,6 +115,10 @@ struct TicketsPage: View {
         guard model.isConnected else { return "Linear" }
         let count = model.issues.count
         if count == 0 { return "" }
+        if model.isFiltered {
+            let shown = model.shown.count
+            return "\(shown) of \(count)"
+        }
         if model.hasMore { return model.sort == .newest ? "The \(count) newest" : "The \(count) changed most recently" }
         return count == 1 ? "1 ticket" : "\(count) tickets"
     }
@@ -111,7 +128,7 @@ struct TicketsPage: View {
         Menu {
             ForEach(model.scopes, id: \.id) { scope in
                 // Teams sit under a line of their own.
-                if scope.id == model.scopes.dropFirst(2).first?.id { Divider() }
+                if scope.id == model.scopes.dropFirst(PickUpTicketsModel.fixedScopes).first?.id { Divider() }
                 Button {
                     model.setScope(scope, store: store)
                 } label: {
@@ -144,6 +161,83 @@ struct TicketsPage: View {
         .help("Choose whose tickets to show")
         .accessibilityLabel("Showing")
         .accessibilityValue(model.scope.title)
+    }
+
+    /// A board of columns, or a list.
+    private var layoutPicker: some View {
+        HStack(spacing: 2) {
+            ForEach(LinearLayout.allCases, id: \.self) { layout in
+                Button {
+                    withAnimation(Theme.Motion.state) { model.setLayout(layout) }
+                } label: {
+                    Image(benchSymbol: layout.symbol)
+                        .font(.ui(size: 11, weight: .medium))
+                        .frame(width: 28, height: 22)
+                        .background(model.layout == layout ? Theme.Fill.selected : .clear,
+                                    in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(model.layout == layout ? .primary : .secondary)
+                .help(layout == .board ? "Show a board, with a column for each status" : "Show a list, one ticket to a line")
+                .accessibilityLabel(layout.title)
+                .accessibilityAddTraits(model.layout == layout ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(Theme.Fill.subtle, in: RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
+    }
+
+    /// Narrows the tickets to some labels or Linear projects.
+    private var filterMenu: some View {
+        let count = model.labelFilter.count + model.projectFilter.count
+        return Menu {
+            Section("Labels") {
+                if model.labels.isEmpty { Text("No Labels") }
+                ForEach(model.labels, id: \.name) { label in
+                    Toggle(label.name, isOn: Binding(get: { model.labelFilter.contains(label.name) },
+                                                     set: { _ in model.toggleLabel(label.name) }))
+                }
+            }
+            Section("Projects") {
+                ForEach(model.linearProjects, id: \.self) { name in
+                    Toggle(name, isOn: Binding(get: { model.projectFilter.contains(name) },
+                                               set: { _ in model.toggleProject(name) }))
+                }
+                if model.hasTicketsWithoutProject {
+                    Toggle("No Project", isOn: Binding(get: { model.projectFilter.contains(PickUpTicketsModel.noProject) },
+                                                       set: { _ in model.toggleProject(PickUpTicketsModel.noProject) }))
+                }
+            }
+            if count > 0 {
+                Divider()
+                Button("Clear Filters") {
+                    model.labelFilter = []
+                    model.projectFilter = []
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(benchSymbol: "line.3.horizontal.decrease")
+                    .font(.ui(size: 10, weight: .medium))
+                    .foregroundStyle(count > 0 ? Theme.accent : .secondary)
+                Text(count > 0 ? "Filter (\(count))" : "Filter")
+                    .font(.ui(size: 12, weight: .medium))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 26)
+            .background(Theme.Fill.subtle, in: RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(model.step != .choose || model.issues.isEmpty)
+        .help("Show only tickets with some labels, or in some Linear projects")
+        .accessibilityLabel("Filter")
+        .accessibilityValue(count > 0 ? "\(count) on" : "Off")
     }
 
     /// How the list is ordered: under statuses, or the newest first.
@@ -190,7 +284,7 @@ struct TicketsPage: View {
             Image(benchSymbol: "magnifyingglass")
                 .font(.ui(size: 11, weight: .medium))
                 .foregroundStyle(.tertiary)
-            TextField("Filter by title, ticket or label", text: $model.search)
+            TextField("Search tickets", text: $model.search)
                 .textFieldStyle(.plain)
                 .font(.ui(size: 12))
                 .focused($searchFocused)
@@ -211,7 +305,7 @@ struct TicketsPage: View {
             }
         }
         .padding(.horizontal, 8)
-        .frame(width: 230, height: 26)
+        .frame(width: 200, height: 26)
         .background(Theme.Fill.subtle, in: RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
             .strokeBorder(Color.primary.opacity(searchFocused ? 0.3 : 0.08)))
@@ -223,7 +317,7 @@ struct TicketsPage: View {
     @ViewBuilder private var content: some View {
         if !model.isConnected {
             TicketsNote(symbol: "ticket", title: "Connect Linear",
-                        message: "See the tickets assigned to you here and start agents on them. It takes a personal API key with Read access.",
+                        message: "See your teams' tickets here, change them, and start agents on them. It takes a personal API key from Linear.",
                         actionTitle: "Open Settings") { store.settingsSection = .integrations }
         } else if model.issues.isEmpty {
             if let problem = model.loadProblem {
@@ -234,8 +328,13 @@ struct TicketsPage: View {
             } else {
                 TicketsNote(symbol: "checkmark.circle", title: emptyTitle, message: emptyMessage)
             }
-        } else if model.shown.isEmpty {
-            TicketsNote(symbol: "magnifyingglass", title: "No Matches", message: "Nothing matches “\(model.search)”.")
+        } else if model.shown.isEmpty, model.layout == .list || model.teams.isEmpty {
+            TicketsNote(symbol: "magnifyingglass", title: "No Matches",
+                        message: model.search.isEmpty ? "No ticket has those labels or projects." : "Nothing matches “\(model.search)”.",
+                        actionTitle: "Clear Filters") { model.clearFilters() }
+        } else if model.layout == .board {
+            TicketBoard(model: model, menu: { issue in AnyView(menu(for: issue)) })
+                .disabled(model.step == .matching)
         } else {
             let shown = model.shown
             // The widest ticket name, so every row's title starts in line.
@@ -273,8 +372,16 @@ struct TicketsPage: View {
                   showsCreated: model.sort == .newest,
                   isChosen: model.chosen.contains(issue.identifier),
                   isRunning: model.running[issue.identifier] != nil,
+                  isOpen: model.openIssue == issue.identifier,
                   toggle: { model.toggle(issue) },
-                  open: { open(issue) })
+                  select: { model.showDetails(model.openIssue == issue.identifier ? nil : issue.identifier) },
+                  menu: { menu(for: issue) })
+    }
+
+    /// What a ticket's right click offers, on the board and in the list:
+    /// its agent, the changes Linear takes, and ways to copy it.
+    @ViewBuilder private func menu(for issue: LinearIssue) -> some View {
+        TicketActions(model: model, issue: issue)
     }
 
     private var emptyTitle: String {
@@ -293,12 +400,6 @@ struct TicketsPage: View {
         case .unassigned: "Tickets nobody has taken in your Linear teams show up here once they're in the backlog, to do or in progress."
         case .team: "This team's tickets show up here once they're in the backlog, to do or in progress."
         }
-    }
-
-    /// Goes to the agent already working on a ticket.
-    private func open(_ issue: LinearIssue) {
-        guard let id = model.running[issue.identifier] else { return }
-        store.openFromCommandBar(id)
     }
 
     // MARK: Picking up
@@ -353,10 +454,14 @@ struct TicketsPage: View {
     }
 }
 
-private enum TicketsLayout {
+enum TicketsLayout {
     /// The page's side margin, which the rows' contents keep too.
     static let margin: CGFloat = 28
     static let rowHeight: CGFloat = 38
+    /// How wide a ticket's details are beside the list.
+    static let panelWidth: CGFloat = 400
+    /// How wide one of the board's columns is.
+    static let columnWidth: CGFloat = 280
 }
 
 /// A status's heading: its circle, its name and how many tickets are in
@@ -405,9 +510,10 @@ private struct TicketGroupHeader: View {
 /// One ticket on one line, in Linear's order: a tick, priority, the
 /// ticket's name, its status, the title, then labels, project and when it
 /// last changed (or, in a list with the newest first, when it was made).
-/// A ticket with an agent shows that instead of a tick, and a click goes
-/// to the agent. A click on the ticket's name opens it in Linear.
-private struct TicketRow: View {
+/// A click opens its details; the tick picks it for an agent. A ticket
+/// with an agent says so instead of offering a tick. A click on the
+/// ticket's name opens it in Linear.
+private struct TicketRow<Menu: View>: View {
     let issue: LinearIssue
     /// The widest ticket name in the list.
     let widest: String
@@ -417,8 +523,11 @@ private struct TicketRow: View {
     var showsCreated = false
     let isChosen: Bool
     let isRunning: Bool
+    /// True while its details are open.
+    var isOpen = false
     let toggle: () -> Void
-    let open: () -> Void
+    let select: () -> Void
+    @ViewBuilder let menu: () -> Menu
     @State private var isHovering = false
     @State private var isPressed = false
 
@@ -460,38 +569,42 @@ private struct TicketRow: View {
         .padding(.leading, TicketsLayout.margin - 24)
         .padding(.trailing, TicketsLayout.margin)
         .frame(height: TicketsLayout.rowHeight)
-        .background(isChosen ? Theme.Fill.selected : isPressed ? Theme.Fill.pressed : isHovering ? Theme.Fill.hover : Color.clear)
+        .background(isChosen || isOpen ? Theme.Fill.selected : isPressed ? Theme.Fill.pressed : isHovering ? Theme.Fill.hover : Color.clear)
         .pressAnimation(isPressed)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.Fill.hairline).frame(height: 1).padding(.leading, TicketsLayout.margin)
         }
         .contentShape(Rectangle())
-        .onTapGesture(perform: isRunning ? open : toggle)
+        .onTapGesture(perform: select)
         .onPressing { isPressed = $0 }
         .onHover { isHovering = $0 }
-        .help(isRunning ? "Go to the agent working on \(issue.identifier)" : "")
-        .contextMenu {
-            if isRunning {
-                Button("Go to Agent", action: open)
-                Divider()
-            }
-            Button("Open in Linear") { NSWorkspace.shared.open(issue.url) }
-            Divider()
-            Button("Copy Ticket ID") { Toasts.shared.copy(issue.identifier, saying: "Ticket ID copied") }
-            Button("Copy Link") { Toasts.shared.copy(issue.url.absoluteString, saying: "Link copied", symbol: "link") }
-            Button("Copy Branch Name") { Toasts.shared.copy(issue.branchName, saying: "Branch name copied") }
-        }
+        .contextMenu { menu() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(issue.identifier), \(issue.title), \(issue.summaryLine)\(assigneeWords)"))
-        .accessibilityValue(isRunning ? "Agent on it" : isChosen ? "Selected" : "Not selected")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(.default, isRunning ? open : toggle)
+        .accessibilityValue(isRunning ? "Agent on it" : isChosen ? "Picked" : "")
+        .accessibilityAddTraits(isOpen ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint("Shows the ticket's details")
+        .accessibilityAction(.default, select)
+        .accessibilityAction(named: isChosen ? "Unpick" : "Pick for an Agent", toggle)
         .accessibilityAction(named: "Open in Linear") { NSWorkspace.shared.open(issue.url) }
     }
 
     /// Linear's checkbox: there when the pointer is on the row or the
-    /// ticket is ticked, out of the way otherwise.
+    /// ticket is ticked, out of the way otherwise. A click on it picks the
+    /// ticket for an agent without opening it.
     private var tick: some View {
+        Button(action: toggle) {
+            tickMark
+                .frame(width: 22, height: TicketsLayout.rowHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isRunning)
+        .help(isChosen ? "Unpick \(issue.identifier)" : "Pick \(issue.identifier) to start an agent on")
+        .padding(.horizontal, -4)
+    }
+
+    private var tickMark: some View {
         ZStack {
             if isChosen {
                 RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous).fill(Theme.accent)
