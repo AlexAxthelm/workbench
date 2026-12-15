@@ -58,7 +58,7 @@ public struct MarkdownText: View {
     """
     #endif
 
-    public enum Block: Equatable {
+    public enum Block: Equatable, Sendable {
         case paragraph(String)
         case heading(level: Int, String)
         /// The code, and the language named on its opening fence (```swift).
@@ -70,6 +70,10 @@ public struct MarkdownText: View {
         case quote(String)
         case rule
         case table(header: [String], rows: [[String]])
+        /// A picture on a line of its own (`![alt](source)`). `source` is
+        /// as written: a path, often relative to the agent's folder, or a
+        /// web address.
+        case image(alt: String, source: String)
     }
 
     /// A block to draw on its own, or a run of prose drawn as one Mac text
@@ -178,6 +182,8 @@ public struct MarkdownText: View {
                     Rectangle().fill(palette.hairline).frame(height: 1).padding(.vertical, 4)
                 case .table(let header, let rows):
                     MarkdownTable(header: header, rows: rows)
+                case .image(let alt, let source):
+                    MarkdownPicture(alt: alt, source: source)
                 }
     }
 
@@ -353,6 +359,9 @@ public struct MarkdownText: View {
                 table.append(tableCells(trimmed))
             } else if trimmed.isEmpty {
                 flushParagraph(); flushTable()
+            } else if let pictures = images(onLine: trimmed) {
+                flushParagraph(); flushTable()
+                blocks += pictures.map { .image(alt: $0.alt, source: $0.source) }
             } else if isRule(trimmed) {
                 flushParagraph(); flushTable()
                 blocks.append(.rule)
@@ -379,6 +388,72 @@ public struct MarkdownText: View {
     }
 
     /// "- [ ] thing" and "- [x] thing" as checkbox glyphs.
+    /// The pictures on a line that holds nothing else, like
+    /// `![Before and after](./build/compare.png)`. Nil when the line has
+    /// anything besides pictures, since a picture in a sentence stays
+    /// inline. A source with spaces can be wrapped in `<…>`, and a title
+    /// after it (`"Like this"`) is dropped.
+    nonisolated public static func images(onLine line: String) -> [(alt: String, source: String)]? {
+        var rest = Substring(line)
+        var found: [(alt: String, source: String)] = []
+        while !rest.isEmpty {
+            guard rest.hasPrefix("![") else { return nil }
+            rest = rest.dropFirst(2)
+            // The alt text ends at its matching "]".
+            var depth = 0
+            var altEnd: Substring.Index?
+            var index = rest.startIndex
+            while index < rest.endIndex {
+                let char = rest[index]
+                if char == "\\" { index = rest.index(after: index); if index < rest.endIndex { index = rest.index(after: index) }; continue }
+                if char == "[" { depth += 1 } else if char == "]" {
+                    if depth == 0 { altEnd = index; break }
+                    depth -= 1
+                }
+                index = rest.index(after: index)
+            }
+            guard let altEnd else { return nil }
+            let alt = String(rest[..<altEnd])
+            rest = rest[rest.index(after: altEnd)...]
+            guard rest.hasPrefix("(") else { return nil }
+            rest = rest.dropFirst()
+            var source: String
+            if rest.hasPrefix("<") {
+                guard let close = rest.firstIndex(of: ">") else { return nil }
+                source = String(rest[rest.index(after: rest.startIndex)..<close])
+                rest = rest[rest.index(after: close)...]
+                guard let paren = rest.firstIndex(of: ")") else { return nil }
+                rest = rest[rest.index(after: paren)...]
+            } else {
+                // Up to the ")" that closes it, allowing balanced ones inside.
+                var depth = 0
+                var end: Substring.Index?
+                var index = rest.startIndex
+                while index < rest.endIndex {
+                    let char = rest[index]
+                    if char == "(" { depth += 1 } else if char == ")" {
+                        if depth == 0 { end = index; break }
+                        depth -= 1
+                    }
+                    index = rest.index(after: index)
+                }
+                guard let end else { return nil }
+                source = String(rest[..<end])
+                rest = rest[rest.index(after: end)...]
+                // A title after the source: `(path "Title")`.
+                if let space = source.firstIndex(where: { $0 == " " }),
+                   source[source.index(after: space)...].trimmingCharacters(in: .whitespaces).first.map({ $0 == "\"" || $0 == "'" }) == true {
+                    source = String(source[..<space])
+                }
+            }
+            source = source.trimmingCharacters(in: .whitespaces)
+            guard !source.isEmpty else { return nil }
+            found.append((alt, source))
+            rest = rest.drop(while: { $0 == " " || $0 == "\t" })
+        }
+        return found.isEmpty ? nil : found
+    }
+
     private static func checkbox(_ text: String) -> String {
         if text.hasPrefix("[ ] ") { return "☐ " + text.dropFirst(4) }
         if text.lowercased().hasPrefix("[x] ") { return "☑ " + text.dropFirst(4) }

@@ -197,6 +197,7 @@ public struct TranscriptTurnView: View {
                     .font(style.bodyFont)
                     .lineSpacing(style.lineSpacing)
                     .foregroundStyle(palette.ink)
+                    .environment(\.markdownImages, message.images)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .copyOnHover(message.text, side: .trailing, when: style.copyOnHover)
@@ -473,6 +474,39 @@ public struct TranscriptImageView: View {
             // No size to hold: nothing until it's decoded, a moment later.
             Color.clear.frame(width: 0, height: 0)
                 .task(id: image.id) { decoded = await ImageCache.shared.load(image) }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The pictures a reply names in Markdown, read in by the Mac, for
+    /// `MarkdownText` to draw where the reply put them.
+    @Entry public var markdownImages: [TranscriptImage] = []
+}
+
+/// A Markdown picture (`![alt](source)`) on a line of its own: the
+/// picture when it was found, otherwise its description, so the line
+/// still says what was meant to be there.
+struct MarkdownPicture: View {
+    @Environment(\.markdownImages) private var images
+    @Environment(\.companionPalette) private var palette
+    let alt: String
+    let source: String
+
+    var body: some View {
+        if let image = images.first(where: { $0.source == source }) {
+            TranscriptImageView(image: image, maxHeight: 360)
+                .accessibilityLabel(alt.isEmpty ? "Picture" : alt)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 2)
+        } else {
+            Label {
+                Text(alt.isEmpty ? (source as NSString).lastPathComponent : alt)
+            } icon: {
+                Image(benchSymbol: "photo")
+            }
+            .foregroundStyle(palette.inkMuted)
+            .help(source)
         }
     }
 }

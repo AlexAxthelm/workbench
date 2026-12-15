@@ -49,6 +49,8 @@ public enum MarkdownExport {
                 out.append("<blockquote>\(body)</blockquote>")
             case .rule:
                 out.append("<hr>")
+            case .image(let alt, let source):
+                out.append("<p><img src=\"\(escape(source))\" alt=\"\(escape(alt))\"></p>")
             case .table(let header, let rows):
                 let head = header.map { "<th>\(inline($0))</th>" }.joined()
                 let body = rows.map { row in "<tr>" + row.map { "<td>\(inline($0))</td>" }.joined() + "</tr>" }.joined()

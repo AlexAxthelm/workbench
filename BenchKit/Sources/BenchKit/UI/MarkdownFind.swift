@@ -88,7 +88,7 @@ public struct MarkdownFind: Equatable, Sendable {
             return [code]
         case .quote(let inner):
             return MarkdownCache.shared.blocks(in: inner).flatMap(pieces)
-        case .rule:
+        case .rule, .image:
             return []
         case .table(let header, let rows):
             return (header + rows.flatMap { $0 }).map(inlineText)
