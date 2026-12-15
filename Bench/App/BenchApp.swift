@@ -608,7 +608,8 @@ struct BenchCommands: Commands {
                 .disabled(!store.hasProjectOnScreen)
             Button("Brain Dump…") { actions.startSendTasks() }
                 .keyboardShortcut("n", modifiers: [.command, .option])
-            Button("Linear Tickets") { store.showsTickets = true }
+            Button("Linear Tickets") { actions.openLinear() }
+                .disabled(!actions.canOpenLinear)
             Button("GitHub Issues and Pull Requests") { actions.openGitHub() }
                 .disabled(!actions.canOpenGitHub)
             Divider()

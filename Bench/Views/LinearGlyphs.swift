@@ -17,6 +17,9 @@ extension Color {
 }
 
 enum LinearColors {
+    /// Linear's violet, for its tab's icon.
+    static let brand = Color(light: Color(.sRGB, red: 0.35, green: 0.36, blue: 0.80), dark: Color(.sRGB, red: 0.51, green: 0.53, blue: 0.94))
+
     /// How bright a hex color is, 0 to 1.
     private static func luminance(_ hex: String?) -> Double? {
         guard var text = hex?.trimmingCharacters(in: .whitespaces) else { return nil }

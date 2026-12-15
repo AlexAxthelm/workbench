@@ -13,6 +13,9 @@ enum TabKind: String, Codable, CaseIterable {
     case review
     /// The project's GitHub repo: its open issues and pull requests.
     case github
+    /// Linear's tickets, as a board or a list, to change and pick up.
+    /// Every ticket in your teams, whichever project the tab is in.
+    case linear
 
     var defaultTitle: String {
         switch self {
@@ -23,6 +26,7 @@ enum TabKind: String, Codable, CaseIterable {
         case .file: "File"
         case .review: "Review"
         case .github: "GitHub"
+        case .linear: "Linear"
         }
     }
 
@@ -35,6 +39,7 @@ enum TabKind: String, Codable, CaseIterable {
         case .file: "doc.text"
         case .review: "checklist"
         case .github: "arrow.triangle.pull"
+        case .linear: "ticket"
         }
     }
 }

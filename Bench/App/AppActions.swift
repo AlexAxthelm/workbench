@@ -22,6 +22,16 @@ struct AppActions {
     /// A project on this Mac is on screen, to show the GitHub page of.
     var canOpenGitHub: Bool { store.selectedRemote == nil && store.selectedProjectID != nil }
 
+    /// Linear is connected, and there's a project here to hold its tab.
+    var canOpenLinear: Bool { LinearAccount.shared.isConnected && store.linearHomeID != nil }
+
+    /// Shows Linear's tickets in a tab of the project on screen, or the
+    /// first project when none is.
+    func openLinear() {
+        guard let id = store.linearHomeID else { return }
+        store.openLinear(in: id)
+    }
+
     /// Shows the open issues and pull requests of the project on screen.
     func openGitHub() {
         guard store.selectedRemote == nil, let id = store.selectedProjectID else { return }
@@ -49,7 +59,7 @@ struct AppActions {
     func closeTab() {
         // Holding ⌘W a moment too long closes one tab, not a row of them.
         if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
-        // What's in front closes first: Settings, the Overview or Tickets, then the
+        // What's in front closes first: Settings, the Overview or Usage, then the
         // New Tab page. The tab underneath isn't the one you're looking at.
         if store.settingsSection != nil {
             store.settingsSection = nil
@@ -57,10 +67,6 @@ struct AppActions {
         }
         if store.showsOverview {
             store.showsOverview = false
-            return
-        }
-        if store.showsTickets {
-            store.showsTickets = false
             return
         }
         if store.showsUsage {
@@ -343,7 +349,6 @@ struct AppActions {
 
     func showPastSessions() {
         store.showsOverview = false
-        store.showsTickets = false
         store.showsUsage = false
         store.showsHistory = true
     }
@@ -409,7 +414,7 @@ struct AppActions {
                                         keywords: ["send tasks", "agents", "worktree", "split", "several projects"]) { startSendTasks() })
         actions.append(CommandBarAction(id: "pick-up-tickets", title: "Linear Tickets",
                                         symbol: "ticket",
-                                        keywords: ["linear", "tickets", "issues", "agents", "assigned", "backlog"]) { store.showsTickets = true })
+                                        keywords: ["linear", "tickets", "issues", "agents", "assigned", "backlog"]) { openLinear() })
         if canOpenGitHub {
             actions.append(CommandBarAction(id: "github", title: "GitHub Issues and Pull Requests", symbol: "arrow.triangle.pull",
                                             keywords: ["github", "issues", "pull requests", "prs", "review", "agents", "gh"]) { openGitHub() })

@@ -100,6 +100,9 @@ private struct TabContent: View {
         } else if tab.kind == .github {
             GitHubPage(project: project)
                 .id(tab.id)
+        } else if tab.kind == .linear {
+            TicketsPage()
+                .id(tab.id)
         } else if tab.kind == .review, let number = tab.review?.pullRequest {
             PullRequestBriefView(project: project, monitor: monitors.monitor(for: project), number: number)
                 .id(tab.id)
@@ -352,6 +355,11 @@ private struct LocalProjectStart: View {
                 .init(title: "GitHub", symbol: "arrow.triangle.pull",
                       help: "GitHub: this repo's open issues and pull requests, to start agents on") {
                     store.openGitHub(in: project.id)
+                },
+            ] : []) + (LinearAccount.shared.isConnected ? [
+                .init(title: "Linear", symbol: "ticket",
+                      help: "Linear: your teams' tickets as a board, to change and start agents on") {
+                    store.openLinear(in: project.id)
                 },
             ] : []),
             shortcuts: shortcutActions,
@@ -935,6 +943,7 @@ private struct TabButton: View {
         case .file: .indigo
         case .review: .purple
         case .github: GitHubColors.open
+        case .linear: LinearColors.brand
         case .shell: .secondary
         }
     }

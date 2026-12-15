@@ -75,6 +75,11 @@ struct ContentView: View {
             // saves the window as settings-<section>.png there, then quits.
             // BENCH_OPEN_LINK=<url> clicks a link a few seconds after launch,
             // the way the chat or a terminal would.
+            // BENCH_OPEN_TICKETS=1 opens Linear's tab at launch.
+            .task {
+                guard AppStore.opensOnTickets, let id = store.linearHomeID else { return }
+                store.openLinear(in: id)
+            }
             .task {
                 guard let link = ProcessInfo.processInfo.environment["BENCH_OPEN_LINK"].flatMap(URL.init(string:)) else { return }
                 try? await Task.sleep(for: .seconds(4))
@@ -377,14 +382,6 @@ struct ContentView: View {
                 .background(TerminalTheme.shared.canvas)
                 .ignoresSafeArea(.container, edges: .top)
                 .transition(.opacity)
-            } else if store.showsTickets {
-                VStack(spacing: 0) {
-                    PlainMainBand()
-                    TicketsPage()
-                }
-                .background(TerminalTheme.shared.canvas)
-                .ignoresSafeArea(.container, edges: .top)
-                .transition(.opacity)
             } else if store.showsUsage {
                 VStack(spacing: 0) {
                     PlainMainBand()
@@ -442,7 +439,6 @@ struct ContentView: View {
     /// whichever section is open, so moving between sections doesn't fade.
     private var page: Int {
         if store.showsOverview { return 1 }
-        if store.showsTickets { return 2 }
         if store.showsUsage { return 3 }
         if store.settingsSection != nil { return 4 }
         return 0

@@ -23,7 +23,6 @@ final class AppStore {
             if let oldValue, oldValue != selectedProjectID { closeInactiveTabs() }
             // Picking a project (click, ⌘1–9, a notification) leaves the Overview.
             showsOverview = false
-            showsTickets = false
             showsUsage = false
             settingsSection = nil
             selectedRemote = nil
@@ -48,7 +47,6 @@ final class AppStore {
         didSet {
             if selectedRemote != nil {
                 showsOverview = false
-                showsTickets = false
                 showsUsage = false
                 settingsSection = nil
             }
@@ -127,23 +125,13 @@ final class AppStore {
         didSet {
             if showsOverview {
                 settingsSection = nil
-                showsTickets = false
                 showsUsage = false
             }
         }
     }
-    /// True while your Linear tickets fill the main area.
-    var showsTickets = AppStore.opensOnTickets {
-        didSet {
-            if showsTickets {
-                showsOverview = false
-                showsUsage = false
-                settingsSection = nil
-            }
-        }
-    }
-    /// BENCH_OPEN_TICKETS=1 opens on the Tickets page, for checking layouts.
-    private static var opensOnTickets: Bool {
+    /// BENCH_OPEN_TICKETS=1 opens the selected project's Linear tab at
+    /// launch, for checking layouts.
+    static var opensOnTickets: Bool {
         #if DEBUG
         ProcessInfo.processInfo.environment["BENCH_OPEN_TICKETS"] != nil
         #else
@@ -165,7 +153,6 @@ final class AppStore {
         didSet {
             if settingsSection != nil {
                 showsOverview = false
-                showsTickets = false
                 showsUsage = false
             }
         }
@@ -194,14 +181,13 @@ final class AppStore {
         didSet {
             if showsUsage {
                 showsOverview = false
-                showsTickets = false
                 settingsSection = nil
             }
         }
     }
-    /// True while a page that isn't a project (Overview, Tickets, Usage or
+    /// True while a page that isn't a project (Overview, Usage or
     /// Settings) is showing.
-    var showsPage: Bool { showsOverview || showsTickets || showsUsage || settingsSection != nil }
+    var showsPage: Bool { showsOverview || showsUsage || settingsSection != nil }
     /// True while the selected project's Past Sessions popover is open.
     var showsHistory = false
     /// The file a review tab was last asked to scroll to. Not saved.
@@ -1294,18 +1280,37 @@ final class AppStore {
 
     /// Shows the project's GitHub page, its open issues and pull requests:
     /// in the tab already showing it, or a new one after the current tab.
-    func openGitHub(in projectID: UUID) {
+    func openGitHub(in projectID: UUID) { openPageTab(.github, in: projectID) }
+
+    /// Shows Linear's tickets, every one in your teams whatever the
+    /// project, in a tab of the project given: the tab already showing
+    /// them, or a new one after the current tab.
+    func openLinear(in projectID: UUID) { openPageTab(.linear, in: projectID) }
+
+    /// The project Linear's tab opens in from the band or a menu: the one
+    /// on screen, or else the first in the sidebar. Nil with no projects.
+    var linearHomeID: UUID? {
+        selectedProjectID ?? projects.first(where: { $0.parentID == nil })?.id ?? projects.first?.id
+    }
+
+    /// True while the project on screen shows its Linear tab.
+    var showsLinear: Bool {
+        !showsPage && selectedRemote == nil && selectedProject?.selectedTab?.kind == .linear
+    }
+
+    /// A tab that shows a page of its own, one to a project: selects the
+    /// one there, or adds it after the current tab.
+    private func openPageTab(_ kind: TabKind, in projectID: UUID) {
         showsOverview = false
-        showsTickets = false
         showsUsage = false
         settingsSection = nil
         selectedProjectID = projectID
         update(projectID) { project in
-            if let existing = project.tabs.first(where: { $0.kind == .github }) {
+            if let existing = project.tabs.first(where: { $0.kind == kind }) {
                 project.selectedTabID = existing.id
                 return
             }
-            let tab = TabRecord(kind: .github)
+            let tab = TabRecord(kind: kind)
             let current = project.tabs.firstIndex { $0.id == project.selectedTab?.id }
             project.tabs.insert(tab, at: current.map { $0 + 1 } ?? project.tabs.endIndex)
             project.selectedTabID = tab.id
