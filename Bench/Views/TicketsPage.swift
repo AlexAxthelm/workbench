@@ -17,8 +17,17 @@ struct TicketsPage: View {
     @State private var linear = LinearAccount.shared
     @FocusState private var searchFocused: Bool
 
-    init(model: PickUpTicketsModel = PickUpTicketsModel()) {
+    /// The project whose tab this is, which keeps the filters.
+    let projectID: UUID?
+
+    init(model: PickUpTicketsModel = PickUpTicketsModel(), projectID: UUID? = nil) {
         _model = State(initialValue: model)
+        self.projectID = projectID
+    }
+
+    /// The filters as the project keeps them.
+    private var filter: LinearFilter {
+        LinearFilter(labels: model.labelFilter.sorted(), projects: model.projectFilter.sorted())
     }
 
     var body: some View {
@@ -61,12 +70,23 @@ struct TicketsPage: View {
             TicketReviewSheet(model: model)
         }
         .task {
+            // The filters this project's tab had last time.
+            if let projectID, let saved = store.project(projectID)?.linearFilter {
+                model.labelFilter = Set(saved.labels)
+                model.projectFilter = Set(saved.projects)
+            }
             // A model handed in ready-made, as previews do, is left alone.
             guard model.isLoading else { return }
             await model.load(from: store)
         }
         // An agent's worktree coming or going changes which tickets are taken.
         .onChange(of: store.projects.map(\.id)) { model.refreshRunning(store: store) }
+        .onChange(of: filter) { _, new in
+            if let projectID { store.setLinearFilter(new, for: projectID) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: LinearIssues.didChange)) { note in
+            if let changed = note.object as? LinearIssue { model.took(changed) }
+        }
         .onChange(of: linear.isConnected) { Task { await model.load(from: store) } }
         .onDisappear { model.cancel() }
     }

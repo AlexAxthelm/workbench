@@ -242,6 +242,16 @@ final class PickUpTicketsModel {
         }
     }
 
+    /// Takes a change Linear has, made here or by an agent starting.
+    func took(_ changed: LinearIssue) {
+        guard !saving.contains(changed.identifier), let at = issues.firstIndex(where: { $0.identifier == changed.identifier }) else { return }
+        var changed = changed
+        // A list of your own doesn't say whose each ticket is.
+        if issues[at].isMine == nil, changed.isMine == true { changed.isMine = nil }
+        issues[at] = changed
+        if detail?.issue.identifier == changed.identifier { detail?.issue = changed }
+    }
+
     // MARK: Details
 
     /// Opens a ticket's details beside the list, and asks Linear for the

@@ -9,7 +9,7 @@ struct LinearSettings: View {
 
     var body: some View {
         SettingsGroup(title: "Linear",
-                      footer: "Workbench only changes a ticket when you do it in the Linear tab: its status, priority, assignee, or a comment. Agents never change Linear. Tickets also move along by themselves when your workspace has Linear's GitHub integration, since agents work on the branch name Linear suggests.") {
+                      footer: "Workbench changes a ticket when you do it in the Linear tab, and moves a ticket to In Progress when you start an agent on it. With a Read-only key, it says so once and then leaves tickets alone. Tickets also move along by themselves when your workspace has Linear's GitHub integration, since agents work on the branch name Linear suggests.") {
             if let name = account.name {
                 SettingsRow(title: "Connected as \(name)",
                             detail: "Open the Linear tab to see your teams' tickets, change them, and start agents on them.") {
@@ -19,7 +19,7 @@ struct LinearSettings: View {
             } else {
                 SettingsRow(title: "API key",
                             detail: account.problem ?? "A personal API key from Linear. It's kept in your Keychain.",
-                            more: "In Linear, open Settings, then Security & access, and make a new personal API key. Give it Read and Write access so you can change tickets from the Linear tab. A key with only Read access still lists tickets and starts agents, but can't change anything.") {
+                            more: "In Linear, open Settings, then Security & access, and make a new personal API key. Give it Read and Write access so you can change tickets from the Linear tab. A key with only Read access still lists tickets and starts agents, but can't change anything, including moving tickets to In Progress.") {
                     HStack(spacing: 8) {
                         SecureField("", text: $key, prompt: Text("lin_api_…"))
                             .accessibilityLabel("Linear API key")

@@ -2,8 +2,8 @@ import BenchKit
 import Foundation
 
 /// Starts an agent on one of your Linear tickets: reads the ticket, saves
-/// it and its pictures into the new worktree, and opens an agent tab on
-/// the branch Linear suggests.
+/// it and its pictures into the new worktree, opens an agent tab on the
+/// branch Linear suggests, and moves the ticket to In Progress.
 enum LinearAgent {
     /// A ticket read from Linear and ready to hand to an agent.
     struct Prepared: Sendable {
@@ -36,6 +36,8 @@ enum LinearAgent {
             try save(prepared, in: folder)
         }
         store.setLinear(LinearLink(identifier: prepared.issue.identifier, url: prepared.issue.url, title: prepared.issue.title), for: id)
+        // The ticket is being worked on now, so it says so in Linear.
+        Task { await LinearIssues.markStarted(prepared.issue) }
         return id
     }
 

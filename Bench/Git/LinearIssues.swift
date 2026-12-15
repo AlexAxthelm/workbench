@@ -60,9 +60,30 @@ enum LinearIssues {
     @MainActor static func update(_ issue: LinearIssue, _ change: LinearChange) async -> Result<LinearIssue, LinearFailure> {
         let result = await ask(LinearAPI.updateBody(issue.linearID ?? issue.identifier, change))
             .flatMap { LinearAPI.parseUpdate($0.data, status: $0.status) }
-        if case .success(let changed) = result { remember(changed) }
+        switch result {
+        case .success(let changed): remember(changed)
+        case .failure(.readOnly): LinearAccount.shared.keyIsReadOnly()
+        case .failure: break
+        }
         return result
     }
+
+    /// Moves a ticket an agent just started on to its team's first status
+    /// for work under way (usually In Progress). Only from the backlog, to
+    /// do or triage: a ticket already further along stays put. Quiet when
+    /// it can't: a key that can only read is told once, and never again.
+    @MainActor static func markStarted(_ issue: LinearIssue) async {
+        guard ["backlog", "unstarted", "triage"].contains(issue.stateType), !LinearAccount.shared.isReadOnly else { return }
+        if teamCache.first(where: { $0.key == issue.teamKey })?.states == nil { _ = await teams() }
+        guard let state = teamCache.first(where: { $0.key == issue.teamKey })?.states?.first(where: { $0.type == "started" }) else { return }
+        if case .failure(.readOnly) = await update(issue, .state(state)) {
+            LinearAccount.shared.keyIsReadOnly(movingTicket: issue.identifier)
+        }
+    }
+
+    /// Posted with the changed ticket as its object whenever a change
+    /// reaches Linear, so a list showing it can catch up.
+    static let didChange = Notification.Name("LinearIssueChanged")
 
     /// Adds a comment to a ticket.
     static func comment(on issue: LinearIssue, _ text: String) async -> Result<LinearTicket.Comment, LinearFailure> {
@@ -81,6 +102,7 @@ enum LinearIssues {
         }
         swap(&cache)
         for key in scopedCache.keys { swap(&scopedCache[key]!.issues) }
+        NotificationCenter.default.post(name: didChange, object: changed)
     }
 
     /// A scope's open tickets, a page at a time up to
@@ -300,11 +322,48 @@ final class LinearAccount {
         self.file = file
         if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.self, from: data) {
             name = saved.name
+            isReadOnly = saved.readOnly ?? false
+            toldReadOnly = saved.toldReadOnly ?? false
         }
     }
 
     private struct Saved: Codable {
         var name: String
+        /// Linear turned down a change with this key: it can only read.
+        var readOnly: Bool?
+        /// The note about it has been shown, so it never is again.
+        var toldReadOnly: Bool?
+    }
+
+    /// True once Linear has turned down a change because the key can only
+    /// read. Moving tickets when an agent starts then stops trying. A new
+    /// key starts over.
+    private(set) var isReadOnly = false
+    @ObservationIgnored private var toldReadOnly = false
+
+    private func save() {
+        guard let name else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(Saved(name: name, readOnly: isReadOnly ? true : nil, toldReadOnly: toldReadOnly ? true : nil))
+            .write(to: file, options: .atomic)
+    }
+
+    /// Notes that the key can only read. The first time, and only then,
+    /// says so and what to do about it, for something Workbench tried on
+    /// its own (a ticket moving when its agent starts). A change you made
+    /// yourself says why it didn't stick each time, where it happens.
+    func keyIsReadOnly(movingTicket identifier: String? = nil) {
+        let first = !isReadOnly
+        isReadOnly = true
+        if let identifier, !toldReadOnly {
+            toldReadOnly = true
+            Toasts.shared.show("Linear tickets won't move when agents start",
+                               subtitle: "\(identifier) kept its status: your key can only read. Add one with Write access in Settings.",
+                               tone: .warning, for: .seconds(14))
+            save()
+        } else if first {
+            save()
+        }
     }
 
     /// Checks a key with Linear and keeps it if Linear knows it.
@@ -323,6 +382,9 @@ final class LinearAccount {
             }
             self.name = name
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            // A new key gets its own chance to change things.
+            isReadOnly = false
+            toldReadOnly = false
             try? JSONEncoder().encode(Saved(name: name)).write(to: file, options: .atomic)
         case .failure(let failure):
             problem = failure == .rejectedKey ? "Linear didn't accept that key. Copy it again and paste the whole thing." : failure.message
