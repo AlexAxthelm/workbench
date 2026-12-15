@@ -78,7 +78,7 @@ final class TranscriptStreamer: @unchecked Sendable {
                     DispatchQueue.main.async { MainActor.assumeIsolated { completion([], false) } }
                     return
                 }
-                var read = Self.readBackward(handle, end: at, want: count, format: Agents.transcripts(for: path).format, options: options)
+                var read = Self.readBackward(handle, path: path, end: at, want: count, format: Agents.transcripts(for: path).format, options: options)
                 try? handle.close()
                 ImagePreviews.shared.shrinkNow(&read.messages)
                 for message in read.messages { state.lineStarts[message.id] = read.parsedFrom }
@@ -89,7 +89,7 @@ final class TranscriptStreamer: @unchecked Sendable {
             // What's kept may not reach back far enough: before what was
             // parsed, or before what was let go of. Read on from there.
             if index < count, let from = Self.unreadStart(state), let handle = FileHandle(forReadingAtPath: path) {
-                var read = Self.readBackward(handle, end: from, want: count - index, format: Agents.transcripts(for: path).format, options: options)
+                var read = Self.readBackward(handle, path: path, end: from, want: count - index, format: Agents.transcripts(for: path).format, options: options)
                 try? handle.close()
                 ImagePreviews.shared.shrinkNow(&read.messages)
                 for message in read.messages { state.lineStarts[message.id] = read.parsedFrom }
@@ -185,6 +185,7 @@ final class TranscriptStreamer: @unchecked Sendable {
             fresh.append(contentsOf: parsed)
             lineStart += UInt64(line.count) + 1
         }
+        MarkdownImages.attach(&fresh, transcript: state.path)
         // Previews from here on: a screenshot is a megabyte or two, and a
         // conversation kept for hours held every one of them whole.
         ImagePreviews.shared.shrinkNow(&fresh)
@@ -216,7 +217,7 @@ final class TranscriptStreamer: @unchecked Sendable {
             partial = Data(tail[tail.index(after: lastNewline)...])
             lineEnd = end - UInt64(partial.count)
         }
-        let read = readBackward(handle, end: lineEnd, want: keptLimit(options), format: Agents.transcripts(for: state.path).format, options: options)
+        let read = readBackward(handle, path: state.path, end: lineEnd, want: keptLimit(options), format: Agents.transcripts(for: state.path).format, options: options)
         state.messages = read.messages
         for message in read.messages { state.lineStarts[message.id] = read.parsedFrom }
         PlanText.fill(&state.messages, lastFile: &state.planFile)
@@ -228,7 +229,7 @@ final class TranscriptStreamer: @unchecked Sendable {
     /// Parses whole lines backward from `end` (a line boundary) until
     /// there are `want` messages or the file's start. Returns them, oldest
     /// first, and the byte where the oldest parsed line starts.
-    private static func readBackward(_ handle: FileHandle, end: UInt64, want: Int, format: any TranscriptFormat,
+    private static func readBackward(_ handle: FileHandle, path: String, end: UInt64, want: Int, format: any TranscriptFormat,
                                      options: TranscriptParser.Options) -> (messages: [TranscriptMessage], parsedFrom: UInt64) {
         var messages: [TranscriptMessage] = []
         var parsedFrom = end
@@ -249,6 +250,7 @@ final class TranscriptStreamer: @unchecked Sendable {
             for line in data.split(separator: UInt8(ascii: "\n")) {
                 earlier.append(contentsOf: format.messages(in: Data(line), options: options))
             }
+            MarkdownImages.attach(&earlier, transcript: path)
             ImagePreviews.shared.shrinkNow(&earlier)
             var planFile: String?
             PlanText.fill(&earlier, lastFile: &planFile)

@@ -168,12 +168,14 @@ nonisolated final class ImagePreviews: @unchecked Sendable {
             }
             guard data.range(of: needle) != nil else { continue }
             for line in data.split(separator: UInt8(ascii: "\n")) where line.range(of: needle) != nil {
-                let messages = format.messages(in: Data(line), options: .init(keepsResults: true))
+                var messages = format.messages(in: Data(line), options: .init(keepsResults: true))
+                MarkdownImages.attach(&messages, transcript: path)
                 if let found = messages.lazy.flatMap(\.images).first(where: { $0.id == id }) { return found }
             }
         }
         if carry.range(of: needle) != nil {
-            let messages = format.messages(in: carry, options: .init(keepsResults: true))
+            var messages = format.messages(in: carry, options: .init(keepsResults: true))
+            MarkdownImages.attach(&messages, transcript: path)
             return messages.lazy.flatMap(\.images).first { $0.id == id }
         }
         return nil
