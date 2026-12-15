@@ -33,7 +33,8 @@ struct TicketBoard: View {
                 .padding(.bottom, 14)
                 .frame(height: geometry.size.height, alignment: .top)
             }
-            .scrollIndicators(.automatic)
+            // Always there, so a long board can be dragged along quickly.
+            .scrollIndicators(.visible)
         }
     }
 }
@@ -77,7 +78,7 @@ private struct BoardColumn: View {
                 .padding(.horizontal, 8)
                 .padding(.bottom, 64)
             }
-            .scrollIndicators(.never)
+            .scrollIndicators(.visible)
         }
         .frame(width: TicketsLayout.columnWidth)
         .frame(maxHeight: .infinity, alignment: .top)

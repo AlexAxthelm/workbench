@@ -99,6 +99,10 @@ struct TicketDetailPanel: View {
                         Text(issue.state.isEmpty ? "No Status" : issue.state)
                     }
                 }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
                 .disabled(states.isEmpty)
             }
             property("Priority") {
@@ -116,6 +120,10 @@ struct TicketDetailPanel: View {
                         Text(LinearPriorities.name(issue.priority))
                     }
                 }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
             }
             property("Assignee") {
                 let mine = issue.isMine ?? (model.scope == .assigned)
@@ -133,6 +141,10 @@ struct TicketDetailPanel: View {
                         }
                     }
                 }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
             }
             if !issue.teamName.isEmpty {
                 property("Team") { plainValue(issue.teamName) }
@@ -166,8 +178,15 @@ struct TicketDetailPanel: View {
         .frame(minHeight: 28)
     }
 
+    /// A property's value as a button that opens its menu: the value, then
+    /// a small chevron, on one quiet background.
     private func valueLabel(@ViewBuilder _ content: () -> some View) -> some View {
-        HStack(spacing: 6) { content() }
+        HStack(spacing: 6) {
+            content()
+            Image(benchSymbol: "chevron.up.chevron.down")
+                .font(.ui(size: 8, weight: .semibold))
+                .foregroundStyle(.tertiary)
+        }
             .font(.ui(size: 12, weight: .medium))
             .lineLimit(1)
             .padding(.horizontal, 7)

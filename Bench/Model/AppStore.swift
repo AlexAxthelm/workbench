@@ -1298,6 +1298,13 @@ final class AppStore {
         !showsPage && selectedRemote == nil && selectedProject?.selectedTab?.kind == .linear
     }
 
+    /// Keeps the Linear tab's filters for a project, for next time.
+    func setLinearFilter(_ filter: LinearFilter, for projectID: UUID) {
+        let saved = filter.isEmpty ? nil : filter
+        guard project(projectID)?.linearFilter != saved else { return }
+        update(projectID) { $0.linearFilter = saved }
+    }
+
     /// A tab that shows a page of its own, one to a project: selects the
     /// one there, or adds it after the current tab.
     private func openPageTab(_ kind: TabKind, in projectID: UUID) {

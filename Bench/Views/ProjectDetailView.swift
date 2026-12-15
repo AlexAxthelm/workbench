@@ -101,7 +101,7 @@ private struct TabContent: View {
             GitHubPage(project: project)
                 .id(tab.id)
         } else if tab.kind == .linear {
-            TicketsPage()
+            TicketsPage(projectID: project.id)
                 .id(tab.id)
         } else if tab.kind == .review, let number = tab.review?.pullRequest {
             PullRequestBriefView(project: project, monitor: monitors.monitor(for: project), number: number)

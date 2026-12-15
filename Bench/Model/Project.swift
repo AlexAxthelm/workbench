@@ -292,6 +292,10 @@ struct Project: Codable, Identifiable, Hashable {
     /// one, so its page can say an agent is on it. nil for the rest.
     var github: GitHubLink?
 
+    /// The Linear tab's filters in this project, so it opens on the same
+    /// tickets next time. nil when nothing is filtered.
+    var linearFilter: LinearFilter?
+
     /// Pairs of tabs (terminals, or a page beside one) shown side by side or stacked. A tab is in
     /// at most one pair. nil when there are none.
     var splits: [TabSplit]?
@@ -424,4 +428,13 @@ struct ReviewTarget: Codable, Hashable {
     static func branch(_ name: String?) -> ReviewTarget {
         ReviewTarget(commit: nil, title: name.map { "Review \($0)" } ?? "Review Branch")
     }
+}
+
+/// What the Linear tab in a project shows only: tickets with one of these
+/// labels, in one of these Linear projects. Empty means no filter.
+struct LinearFilter: Codable, Hashable {
+    var labels: [String] = []
+    var projects: [String] = []
+
+    var isEmpty: Bool { labels.isEmpty && projects.isEmpty }
 }
