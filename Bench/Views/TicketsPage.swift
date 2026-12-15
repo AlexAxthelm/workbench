@@ -279,6 +279,7 @@ struct TicketsPage: View {
 
     private var emptyTitle: String {
         switch model.scope {
+        case .all: "No Open Tickets"
         case .assigned: "Nothing Assigned to You"
         case .unassigned: "Nothing Unassigned"
         case .team(_, let name): "Nothing Open in \(name)"
@@ -287,6 +288,7 @@ struct TicketsPage: View {
 
     private var emptyMessage: String {
         switch model.scope {
+        case .all: "Your teams' tickets show up here once they're in the backlog, to do or in progress."
         case .assigned: "Tickets assigned to you in Linear show up here once they're in the backlog, to do or in progress."
         case .unassigned: "Tickets nobody has taken in your Linear teams show up here once they're in the backlog, to do or in progress."
         case .team: "This team's tickets show up here once they're in the backlog, to do or in progress."

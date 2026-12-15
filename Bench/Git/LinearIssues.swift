@@ -3,8 +3,9 @@ import Foundation
 import Security
 
 /// Your Linear tickets, asked of Linear's API with the key from Settings.
-/// Workbench only reads: every request is a query, and the key it asks
-/// for needs Read access and nothing more.
+/// Listing and picking up tickets only reads, and works with a key that
+/// has Read access. The Linear tab's changes (status, priority, who has
+/// it, comments) need a key with Write access; one without is told so.
 enum LinearIssues {
     /// The last list, so a picker can show tickets the moment it opens
     /// while a fresh list loads.
@@ -40,11 +41,46 @@ enum LinearIssues {
 
     @MainActor static var cachedTeams: [LinearTeam] { teamCache }
 
+    /// Your own id in Linear, once the teams have been asked for.
+    @MainActor private(set) static var viewerID: String?
+
     /// The teams you're on. A failure keeps the last list for `cachedTeams`.
     @MainActor static func teams() async -> Result<[LinearTeam], LinearFailure> {
-        let result = await ask(LinearAPI.body(LinearAPI.teamsQuery)).flatMap { LinearAPI.parseTeams($0.data, status: $0.status) }
+        let reply = await ask(LinearAPI.body(LinearAPI.teamsQuery))
+        if case .success(let answer) = reply, let id = LinearAPI.parseViewerID(answer.data, status: answer.status) { viewerID = id }
+        let result = reply.flatMap { LinearAPI.parseTeams($0.data, status: $0.status) }
         if case .success(let teams) = result { teamCache = teams }
         return result
+    }
+
+    // MARK: Changing tickets
+
+    /// Makes a change to a ticket in Linear, and gives it back as Linear
+    /// now has it. The lists kept here take the change too.
+    @MainActor static func update(_ issue: LinearIssue, _ change: LinearChange) async -> Result<LinearIssue, LinearFailure> {
+        let result = await ask(LinearAPI.updateBody(issue.linearID ?? issue.identifier, change))
+            .flatMap { LinearAPI.parseUpdate($0.data, status: $0.status) }
+        if case .success(let changed) = result { remember(changed) }
+        return result
+    }
+
+    /// Adds a comment to a ticket.
+    static func comment(on issue: LinearIssue, _ text: String) async -> Result<LinearTicket.Comment, LinearFailure> {
+        await ask(LinearAPI.commentBody(issue.linearID ?? issue.identifier, text: text))
+            .flatMap { LinearAPI.parseComment($0.data, status: $0.status) }
+    }
+
+    /// Puts a changed ticket in every list kept here that has it.
+    @MainActor private static func remember(_ changed: LinearIssue) {
+        func swap(_ issues: inout [LinearIssue]) {
+            guard let at = issues.firstIndex(where: { $0.identifier == changed.identifier }) else { return }
+            // A list of your own doesn't say whose each ticket is.
+            var changed = changed
+            if issues[at].isMine == nil, changed.isMine == true { changed.isMine = nil }
+            issues[at] = changed
+        }
+        swap(&cache)
+        for key in scopedCache.keys { swap(&scopedCache[key]!.issues) }
     }
 
     /// A scope's open tickets, a page at a time up to
@@ -53,8 +89,8 @@ enum LinearIssues {
     /// order, and that list stays the one other devices are shown.
     @MainActor static func load(_ scope: LinearScope, teams: [LinearTeam], sort: LinearSort = .status) async -> Result<Scoped, LinearFailure> {
         if scope == .assigned { return await load().map { Scoped(issues: $0) } }
-        // On no teams there's nothing nobody has taken.
-        if scope == .unassigned, teams.isEmpty { return .success(Scoped()) }
+        // On no teams there's nothing nobody has taken, and nothing at all.
+        if scope == .unassigned || scope == .all, teams.isEmpty { return .success(Scoped()) }
         var found = Scoped()
         var after: String?
         repeat {
@@ -134,6 +170,7 @@ enum LinearIssues {
         cache = []
         scopedCache = [:]
         teamCache = []
+        viewerID = nil
     }
 
     // MARK: Asking

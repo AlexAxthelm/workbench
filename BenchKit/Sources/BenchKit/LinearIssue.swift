@@ -2,7 +2,7 @@ import Foundation
 
 /// One of your Linear tickets, as Linear's API reports it. An agent can
 /// start from one: the ticket names its branch and is handed to the agent
-/// as a file. Workbench only ever reads from Linear.
+/// as a file. The Mac's Linear tab can also change one (see LinearWrite).
 public struct LinearIssue: Codable, Equatable, Hashable, Identifiable, Sendable {
     /// The ticket's short name, like "ENG-412".
     public var identifier: String
@@ -38,13 +38,19 @@ public struct LinearIssue: Codable, Equatable, Hashable, Identifiable, Sendable 
     /// Who it's assigned to, by name. Nil for nobody, and when the answer
     /// didn't say.
     public var assignee: String?
+    /// Linear's own id for the ticket, its status and its team, which
+    /// changing it takes. Nil from a Mac that doesn't ask for them.
+    public var linearID: String?
+    public var stateID: String?
+    public var teamID: String?
 
     public var id: String { identifier }
 
     public init(identifier: String, title: String, url: URL, branchName: String, priority: Int = 0, state: String = "",
                 stateType: String = "", teamKey: String = "", teamName: String = "", project: String? = nil,
                 labels: [String] = [], stateColor: String? = nil, labelColors: [String: String]? = nil,
-                updated: Date? = nil, created: Date? = nil, isMine: Bool? = nil, assignee: String? = nil) {
+                updated: Date? = nil, created: Date? = nil, isMine: Bool? = nil, assignee: String? = nil,
+                linearID: String? = nil, stateID: String? = nil, teamID: String? = nil) {
         self.identifier = identifier
         self.title = title
         self.url = url
@@ -62,6 +68,9 @@ public struct LinearIssue: Codable, Equatable, Hashable, Identifiable, Sendable 
         self.created = created
         self.isMine = isMine
         self.assignee = assignee
+        self.linearID = linearID
+        self.stateID = stateID
+        self.teamID = teamID
     }
 
     /// The status kinds a ticket you could pick up is in. Finished,
@@ -170,6 +179,9 @@ public struct LinearIssue: Codable, Equatable, Hashable, Identifiable, Sendable 
 
 /// Which of Linear's tickets a list shows.
 public enum LinearScope: Codable, Hashable, Sendable {
+    /// Everything open in the teams you're on, whoever has it. Only the
+    /// Mac's Linear tab offers it; the phone never asks for it.
+    case all
     /// The ones assigned to you.
     case assigned
     /// The ones nobody has taken, in the teams you're on.
@@ -180,6 +192,7 @@ public enum LinearScope: Codable, Hashable, Sendable {
     /// The same for a team whatever it's called now.
     public var id: String {
         switch self {
+        case .all: "all"
         case .assigned: "assigned"
         case .unassigned: "unassigned"
         case .team(let key, _): "team:" + key
@@ -188,6 +201,7 @@ public enum LinearScope: Codable, Hashable, Sendable {
 
     public var title: String {
         switch self {
+        case .all: "All Tickets"
         case .assigned: "Assigned to You"
         case .unassigned: "Unassigned in Your Teams"
         case .team(_, let name): name
@@ -222,13 +236,20 @@ public struct LinearTeam: Codable, Equatable, Hashable, Identifiable, Sendable {
     /// The letters in its tickets' identifiers.
     public var key: String
     public var name: String
+    /// Linear's own id for the team. Nil from a Mac that doesn't ask.
+    public var linearID: String?
+    /// The team's statuses, in the order Linear shows them. Nil from a
+    /// Mac that doesn't ask for them.
+    public var states: [LinearState]?
 
     public var id: String { key }
     public var scope: LinearScope { .team(key: key, name: name) }
 
-    public init(key: String, name: String) {
+    public init(key: String, name: String, linearID: String? = nil, states: [LinearState]? = nil) {
         self.key = key
         self.name = name
+        self.linearID = linearID
+        self.states = states
     }
 }
 
@@ -267,6 +288,8 @@ public enum LinearFailure: Error, Equatable, Sendable {
     case notFound(String)
     /// It's someone else's ticket, or nobody's.
     case notMine(String)
+    /// The key can read but Linear won't let it change anything.
+    case readOnly
     /// Anything else Linear said went wrong, in its words.
     case failed(String)
 
@@ -280,6 +303,7 @@ public enum LinearFailure: Error, Equatable, Sendable {
         case .unreadable: "Linear sent something Workbench couldn't read."
         case .notFound(let identifier): "Linear has no ticket \(identifier) that your key can see."
         case .notMine(let identifier): "\(identifier) isn't assigned to you in Linear. Workbench only picks up your own tickets."
+        case .readOnly: "Your Linear key can only read. To change tickets from Workbench, make a key with Write access and paste it in Settings."
         case .failed(let message): "Linear said: \(message)"
         }
     }
@@ -290,7 +314,7 @@ extension LinearFailure: LocalizedError {
 }
 
 /// What Workbench asks Linear's GraphQL API, and how it reads the answers.
-/// Only queries: nothing here can change anything in Linear.
+/// Only queries here; the changes the Linear tab makes are in LinearWrite.
 public enum LinearAPI {
     public static let endpoint = URL(string: "https://api.linear.app/graphql")!
 
@@ -300,8 +324,8 @@ public enum LinearAPI {
     /// What's asked about each ticket. Labels are capped so a long list of
     /// tickets stays well inside Linear's limit on how much one query asks.
     static let issueFields = """
-    identifier title url branchName priority updatedAt createdAt \
-    state { name type color } team { key name } project { name } labels(first: 10) { nodes { name color } }
+    id identifier title url branchName priority updatedAt createdAt \
+    state { id name type color } team { id key name } project { name } labels(first: 10) { nodes { name color } }
     """
 
     /// Whose key this is.
@@ -313,8 +337,12 @@ public enum LinearAPI {
     filter: { state: { type: { in: $types } } }) { nodes { \(issueFields) } } } }
     """
 
-    /// The teams you're on.
-    public static let teamsQuery = "query { viewer { teams(first: 100) { nodes { key name } } } }"
+    /// The teams you're on, with their statuses, and your own id, which
+    /// assigning a ticket to yourself takes.
+    public static let teamsQuery = """
+    query { viewer { id teams(first: 100) { nodes { id key name \
+    states(first: 50) { nodes { id name type color position } } } } } }
+    """
 
     /// Tickets that aren't only yours, a page at a time, most recently
     /// touched or made first. Each says who has it.
@@ -347,6 +375,8 @@ public enum LinearAPI {
         var filter: [String: Any] = ["state": ["type": ["in": LinearIssue.openStateTypes]]]
         switch scope {
         case .assigned: return nil
+        case .all:
+            filter["team"] = ["key": ["in": teams.map(\.key)]]
         case .unassigned:
             filter["assignee"] = ["null": true]
             filter["team"] = ["key": ["in": teams.map(\.key)]]
@@ -373,10 +403,16 @@ public enum LinearAPI {
 
     /// The `data` of an answer, or why there isn't any. `status` is the
     /// HTTP status the answer came with.
-    static func data(_ reply: Data, status: Int) -> Result<[String: Any], LinearFailure> {
+    /// `writing` is true for a change, where Linear turning the key down
+    /// for being forbidden means it can only read.
+    static func data(_ reply: Data, status: Int, writing: Bool = false) -> Result<[String: Any], LinearFailure> {
         let json = try? JSONSerialization.jsonObject(with: reply) as? [String: Any]
         let errors = json?["errors"] as? [[String: Any]] ?? []
         let codes = errors.compactMap { ($0["extensions"] as? [String: Any])?["code"] as? String }
+        if writing, status == 403 || codes.contains("FORBIDDEN")
+            || errors.contains(where: { ($0["message"] as? String)?.localizedCaseInsensitiveContains("scope") == true }) {
+            return .failure(.readOnly)
+        }
         if status == 401 || status == 403 || codes.contains("AUTHENTICATION_ERROR") || codes.contains("FORBIDDEN") {
             return .failure(.rejectedKey)
         }
@@ -414,7 +450,9 @@ public enum LinearAPI {
                   let nodes = teams["nodes"] as? [[String: Any]] else { return .failure(.unreadable) }
             let found = nodes.compactMap { node -> LinearTeam? in
                 guard let key = node["key"] as? String, let name = node["name"] as? String else { return nil }
-                return LinearTeam(key: key, name: name)
+                let states = ((node["states"] as? [String: Any])?["nodes"] as? [[String: Any]])?.compactMap(LinearState.init(json:))
+                return LinearTeam(key: key, name: name, linearID: node["id"] as? String,
+                                  states: states.map { $0.sorted { ($0.rank, $0.position) < ($1.rank, $1.position) } })
             }
             return .success(found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
         }
@@ -469,7 +507,8 @@ public enum LinearAPI {
             // The key's own tickets don't say whose they are. A ticket
             // asked for by name does, and one with nobody on it isn't yours.
             isMine: json.keys.contains("assignee") ? (assignee?["isMe"] as? Bool ?? false) : nil,
-            assignee: assignee?["name"] as? String
+            assignee: assignee?["name"] as? String,
+            linearID: json["id"] as? String, stateID: state?["id"] as? String, teamID: team?["id"] as? String
         )
     }
 

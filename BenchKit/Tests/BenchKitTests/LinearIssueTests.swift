@@ -256,7 +256,7 @@ struct LinearIssueTests {
     }
 
     @Test func everyFailureHasPlainWords() {
-        let all: [LinearFailure] = [.noKey, .rejectedKey, .rateLimited, .unreachable, .unreadable, .notFound("ENG-1"), .notMine("ENG-1"), .failed("x")]
+        let all: [LinearFailure] = [.noKey, .rejectedKey, .rateLimited, .unreachable, .unreadable, .notFound("ENG-1"), .notMine("ENG-1"), .readOnly, .failed("x")]
         for failure in all {
             #expect(!failure.message.isEmpty)
             #expect(!failure.message.contains("\u{2014}"))

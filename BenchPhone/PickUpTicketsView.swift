@@ -292,7 +292,7 @@ struct PickUpTicketsView: View {
         switch scope {
         case .assigned: "person.crop.circle"
         case .unassigned: "person.crop.circle.dashed"
-        case .team: "person.2"
+        case .team, .all: "person.2"
         }
     }
 
@@ -302,6 +302,7 @@ struct PickUpTicketsView: View {
         case .assigned: return "These are the Linear tickets assigned to you." + check
         case .unassigned: return "These are the open tickets nobody has taken, in the teams you're on." + check
         case .team(_, let name): return "These are the open tickets in \(name), whoever has them." + check
+        case .all: return "These are the open tickets in the teams you're on, whoever has them." + check
         }
     }
 
@@ -310,6 +311,7 @@ struct PickUpTicketsView: View {
         case .assigned: "Nothing assigned to you in Linear right now."
         case .unassigned: "Every open ticket in your teams has someone on it."
         case .team(_, let name): "\(name) has no open tickets."
+        case .all: "Your teams have no open tickets."
         }
     }
 

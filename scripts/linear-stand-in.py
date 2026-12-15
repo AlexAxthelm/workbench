@@ -10,9 +10,12 @@ Then start a Debug test copy pointed at it:
         build/Build/Products/Debug/Workbench.app/Contents/MacOS/Workbench
 
 The key it accepts is "lin_api_test". Any other key is turned down the way
-Linear turns one down, and "lin_api_slow" is told to slow down. It only
-answers the queries Workbench sends, and it writes every request's first
-line to stderr so you can see what was asked.
+Linear turns one down, "lin_api_slow" is told to slow down, and
+"lin_api_read" can read but is refused every change, like a key with only
+Read access. It answers the queries and the changes Workbench sends
+(status, priority, assignee, comments), keeping changes until it quits,
+and it writes every request's first line to stderr so you can see what
+was asked.
 """
 
 import json
@@ -21,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 GOOD_KEY = "lin_api_test"
 SLOW_KEY = "lin_api_slow"
+READ_KEY = "lin_api_read"
 
 # A one-pixel PNG, served as a ticket's screenshot.
 PIXEL = bytes.fromhex(
@@ -29,13 +33,26 @@ PIXEL = bytes.fromhex(
 )
 
 
-STATE_COLORS = {"backlog": "#bec2c8", "unstarted": "#e2e2e2", "started": "#f2c94c", "completed": "#5e6ad2"}
+STATE_COLORS = {"backlog": "#bec2c8", "unstarted": "#e2e2e2", "started": "#f2c94c", "completed": "#5e6ad2", "canceled": "#95a2b3"}
+# Every team's statuses, the way Linear sets up a new team, plus In Review.
+STATES = [("Backlog", "backlog", 0), ("Todo", "unstarted", 0), ("In Progress", "started", 1), ("In Review", "started", 2),
+          ("Done", "completed", 0), ("Canceled", "canceled", 0)]
+
+
+def state(team_key, name, state_type):
+    return {"id": f"{team_key}-{name.lower().replace(' ', '-')}", "name": name, "type": state_type,
+            "color": STATE_COLORS.get(state_type, "#95a2b3")}
+
+
+def team_states(team_key):
+    return [{**state(team_key, name, kind), "position": position} for name, kind, position in STATES]
 LABEL_COLORS = {"Bug": "#eb5757", "Feature": "#bb87fc", "Sidebar": "#4ea7fc", "Improvement": "#4ea7fc"}
 
 
 def issue(identifier, title, state, state_type, team_key, team, project=None, labels=(), priority=0, mine=True, who="Sarah Lee"):
     slug = "-".join(title.lower().replace("'", "").split())[:40]
     return {
+        "id": "issue-" + identifier.lower(),
         "identifier": identifier,
         "title": title,
         "url": f"https://linear.app/acme/issue/{identifier}/{slug}",
@@ -44,8 +61,8 @@ def issue(identifier, title, state, state_type, team_key, team, project=None, la
         "updatedAt": "2026-11-27T09:14:03.512Z",
         # A different day for each, in no order the list already has.
         "createdAt": f"2026-11-{int(identifier.split('-')[1]) % 28 + 1:02d}T10:00:00.000Z",
-        "state": {"name": state, "type": state_type, "color": STATE_COLORS.get(state_type, "#95a2b3")},
-        "team": {"key": team_key, "name": team},
+        "state": globals()["state"](team_key, state, state_type),
+        "team": {"id": "team-" + team_key.lower(), "key": team_key, "name": team},
         "project": {"name": project} if project else None,
         "labels": {"nodes": [{"name": name, "color": LABEL_COLORS.get(name, "#95a2b3")} for name in labels]},
         "assignee": {"isMe": True, "name": "Matt"} if mine else {"isMe": False, "name": who} if who else None,
@@ -62,7 +79,11 @@ ISSUES = [
     issue("MOB-12", "Pull to refresh on the projects list", "Backlog", "backlog", "MOB", "Mobile", None, ["Improvement"], 0),
 ]
 # The teams the key's owner is on. Design is a team they aren't on.
-TEAMS = [{"key": "ENG", "name": "Engineering"}, {"key": "MOB", "name": "Mobile"}, {"key": "WEB", "name": "Website"}]
+TEAMS = [{"id": "team-" + key.lower(), "key": key, "name": name, "states": {"nodes": team_states(key)}}
+         for key, name in [("ENG", "Engineering"), ("MOB", "Mobile"), ("WEB", "Website")]]
+ME = {"id": "user-matt", "name": "Matt"}
+# Comments added through Workbench, by ticket identifier.
+ADDED_COMMENTS = {}
 OTHERS = [
     issue("ENG-500", "Someone else's ticket", "Todo", "unstarted", "ENG", "Engineering", mine=False),
     issue("ENG-501", "Nobody's ticket yet", "Todo", "unstarted", "ENG", "Engineering", "Mac app", ["Bug"], 2, mine=False, who=None),
@@ -82,7 +103,7 @@ def detail(found, port):
         "comments": {"nodes": [
             {"body": "I see this on the M6 mini too.", "createdAt": "2026-11-26T15:02:00.000Z", "user": {"name": "Sarah"}},
             {"body": "Only with the Northern Lights theme, I think.", "createdAt": "2026-11-27T09:14:03.512Z", "user": {"name": "Matt"}},
-        ]},
+        ] + ADDED_COMMENTS.get(found["identifier"], [])},
         "attachments": {"nodes": [{"title": "Sentry report", "url": "https://sentry.example.com/issues/1"}]},
     }
 
@@ -127,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
         key = self.headers.get("Authorization", "")
         if key == SLOW_KEY:
             return 429, {"errors": [{"message": "Rate limit exceeded", "extensions": {"code": "RATELIMITED"}}]}
-        if key != GOOD_KEY:
+        if key not in (GOOD_KEY, READ_KEY):
             return 401, {"errors": [{"message": "Authentication required, not authenticated",
                                      "extensions": {"code": "AUTHENTICATION_ERROR"}}]}
         return None
@@ -154,13 +175,16 @@ class Handler(BaseHTTPRequestHandler):
         if problem:
             return self.answer(*problem)
         if "mutation" in query:
-            return self.answer(400, {"errors": [{"message": "This stand-in is read-only, like the key Workbench asks for."}]})
+            if self.headers.get("Authorization", "") == READ_KEY:
+                return self.answer(400, {"errors": [{"message": "Invalid scope: `write` required",
+                                                     "extensions": {"code": "FORBIDDEN"}}]})
+            return self.change(query, variables)
         if "assignedIssues" in query:
             types = variables.get("types") or []
             nodes = [i for i in ISSUES if i["state"]["type"] in types]
             return self.answer(200, {"data": {"viewer": {"assignedIssues": {"nodes": nodes}}}})
         if "teams(" in query:
-            return self.answer(200, {"data": {"viewer": {"teams": {"nodes": TEAMS}}}})
+            return self.answer(200, {"data": {"viewer": {"id": ME["id"], "teams": {"nodes": TEAMS}}}})
         if "issues(" in query:
             return self.answer(200, {"data": {"issues": page(variables)}})
         if "issue(" in query:
@@ -172,6 +196,48 @@ class Handler(BaseHTTPRequestHandler):
         if "viewer" in query:
             return self.answer(200, {"data": {"viewer": {"name": "Matt"}}})
         self.answer(400, {"errors": [{"message": "The stand-in doesn't know that query."}]})
+
+    def find(self, wanted):
+        wanted = str(wanted)
+        return next((i for i in ISSUES + OTHERS if wanted in (i["id"], i["identifier"])), None)
+
+    def change(self, query, variables):
+        import datetime
+        now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        if "issueUpdate" in query:
+            found = self.find(variables.get("id"))
+            if not found:
+                return self.answer(200, {"errors": [{"message": "Entity not found: Issue", "extensions": {"code": "INPUT_ERROR"}}], "data": None})
+            wanted = variables.get("input") or {}
+            if "stateId" in wanted:
+                key = found["team"]["key"]
+                match = next((s for s in team_states(key) if s["id"] == wanted["stateId"]), None)
+                if not match:
+                    return self.answer(200, {"errors": [{"message": "Invalid state for this team", "extensions": {"code": "INPUT_ERROR"}}]})
+                found["state"] = {k: match[k] for k in ("id", "name", "type", "color")}
+            if "priority" in wanted:
+                found["priority"] = int(wanted["priority"])
+            if "assigneeId" in wanted:
+                who = wanted["assigneeId"]
+                found["assignee"] = {"isMe": True, "name": ME["name"]} if who == ME["id"] else None if who is None else {"isMe": False, "name": who}
+                # Keep the lists in step: yours are the ones assigned to you.
+                if who == ME["id"] and found in OTHERS:
+                    OTHERS.remove(found)
+                    ISSUES.append(found)
+                elif who != ME["id"] and found in ISSUES:
+                    ISSUES.remove(found)
+                    OTHERS.append(found)
+            found["updatedAt"] = now
+            return self.answer(200, {"data": {"issueUpdate": {"success": True, "issue": found}}})
+        if "commentCreate" in query:
+            wanted = variables.get("input") or {}
+            found = self.find(wanted.get("issueId"))
+            if not found:
+                return self.answer(200, {"errors": [{"message": "Entity not found: Issue", "extensions": {"code": "INPUT_ERROR"}}], "data": None})
+            comment = {"body": wanted.get("body", ""), "createdAt": now, "user": {"name": ME["name"]}}
+            ADDED_COMMENTS.setdefault(found["identifier"], []).append(comment)
+            return self.answer(200, {"data": {"commentCreate": {"success": True, "comment": comment}}})
+        self.answer(400, {"errors": [{"message": "The stand-in doesn't know that change."}]})
 
 
 if __name__ == "__main__":
