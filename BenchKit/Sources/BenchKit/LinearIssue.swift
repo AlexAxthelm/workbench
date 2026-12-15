@@ -303,7 +303,7 @@ public enum LinearFailure: Error, Equatable, Sendable {
         case .unreadable: "Linear sent something Workbench couldn't read."
         case .notFound(let identifier): "Linear has no ticket \(identifier) that your key can see."
         case .notMine(let identifier): "\(identifier) isn't assigned to you in Linear. Workbench only picks up your own tickets."
-        case .readOnly: "Your Linear key can only read. To change tickets from Workbench, make a key with Write access and paste it in Settings."
+        case .readOnly: "Your Linear key can only read. Paste one with Write access in Settings."
         case .failed(let message): "Linear said: \(message)"
         }
     }

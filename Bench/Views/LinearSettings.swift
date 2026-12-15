@@ -9,17 +9,17 @@ struct LinearSettings: View {
 
     var body: some View {
         SettingsGroup(title: "Linear",
-                      footer: "Workbench only reads your tickets. It never changes anything in Linear. Tickets move along by themselves when your workspace has Linear's GitHub integration, since agents work on the branch name Linear suggests.") {
+                      footer: "Workbench only changes a ticket when you do it in the Linear tab: its status, priority, assignee, or a comment. Agents never change Linear. Tickets also move along by themselves when your workspace has Linear's GitHub integration, since agents work on the branch name Linear suggests.") {
             if let name = account.name {
                 SettingsRow(title: "Connected as \(name)",
-                            detail: "Start an agent from one of the tickets assigned to you.") {
+                            detail: "Open the Linear tab to see your teams' tickets, change them, and start agents on them.") {
                     Button("Disconnect") { account.disconnect() }
                         .fixedSize()
                 }
             } else {
                 SettingsRow(title: "API key",
-                            detail: account.problem ?? "A personal API key with Read access only. It's kept in your Keychain.",
-                            more: "In Linear, open Settings, then Security & access, and make a new personal API key. Choose Read as its only permission. Workbench uses it to list the tickets assigned to you and to read the one an agent starts from.") {
+                            detail: account.problem ?? "A personal API key from Linear. It's kept in your Keychain.",
+                            more: "In Linear, open Settings, then Security & access, and make a new personal API key. Give it Read and Write access so you can change tickets from the Linear tab. A key with only Read access still lists tickets and starts agents, but can't change anything.") {
                     HStack(spacing: 8) {
                         SecureField("", text: $key, prompt: Text("lin_api_…"))
                             .accessibilityLabel("Linear API key")
