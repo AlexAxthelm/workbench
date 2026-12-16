@@ -17,6 +17,8 @@ enum AgentRunner {
         case timedOut
         case failed(status: Int32)
         case emptyReply
+        /// Stopped with a `Stopper`.
+        case stopped
     }
 
     /// Set from the timeout timer and read after the process exits.
@@ -36,11 +38,57 @@ enum AgentRunner {
     nonisolated static func run(_ input: String, instructions: String, model: BackgroundModel = .small, timeout: TimeInterval,
                                 profile: ClaudeProfile, agent: AgentID = Agents.backgroundAgent) -> Result<String, Failure> {
         let background = Agents.background(agent)
-        Tools.resolveIfNeeded()
-        guard let claude = Tools.path(background.program) else { return .failure(.notInstalled) }
         let command = background.oneShot(instructions: instructions, model: model, profile: profile)
         let folder = BenchPaths.support.appendingPathComponent("recap-runs", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return execute(command, background: background, input: input, folder: folder, timeout: timeout, profile: profile)
+    }
+
+    /// Something that can stop a long run from another thread.
+    nonisolated final class Stopper: @unchecked Sendable {
+        private let lock = NSLock()
+        private var process: Process?
+        private var stopped = false
+
+        var isStopped: Bool { lock.withLock { stopped } }
+
+        func stop() {
+            lock.withLock {
+                stopped = true
+                if process?.isRunning == true { process?.terminate() }
+            }
+        }
+
+        fileprivate func attach(_ process: Process) -> Bool {
+            lock.withLock {
+                self.process = process
+                return !stopped
+            }
+        }
+    }
+
+    /// Has the agent's strongest model review the code in `folder`, able
+    /// to read it but not change it (`AgentBackground.deepReview`). An
+    /// agent that can't be kept to reading hands the review to Claude.
+    nonisolated static func review(_ input: String, instructions: String, in folder: URL, timeout: TimeInterval,
+                                   profile: ClaudeProfile, agent: AgentID = Agents.backgroundAgent,
+                                   stopper: Stopper? = nil) -> Result<String, Failure> {
+        var background = Agents.background(agent)
+        var command = background.deepReview(instructions: instructions, profile: profile)
+        if command == nil {
+            background = ClaudeBackground()
+            command = background.deepReview(instructions: instructions, profile: profile)
+        }
+        guard let command else { return .failure(.notInstalled) }
+        return execute(command, background: background, input: input, folder: folder, timeout: timeout, profile: profile,
+                       stopper: stopper)
+    }
+
+    private nonisolated static func execute(_ command: BackgroundCommand, background: any AgentBackground, input: String,
+                                            folder: URL, timeout: TimeInterval, profile: ClaudeProfile,
+                                            stopper: Stopper? = nil) -> Result<String, Failure> {
+        Tools.resolveIfNeeded()
+        guard let claude = Tools.path(background.program) else { return .failure(.notInstalled) }
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: claude)
@@ -54,6 +102,7 @@ enum AgentRunner {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { return .failure(.couldNotStart) }
+        if let stopper, !stopper.attach(process) { process.terminate() }
         inputPipe.fileHandleForWriting.write(Data((command.input?(input) ?? input).utf8))
         try? inputPipe.fileHandleForWriting.close()
         let timedOut = Flag()
@@ -69,6 +118,7 @@ enum AgentRunner {
         timer.cancel()
         let printed = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         background.forgetOneShot(printed, program: claude)
+        if stopper?.isStopped == true { return .failure(.stopped) }
         if timedOut.isSet { return .failure(.timedOut) }
         guard process.terminationReason == .exit, process.terminationStatus == 0 else {
             return .failure(.failed(status: process.terminationStatus))
@@ -77,7 +127,7 @@ enum AgentRunner {
             return printed.isEmpty ? .failure(.emptyReply) : .success(printed)
         }
         if reply.isError { return .failure(.failed(status: process.terminationStatus)) }
-        if let usage = reply.usage, let model = reply.model {
+        if let usage = reply.usage, let model = command.replyModel ?? reply.model {
             let tally = background.tally(usage: usage, model: model)
             Task { @MainActor in UsageLedger.shared.recordBackground(tally, model: model, profile: profile) }
         }

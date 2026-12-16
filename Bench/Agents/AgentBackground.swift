@@ -25,6 +25,15 @@ nonisolated protocol AgentBackground: Sendable {
     /// `path` is the program that was run.
     func forgetOneShot(_ output: String, program path: String)
 
+    // MARK: Deep reviews
+
+    /// How to have the agent's strongest model review the code in the
+    /// folder it's run from, reading any file but changing nothing and
+    /// saving no session, then answer in one reply that `oneShotReply`
+    /// reads. Instructions as for `oneShot`; the question goes in on
+    /// standard input. Nil for an agent that can't be kept to reading.
+    func deepReview(instructions: String, profile: ClaudeProfile) -> BackgroundCommand?
+
     // MARK: Side questions
 
     /// How to ask a question about a session so far, in a copy of it that
@@ -66,6 +75,9 @@ nonisolated struct BackgroundCommand: Sendable {
     /// What goes in on standard input for a question, when the agent
     /// wants it in a form of its own. Nil for the question as it stands.
     var input: (@Sendable (String) -> String)?
+    /// The model to count the reply's tokens against, when what the
+    /// agent prints doesn't say which one answered.
+    var replyModel: String?
 
     func apply(to environment: inout [String: String]) {
         for key in environment.keys where key.hasPrefix("BENCH_") { environment[key] = nil }
@@ -80,6 +92,7 @@ nonisolated extension AgentPlanLimits {
 
 nonisolated extension AgentBackground {
     func forgetOneShot(_ output: String, program path: String) {}
+    func deepReview(instructions: String, profile: ClaudeProfile) -> BackgroundCommand? { nil }
 }
 
 /// An agent's plan limits, from wherever it keeps them.

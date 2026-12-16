@@ -15,6 +15,19 @@ nonisolated struct CodexBackground: AgentBackground {
         return BackgroundCommand(arguments: arguments + ["-c", "developer_instructions=" + tomlQuote(instructions), "-"])
     }
 
+    /// Codex's first listed model, which is its strongest, at high
+    /// effort, in its read-only sandbox: it can run commands that read
+    /// (`rg`, `git log`) but can't write or reach the network.
+    func deepReview(instructions: String, profile: ClaudeProfile) -> BackgroundCommand? {
+        var arguments = ["exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "-s", "read-only", "--json",
+                         "-c", #"model_reasoning_effort="high""#]
+        let model = CodexModelList.models.first?.alias
+        if let model { arguments += ["-m", model] }
+        var command = BackgroundCommand(arguments: arguments + ["-c", "developer_instructions=" + tomlQuote(instructions), "-"])
+        command.replyModel = model ?? "codex"
+        return command
+    }
+
     /// Codex prints a line of JSON per event. The reply is the last thing
     /// it said, and the tokens are on the line that ends the turn.
     func oneShotReply(in output: String) -> BackgroundReply? {

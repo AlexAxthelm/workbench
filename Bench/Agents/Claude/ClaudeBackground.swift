@@ -22,6 +22,20 @@ nonisolated struct ClaudeBackground: AgentBackground {
 
     func oneShotReply(in output: String) -> BackgroundReply? { BackgroundReply.parse(output) }
 
+    /// Opus with only the tools that read (`dontAsk` turns down anything
+    /// else), none of your settings, hooks or MCP servers, and nothing
+    /// saved. Unlike a one-off question, it reads many files over many
+    /// turns, so the prompt cache is left on.
+    func deepReview(instructions: String, profile: ClaudeProfile) -> BackgroundCommand? {
+        var command = BackgroundCommand(arguments: [
+            "-p", "--model", "opus", "--effort", "high", "--no-session-persistence",
+            "--tools", "Read,Grep,Glob", "--allowedTools", "Read,Grep,Glob", "--permission-mode", "dontAsk",
+            "--strict-mcp-config", "--setting-sources", "", "--system-prompt", instructions,
+            "--output-format", "json"])
+        if let folder = profile.folder { command.environment["CLAUDE_CONFIG_DIR"] = folder }
+        return command
+    }
+
     func sideQuestion(_ prompt: String, sessionID: String, model: String?, profile: ClaudeProfile) -> BackgroundCommand {
         var arguments = ["-p", "--resume", sessionID, "--fork-session", "--no-session-persistence",
                          "--settings", #"{"disableAllHooks":true}"#, "--permission-mode", "dontAsk", "--max-turns", "1",

@@ -287,7 +287,7 @@ final class PullRequestBriefs {
             return .failure(Failure(message: "The agent took too long to answer. Try again."))
         case .failure(.couldNotStart), .failure(.failed):
             return .failure(Failure(message: "The agent couldn't write this. Try again, or run it in a terminal to check you're signed in."))
-        case .failure(.emptyReply):
+        case .failure(.emptyReply), .failure(.stopped):
             return .failure(Failure(message: "The agent's answer couldn't be read. Try again."))
         }
         guard var brief = try? PullRequestBrief.parse(text) else {
