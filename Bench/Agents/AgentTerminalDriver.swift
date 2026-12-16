@@ -84,6 +84,9 @@ nonisolated protocol AgentTerminalDriver: Sendable {
     /// like whether to trust the folder. It comes before any hook runs,
     /// so the screen is the only place to find it.
     func startupPrompt(in screen: String) -> StartupPrompt?
+    /// True when the agent has updated itself and quit, back at the shell,
+    /// so it has to be started again.
+    func finishedUpdate(in screen: String) -> Bool
     /// True when the agent's message box is at the bottom of the screen,
     /// for an agent whose hooks say nothing until the first message.
     func showsMessageBox(in screen: String?) -> Bool
@@ -170,6 +173,9 @@ nonisolated struct StartupPrompt: Sendable {
     var blocker: String
     /// One per option of the question, in order.
     var answers: [Answer]
+    /// The option that has the agent update itself and quit. Workbench
+    /// starts it again once the update finishes.
+    var updates: Int?
 
     /// True when a screen shows the cursor on the line with these words.
     static func cursorIsOn(_ words: String, in screen: String?) -> Bool {
@@ -188,6 +194,7 @@ nonisolated extension AgentTerminalDriver {
     func isOnScreen(_ screen: String?) -> Bool { true }
     func isIdle(in screen: String?) -> Bool { false }
     func asksQuestion(in screen: String?) -> Bool { false }
+    func finishedUpdate(in screen: String) -> Bool { false }
     func modelStatus(in screen: String?) -> ScreenModel? { nil }
     var permissionPickerCommand: String? { nil }
     func permissionPicker(in screen: String?) -> TerminalPermissionPicker? { nil }

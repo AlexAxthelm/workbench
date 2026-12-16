@@ -21,6 +21,12 @@ final class TerminalSession: TerminalSurfaceDelegate {
     /// When `claude` was typed into this tab's new shell, which takes a
     /// moment to get to it. nil for a session joined while already running.
     @ObservationIgnored private(set) var launchedClaudeAt: Date?
+    /// What was typed to start the agent, to start it the same way again
+    /// after it updates itself. nil for a session joined while running.
+    @ObservationIgnored private(set) var launchInput: String?
+    /// Set while the agent is updating itself, to be started again once
+    /// it's done.
+    @ObservationIgnored fileprivate var updateWatch: Task<Void, Never>?
     @ObservationIgnored fileprivate var isOpeningPermissionPicker = false
     /// The permission profile the agent's picker last marked as current,
     /// for agents that don't show it anywhere else.
@@ -173,6 +179,7 @@ final class TerminalSession: TerminalSurfaceDelegate {
                 // never into one a relay joins again.
                 if isKept { launch.environment[SessionKeeper.inputVariable] = claude.input } else { launch.initialInput = claude.input }
                 launchedClaudeAt = Date()
+                launchInput = claude.input
                 if let resuming = tab.resumeSessionID {
                     resumedTranscript = SessionHistory.transcript(ofSession: resuming, projectPath: project.path)
                 }
@@ -205,6 +212,16 @@ final class TerminalSession: TerminalSurfaceDelegate {
         launch.command = isKept ? SessionKeeper.relayCommand(tabID: tab.id, shell: shell) : shell
         view = TerminalSurfaceView(launch: launch)
         view.delegate = self
+    }
+
+    /// Types the launch command into the shell again, after the agent
+    /// updated itself and quit. Its variables are still in the shell's
+    /// environment, so it starts with the same hooks and session.
+    fileprivate func launchAgain() {
+        guard let input = launchInput?.trimmingCharacters(in: .newlines), !input.isEmpty else { return }
+        launchedClaudeAt = Date()
+        view.sendText(input)
+        view.press(.returnKey)
     }
 
     func terminal(_ view: TerminalSurfaceView, didSetTitle title: String) {
@@ -1277,6 +1294,7 @@ final class TerminalManager {
             return "Pick one of the choices."
         }
         let answer = prompt.answers[choice]
+        if choice == prompt.updates, session.launchInput != nil { watchUpdate(session) }
         Task { [weak session] in
             guard let session else { return }
             for key in answer.moves {
@@ -1289,6 +1307,29 @@ final class TerminalManager {
             session.view.press(answer.confirm)
         }
         return nil
+    }
+
+    /// Waits for the agent to finish updating itself, then starts it
+    /// again. Without this the agent quits to the shell and the chat
+    /// sits there saying it isn't running. Gives up after ten minutes,
+    /// as when the update fails and leaves its error on screen.
+    private func watchUpdate(_ session: TerminalSession) {
+        guard session.updateWatch == nil else { return }
+        session.updateWatch = Task { [weak session] in
+            defer { session?.updateWatch = nil }
+            let deadline = Date().addingTimeInterval(600)
+            while !Task.isCancelled, Date() < deadline {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let session, !Task.isCancelled else { return }
+                guard let screen = session.view.visibleText(),
+                      session.agent?.driver.finishedUpdate(in: screen) == true else { continue }
+                // Give the shell a moment to draw its prompt.
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                session.launchAgain()
+                return
+            }
+        }
     }
 
     /// True once the agent is up in a tab: its hooks have recorded a
@@ -1366,6 +1407,7 @@ final class TerminalManager {
     func isStartingClaude(tabID: UUID) -> Bool {
         guard let session = sessions[tabID], session.isAgent, session.remoteHost == nil,
               startupPrompt(tabID: tabID) == nil, !agentIsUp(session, tabID: tabID) else { return false }
+        if session.updateWatch != nil { return true }
         if session.agent?.driver.titleIsStarting(session.terminalTitle) == true { return true }
         // Before that, the new shell is still loading and hasn't run the
         // command typed into it.
@@ -1383,6 +1425,7 @@ final class TerminalManager {
         if let prompt = startupPrompt(tabID: tabID) {
             return "\(words(tabID).product) \(prompt.blocker). Answer that first."
         }
+        if session.updateWatch != nil { return "\(words(tabID).name) is updating. It starts again once the update finishes." }
         if session.isOpeningPermissionPicker { return "\(words(tabID).product) is opening its permissions picker." }
         if permissionPicker(tabID: tabID) != nil {
             return here ? "Close the permissions picker before sending a message."

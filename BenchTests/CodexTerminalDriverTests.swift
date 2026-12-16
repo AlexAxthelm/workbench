@@ -112,6 +112,28 @@ struct CodexTerminalDriverTests {
         #expect(prompt.answers.map(\.confirm) == [.digit(1), .digit(2), .digit(3)])
         #expect(!driver.showsMessageBox(in: screen))
         #expect(driver.startupPrompt(in: screen + "\nme@mac Bench %") == nil)
+        #expect(prompt.updates == 0)
+        #expect(!driver.finishedUpdate(in: screen))
+    }
+
+    @Test func seesTheUpdateFinishBackAtTheShell() {
+        let screen = """
+            Updating Codex via `sh -c 's=$(curl -fsSL https://chatgpt.com/codex/install.sh) && CODEX_N
+            ON_INTERACTIVE=1 eval "$s"'`...
+            ==> Updating Codex CLI from 0.177.4 to 0.178.0
+            ==> Future terminals: open a new terminal and run: codex
+            Codex CLI 0.178.0 installed successfully.
+
+            🎉 Update ran successfully! Please restart Codex.
+
+             matt  …/Quick Reads iOS  main  17:46
+            →
+            """
+        #expect(driver.finishedUpdate(in: screen))
+        #expect(!driver.finishedUpdate(in: "Codex CLI 0.178.0 installed successfully."))
+        // Left behind by an earlier update, with a lot run since.
+        let later = screen + "\n" + (1...8).map { "line \($0)" }.joined(separator: "\n")
+        #expect(!driver.finishedUpdate(in: later))
     }
 
     @Test func noStartupPromptOnceCodexIsUp() throws {

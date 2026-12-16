@@ -186,13 +186,22 @@ nonisolated struct CodexTerminalDriver: AgentTerminalDriver {
               let versions = text.firstMatch(of: #/^Update available · (\d+\.\d+\.\d+\S*) → (\d+\.\d+\.\d+\S*) Release notes:/#) else { return nil }
         let question = CompanionQuestion(
             question: "Update Codex from \(versions.1) to \(versions.2)?",
-            options: [.init(label: "Update now", description: "Installs the update. Reopen Codex when it finishes."),
+            options: [.init(label: "Update now", description: "Installs the update, then starts Codex again."),
                       .init(label: "Skip", description: "Start Codex and ask again next time."),
                       .init(label: "Skip until next version", description: "Start Codex and dismiss this update reminder.")],
             allowsOther: false)
         // A digit submits directly, regardless of the highlighted option.
         return StartupPrompt(question: question, blocker: "is asking whether to update",
-                             answers: [.init(confirm: .digit(1)), .init(confirm: .digit(2)), .init(confirm: .digit(3))])
+                             answers: [.init(confirm: .digit(1)), .init(confirm: .digit(2)), .init(confirm: .digit(3))],
+                             updates: 0)
+    }
+
+    /// Codex's installer ends with "🎉 Update ran successfully! Please
+    /// restart Codex." and Codex quits back to the shell. Only the last
+    /// few lines count, so a message left higher up doesn't start it twice.
+    func finishedUpdate(in screen: String) -> Bool {
+        let lines = screen.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return lines.suffix(6).contains { $0.contains("Update ran successfully!") && $0.contains("restart Codex") }
     }
 
     /// Codex's own multiple-choice questions aren't reported through its
