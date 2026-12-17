@@ -69,14 +69,15 @@ enum AgentRunner {
 
     /// Has the agent's strongest model review the code in `folder`, able
     /// to read it but not change it (`AgentBackground.deepReview`). An
-    /// agent that can't be kept to reading hands the review to Claude.
+    /// agent that can't be kept to reading hands the review to the
+    /// standard one.
     nonisolated static func review(_ input: String, instructions: String, in folder: URL, timeout: TimeInterval,
                                    profile: ClaudeProfile, agent: AgentID = Agents.backgroundAgent,
                                    stopper: Stopper? = nil) -> Result<String, Failure> {
         var background = Agents.background(agent)
         var command = background.deepReview(instructions: instructions, profile: profile)
         if command == nil {
-            background = ClaudeBackground()
+            background = Agents.background(.standard)
             command = background.deepReview(instructions: instructions, profile: profile)
         }
         guard let command else { return .failure(.notInstalled) }

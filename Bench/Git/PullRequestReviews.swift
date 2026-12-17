@@ -96,9 +96,9 @@ final class PullRequestReviews {
         stoppers[key] = stopper
         let root = project.url
         let agent = Agents.backgroundAgent
-        // An agent that can't be kept to reading hands it to Claude.
-        let writer = Agents.background(agent).deepReview(instructions: "", profile: profile) == nil
-            ? "Claude" : Agents.provider(agent)?.name ?? "your agent"
+        // An agent that can't be kept to reading hands it to the standard one.
+        let reviewer = Agents.background(agent).deepReview(instructions: "", profile: profile) == nil ? AgentID.standard : agent
+        let writer = Agents.provider(reviewer)?.name ?? "your agent"
         let source = PullRequestBriefs.RequestSource(project)
         let before = saved[key]
         Task {
