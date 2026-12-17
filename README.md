@@ -115,6 +115,11 @@ They live on the Automations page, under the Overview in the sidebar: make
 one with **New Automation**, pause it with its switch, and click it to see how
 each run went. Or just ask Claude to "do this every Monday morning".
 
+Automations belong to the Mac they were made on. With another Mac in the
+sidebar, the Automations page shows that Mac's, and you can make, edit, pause
+and run them from here. The iPhone app lists them under Automations in its
+menu, with a switch to pause each one and a Run Now button.
+
 A few rules keep them from surprising you:
 
 - Workbench doesn't wake a sleeping Mac. A time missed while it slept runs

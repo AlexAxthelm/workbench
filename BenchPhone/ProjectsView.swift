@@ -141,6 +141,9 @@ struct ProjectsView: View {
         .sheet(isPresented: $navigator.showsPickUpTickets) {
             PickUpTicketsView()
         }
+        .sheet(isPresented: $navigator.showsAutomations) {
+            AutomationsScreen()
+        }
         .sheet(isPresented: $home.showsUsage) {
             if let usage = client.planUsage {
                 PlanUsageSheet(usage: usage)
@@ -150,7 +153,8 @@ struct ProjectsView: View {
         #if DEBUG
         // For screenshots: BENCH_OPEN_SETTINGS=1 opens Settings,
         // BENCH_OPEN_SEND_TASKS=1 opens Brain Dump, BENCH_OPEN_SCREEN=day
-        // the Overview, =menu the menu and =projects the list of projects.
+        // the Overview, =menu the menu, =automations Automations and =projects
+        // the list of projects.
         // BENCH_SHOW_DASHBOARD=1 starts the Lock Screen dashboard, and
         // BENCH_APP_ICON=<name> switches to that app icon.
         .task {
@@ -179,6 +183,7 @@ struct ProjectsView: View {
             case "day": navigator.openOverview(isSplit: isSplit)
             case "menu": home.menuShown = true
             case "usage": home.showsUsage = true
+            case "automations": navigator.showsAutomations = true
             case "projects":
                 if isSplit { home.showsProjects = true } else { navigator.path.append(ProjectsListRoute()) }
             default: break

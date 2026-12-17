@@ -125,6 +125,12 @@ struct MenuContent: View {
     @Environment(\.isSplitLayout) private var isSplit
     @State private var reachability = MacReachability()
 
+    /// How many automations are running now, when any are.
+    private var automationsValue: String? {
+        let running = (client.automations?.runs ?? []).filter { $0.state == .running }.count
+        return running > 0 ? "\(running) running" : nil
+    }
+
     private var otherMacs: [PairingInfo] {
         pairing.macs.filter { $0.host != pairing.info?.host }
     }
@@ -150,6 +156,11 @@ struct MenuContent: View {
                     if client.canShowDay {
                         MenuRow(symbol: "square.grid.2x2", title: "Overview") {
                             home.afterMenu { navigator.openOverview(isSplit: isSplit) }
+                        }
+                    }
+                    if client.canAutomate, !client.isShowingSaved {
+                        MenuRow(symbol: "clock", title: "Automations", value: automationsValue) {
+                            home.afterMenu { navigator.showsAutomations = true }
                         }
                     }
                     if client.canSendTasks, !client.isShowingSaved {

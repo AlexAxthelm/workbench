@@ -406,3 +406,38 @@ public struct AutomationList: Codable, Equatable, Sendable {
 
     public func runs(of id: UUID) -> [AutomationRun] { runs.filter { $0.automationID == id } }
 }
+
+/// How automations are put into words, the same on every device.
+public enum AutomationWording {
+    /// "today at 7:00 AM", "Monday at 3:00 AM", "Jan 4 at 7:00 AM".
+    public static func when(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        let time = date.formatted(date: .omitted, time: .shortened)
+        if calendar.isDate(date, inSameDayAs: now) { return "today at \(time)" }
+        if let next = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: next) { return "tomorrow at \(time)" }
+        if let last = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: last) { return "yesterday at \(time)" }
+        if abs(date.timeIntervalSince(now)) < 6 * 86400 { return "\(date.formatted(.dateTime.weekday(.wide))) at \(time)" }
+        return "\(date.formatted(.dateTime.month(.abbreviated).day())) at \(time)"
+    }
+
+    /// How a run went, in a line.
+    public static func outcome(of run: AutomationRun) -> String {
+        let late = run.lateBy.map { "Ran \(PlanLimit.shortDuration($0)) late. " } ?? ""
+        let note = run.note?.split(whereSeparator: \.isNewline).first.map(String.init)
+        switch run.state {
+        case .running: return late + (run.needsYou ? "Needs you" : "Running now")
+        case .finished: return late + (note ?? "Finished")
+        case .failed: return "Didn't start. " + (note ?? "")
+        case .skipped: return "Skipped. " + (note ?? "")
+        }
+    }
+
+    /// When it runs next, or why it won't: the small line under a row.
+    public static func next(for automation: Automation, hasRun: Bool, now: Date = .now) -> String {
+        if let reason = automation.pausedReason { return reason + " Turn it back on once it's fixed." }
+        if automation.isPaused { return "Paused" }
+        guard let date = automation.nextRun() else { return "" }
+        // Due already: the next look at the clock starts it.
+        if date <= now { return "Starting soon" }
+        return (hasRun ? "Next run " : "First run ") + when(date, now: now)
+    }
+}

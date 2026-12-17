@@ -33,6 +33,8 @@ final class Navigator {
     var showsSendTasks = false
     /// True while the Pick Up Tickets sheet is up.
     var showsPickUpTickets = false
+    /// True while the Automations sheet is up.
+    var showsAutomations = false
     /// What the iPad's inspector last opened in the middle pane, and how
     /// deep the stacks were then, so the next file replaces it instead of
     /// piling up.

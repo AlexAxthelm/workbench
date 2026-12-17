@@ -344,16 +344,7 @@ private struct AutomationStatusLine: View {
 
 /// How a run is put into words.
 enum AutomationWords {
-    static func outcome(of run: AutomationRun) -> String {
-        let late = run.lateBy.map { "Ran \(PlanLimit.shortDuration($0)) late. " } ?? ""
-        let note = run.note?.split(whereSeparator: \.isNewline).first.map(String.init)
-        switch run.state {
-        case .running: return late + (run.needsYou ? "Needs you" : "Running now")
-        case .finished: return late + (note ?? "Finished")
-        case .failed: return "Didn't start. " + (note ?? "")
-        case .skipped: return "Skipped. " + (note ?? "")
-        }
-    }
+    static func outcome(of run: AutomationRun) -> String { AutomationWording.outcome(of: run) }
 
     static func color(of run: AutomationRun) -> Color {
         switch run.state {

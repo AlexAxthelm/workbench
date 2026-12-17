@@ -195,7 +195,13 @@ public final class DemoServer {
             run(updates, morning.addingTimeInterval(-3 * 86400 - 4 * 3600), "Opened #58 with 6 updated packages. All 214 tests pass."),
             run(flaky, morning.addingTimeInterval(-6 * 86400 + 11 * 3600), "Nothing flaky this week. 5 runs, 5 passes."),
         ]
-        return AutomationList(automations: [summary, updates, flaky, lint], runs: runs)
+        // Up to date, so each one's next time is ahead of now.
+        let all = [summary, updates, flaky, lint].map { automation in
+            var automation = automation
+            automation.lastHandled = now
+            return automation
+        }
+        return AutomationList(automations: all, runs: runs)
     }
 
     // MARK: Behavior
