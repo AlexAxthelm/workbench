@@ -82,6 +82,10 @@ public enum CompanionFeature {
     /// and how their runs went (`ServerMessage.automations`), with pausing,
     /// running, saving and removing them from here.
     public static let automations = "automations"
+    /// Agents and browser tabs: which agent is clicking and typing in a
+    /// tab on the Mac, and which is waiting to be told it may
+    /// (`ServerMessage.pages`), with answering and stopping from here.
+    public static let pages = "pages"
 }
 
 /// A terminal theme's two main colors, which the rest of a theme is built
@@ -925,6 +929,11 @@ public enum ClientMessage: Codable, Sendable {
     /// Add an automation, or replace the one with the same id.
     case saveAutomation(Automation)
     case removeAutomation(id: UUID)
+    /// Answer an agent that's asking to use a browser tab. Needs the pages
+    /// feature, as does the one below.
+    case answerPage(tab: UUID, answer: PageAnswer)
+    /// Interrupt the agent using a browser tab.
+    case stopPage(tab: UUID)
 }
 
 /// Mac to phone.
@@ -1023,6 +1032,9 @@ public enum ServerMessage: Codable, Sendable {
     /// The Mac's automations and their latest runs, to clients with the
     /// automations feature: after `features`, and whenever they change.
     case automations(AutomationList)
+    /// What agents are doing in the Mac's browser tabs, to clients with
+    /// the pages feature: whenever it changes, and empty when nothing is.
+    case pages([PageActivity])
 }
 
 /// A past conversation, as Bench's Past Sessions popover lists it.

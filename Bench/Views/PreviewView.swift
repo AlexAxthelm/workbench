@@ -580,3 +580,24 @@ struct PagePermissionCard: View {
         .accessibilityLabel("\(request.agent) wants to use this browser tab")
     }
 }
+
+extension PreviewPages {
+    /// What agents are doing in browser tabs, for their own conversations
+    /// and for paired devices: a question first, else who's using the tab.
+    var activity: [PageActivity] {
+        var list = permissions.asking.map { tab, request in
+            PageActivity(id: tab, agentTab: request.agentTab, agent: request.agent, site: request.site,
+                         projectName: request.projectName, asks: true, offersAlways: request.offersAlways)
+        }
+        for (tab, driver) in driving.drivers where permissions.asking[tab] == nil {
+            list.append(PageActivity(id: tab, agentTab: driver.agentTab, agent: driver.name, site: driver.site, projectName: "", step: driver.step))
+        }
+        return list.sorted { $0.id.uuidString < $1.id.uuidString }
+    }
+
+    /// An answer from a conversation or a paired device.
+    func answer(_ tab: UUID, _ answer: PageAnswer) {
+        guard let request = permissions.asking[tab] else { return }
+        permissions.answer(tab, answer == .always ? .always : answer == .once ? .once : .deny, project: request.projectID)
+    }
+}

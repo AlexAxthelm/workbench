@@ -197,6 +197,14 @@ final class LocalChatSource: ChatSource {
     }
     func dismissSideQuestion() { SideQuestions.shared.dismiss(tabID: tab.id) }
 
+    /// This Mac's browser tabs. A question about one shows here as well as
+    /// in the tab, since this is where you're likely looking when it's
+    /// asked. The tab's own bar says who's using it, so that isn't repeated.
+    @ObservationIgnored var pages: PreviewPages?
+    var pageActivity: PageActivity? { pages?.activity.first { $0.agentTab == tab.id && $0.asks } }
+    func answerPage(_ activity: PageActivity, _ answer: PageAnswer) { pages?.answer(activity.id, answer) }
+    func stopPage(_ activity: PageActivity) { pages?.driving.stop(activity.id) }
+
     var statusRows: [ChatStatusRow]? {
         var rows: [ChatStatusRow] = []
         if let session {

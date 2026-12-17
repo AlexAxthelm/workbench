@@ -37,10 +37,18 @@ public final class DemoServer {
                                    CompanionFeature.planUsage, CompanionFeature.artifacts, CompanionFeature.day,
                                    CompanionFeature.slashCommands, CompanionFeature.notificationPrefs,
                                    CompanionFeature.usage, CompanionFeature.codeReview, CompanionFeature.sideQuestions,
-                                   CompanionFeature.automations],
+                                   CompanionFeature.automations, CompanionFeature.pages],
                         appVersion: "0.7.3"))
         sendProjects()
         output(.automations(automations))
+        // BENCH_DEMO_PAGE=ask, askweb or use puts an agent in a browser tab,
+        // for looking at its card in the website's conversation.
+        if let kind = ProcessInfo.processInfo.environment["BENCH_DEMO_PAGE"] {
+            pages = [PageActivity(id: UUID(), agentTab: websiteSession, agent: "Claude", site: kind == "askweb" ? "example.com" : "localhost:5173",
+                                  projectName: "Website", step: kind == "use" ? "Clicking “Add to shopping list”" : nil,
+                                  asks: kind != "use", offersAlways: kind == "ask")]
+            output(.pages(pages))
+        }
         let now = Date()
         output(.planUsage(PlanUsage(limits: [
             PlanLimit(id: "five_hour", name: "5 hours", shortName: "5h", percent: 34,
@@ -131,6 +139,9 @@ public final class DemoServer {
             place(id) { $0.section = pinned ? .pinned : .active }
         case .setProjectActive(let id, let active):
             place(id) { $0.section = active ? .active : .inactive }
+        case .answerPage(let tab, _), .stopPage(let tab):
+            pages.removeAll { $0.id == tab }
+            output(.pages(pages))
         case .automations:
             output(.automations(automations))
         case .setAutomationPaused(let id, let paused):
@@ -160,6 +171,7 @@ public final class DemoServer {
     // MARK: Automations
 
     private lazy var automations = sampleAutomations()
+    private var pages: [PageActivity] = []
 
     private func changeAutomation(_ id: UUID, _ change: (inout Automation) -> Void) {
         guard let index = automations.automations.firstIndex(where: { $0.id == id }) else { return }

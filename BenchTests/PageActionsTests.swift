@@ -1,3 +1,4 @@
+import BenchKit
 import Foundation
 import Testing
 import WebKit
@@ -134,7 +135,7 @@ struct PageActionsTests {
     }
 
     private func request(always: Bool = true) -> PagePermissions.Request {
-        .init(agent: "Claude", site: always ? "localhost:5173" : "example.com", projectName: "Recipes", offersAlways: always)
+        .init(agentTab: nil, projectID: UUID(), agent: "Claude", site: always ? "localhost:5173" : "example.com", projectName: "Recipes", offersAlways: always)
     }
 
     @Test func asksOnceAndAlwaysSticksToTheProject() async {
@@ -186,5 +187,32 @@ struct PageActionsTests {
         while permissions.asking[tab] == nil { await Task.yield() }
         permissions.forget(tab)
         #expect(await closed == .deny)
+    }
+
+    // MARK: Paired devices
+
+    @Test func tellsPairedDevicesWhoIsAskingAndWhoIsUsing() async {
+        let previews = PreviewPages()
+        var told = 0
+        previews.driving.changed = { told += 1 }
+        previews.permissions.changed = { told += 1 }
+        let using = UUID(), asked = UUID(), claude = UUID(), codex = UUID()
+        _ = previews.driving.begin(using, agentTab: claude, name: "Claude", step: "Clicking [2]", site: "localhost:5173")
+        #expect(previews.activity == [PageActivity(id: using, agentTab: claude, agent: "Claude", site: "localhost:5173", projectName: "", step: "Clicking [2]")])
+
+        let request = PagePermissions.Request(agentTab: codex, projectID: UUID(), agent: "Codex", site: "example.com", projectName: "Recipes", offersAlways: false)
+        async let answer = previews.permissions.ask(tab: asked, project: request.projectID, agentTab: codex, request: request)
+        while previews.permissions.asking[asked] == nil { await Task.yield() }
+        let question = previews.activity.first { $0.id == asked }
+        #expect(question == PageActivity(id: asked, agentTab: codex, agent: "Codex", site: "example.com", projectName: "Recipes", asks: true))
+        #expect(previews.activity.count == 2)
+
+        // An answer from a conversation or another device, by the tab alone.
+        previews.answer(asked, .once)
+        #expect(await answer == .once)
+        previews.driving.stop(using)
+        #expect(previews.activity.isEmpty)
+        // Each change was passed on: using, asking, answered, stopped.
+        #expect(told == 4)
     }
 }

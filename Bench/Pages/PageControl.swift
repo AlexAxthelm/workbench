@@ -111,7 +111,7 @@ final class PageControl {
         let site = Self.site(url), local = Self.isLocal(url)
         let permissions = previews.permissions
         if permissions.allows(tab: tab.id, project: root, agentTab: asker.tabID, site: site, isLocal: local) { return }
-        let request = PagePermissions.Request(agent: asker.name, site: site, projectName: store.project(root)?.name ?? project.name, offersAlways: local)
+        let request = PagePermissions.Request(agentTab: asker.tabID, projectID: root, agent: asker.name, site: site, projectName: store.project(root)?.name ?? project.name, offersAlways: local)
         switch await permissions.ask(tab: tab.id, project: root, agentTab: asker.tabID, request: request) {
         case .once, .always: return
         case .deny:
@@ -127,7 +127,7 @@ final class PageControl {
         try await permit(tab, page: page, by: asker)
         let quoted = target.allSatisfy(\.isNumber) ? "[\(target)]" : "“\(target)”"
         let step = text == nil ? "Clicking \(quoted)" : "Typing in \(quoted)"
-        if let busy = previews.driving.begin(tab.id, agentTab: asker.tabID, name: asker.name, step: step) { throw Problem(message: busy) }
+        if let busy = previews.driving.begin(tab.id, agentTab: asker.tabID, name: asker.name, step: step, site: page.url.map(Self.site) ?? "") { throw Problem(message: busy) }
         let before = page.url
         let errorsBefore = previews.console(for: tab.id)?.unseenErrors ?? 0
         let result = try await page.callJavaScript(PageActions.script, arguments: [
@@ -178,7 +178,7 @@ final class PageControl {
         guard there.scheme == here.scheme, there.host() == here.host(), there.port == here.port else {
             throw Problem(message: "`bench page go` stays on the site the tab is on (\(here.host() ?? "")\(here.port.map { ":\($0)" } ?? "")). `bench open \(there.absoluteString)` opens another site in a tab of its own.")
         }
-        if let busy = previews.driving.begin(tab.id, agentTab: asker.tabID, name: asker.name, step: "Going to \(there.path.isEmpty ? "/" : there.path)") {
+        if let busy = previews.driving.begin(tab.id, agentTab: asker.tabID, name: asker.name, step: "Going to \(there.path.isEmpty ? "/" : there.path)", site: Self.site(there)) {
             throw Problem(message: busy)
         }
         let errorsBefore = previews.console(for: tab.id)?.unseenErrors ?? 0

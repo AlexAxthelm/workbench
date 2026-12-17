@@ -58,6 +58,10 @@ final class CompanionServer {
     /// This Mac's automations, for paired devices to see and change.
     @ObservationIgnored weak var automations: Automations?
     @ObservationIgnored private var lastAutomations: AutomationList?
+    /// This Mac's browser tabs, for telling paired devices which agent is
+    /// using one or asking to.
+    @ObservationIgnored weak var previews: PreviewPages?
+    @ObservationIgnored private var lastPages: [PageActivity] = []
     @ObservationIgnored let token: () -> String
     // Results are kept, and only go to clients that asked for them.
     @ObservationIgnored let transcripts = TranscriptStreamer(options: .init(keepsResults: true, keepsQueue: true, keepsNotices: true, keepsTurnTimes: true))
@@ -214,7 +218,7 @@ final class CompanionServer {
                            CompanionFeature.notificationPrefs, CompanionFeature.usage,
                            CompanionFeature.imagePreviews, CompanionFeature.paging, CompanionFeature.sendTasks,
                            CompanionFeature.branchControls, CompanionFeature.agentLifecycle, CompanionFeature.shortcuts, CompanionFeature.dashboard,
-                           CompanionFeature.codeReview, CompanionFeature.keepalive, CompanionFeature.offlineQueue, CompanionFeature.automations,
+                           CompanionFeature.codeReview, CompanionFeature.keepalive, CompanionFeature.offlineQueue, CompanionFeature.automations, CompanionFeature.pages,
                            CompanionFeature.localNetwork, CompanionFeature.sideQuestions, CompanionFeature.editFiles, CompanionFeature.addProject,
                            CompanionFeature.relay]
 
@@ -604,6 +608,9 @@ final class CompanionServer {
             if client.features.contains(CompanionFeature.automations), let list = automationList() {
                 send(.automations(list), to: client)
             }
+            if client.features.contains(CompanionFeature.pages), let list = previews?.activity, !list.isEmpty {
+                send(.pages(list), to: client)
+            }
             if client.features.contains(CompanionFeature.usage) {
                 send(.usage(UsageLedger.shared.companionUsage()), to: client)
                 refreshUsage(force: true)
@@ -927,6 +934,12 @@ final class CompanionServer {
         case .closeSession(let projectID, let sessionID):
             guard client.isAuthorized, client.features.contains(CompanionFeature.agentLifecycle) else { return }
             if snapshots.closeSession(projectID: projectID, sessionID: sessionID) { tick() }
+        case .answerPage(let tab, let answer):
+            guard client.isAuthorized, client.features.contains(CompanionFeature.pages) else { return }
+            previews?.answer(tab, answer)
+        case .stopPage(let tab):
+            guard client.isAuthorized, client.features.contains(CompanionFeature.pages) else { return }
+            previews?.driving.stop(tab)
         case .automations:
             guard client.isAuthorized, client.features.contains(CompanionFeature.automations), let list = automationList() else { return }
             send(.automations(list), to: client)
@@ -1273,6 +1286,13 @@ final class CompanionServer {
             lastTheme = theme
             for client in clients.values where client.features.contains(CompanionFeature.theme) {
                 send(.theme(theme), to: client)
+            }
+        }
+        let pageList = previews?.activity ?? []
+        if pageList != lastPages {
+            lastPages = pageList
+            for client in clients.values where client.features.contains(CompanionFeature.pages) {
+                send(.pages(pageList), to: client)
             }
         }
         let automationList = automationList()

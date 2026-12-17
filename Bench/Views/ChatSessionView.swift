@@ -56,6 +56,10 @@ import UniformTypeIdentifiers
     /// What `/status` shows: the session's model, account and setup. Nil
     /// where that isn't known, as for a tab on another Mac.
     var statusRows: [ChatStatusRow]? { get }
+    /// This agent and a browser tab: it's asking to use one, or (for a
+    /// session on another Mac, where the tab's own bar can't be seen)
+    /// using one.
+    var pageActivity: PageActivity? { get }
 
     func open()
     /// Keeps the project's files listed for as long as the calling task runs.
@@ -66,6 +70,8 @@ import UniformTypeIdentifiers
     func answer(_ answers: [CompanionAnswer])
     func clearProblem()
     func dismissSideQuestion()
+    func answerPage(_ activity: PageActivity, _ answer: PageAnswer)
+    func stopPage(_ activity: PageActivity)
 }
 
 /// An agent's permission profiles, for agents that switch them in a
@@ -161,6 +167,9 @@ struct RemoteChatSource: ChatSource {
     }
     func dismissSideQuestion() { client?.dismissSideQuestion(sessionID: sessionID) }
     var statusRows: [ChatStatusRow]? { nil }
+    var pageActivity: PageActivity? { client?.pageActivity(for: sessionID) }
+    func answerPage(_ activity: PageActivity, _ answer: PageAnswer) { client?.answerPage(tab: activity.id, answer: answer) }
+    func stopPage(_ activity: PageActivity) { client?.stopPage(tab: activity.id) }
 }
 
 /// A Claude session as a conversation: read along, send the next message,
@@ -610,6 +619,11 @@ private struct ChatBody: View {
                     PermissionDock(session: session) { allow in source.answer(allow: allow) }
                         .transition(ChatMotion.card)
                 }
+                if let activity = source.pageActivity {
+                    PageActivityCard(activity: activity, scale: ChatTypography.shared.scale,
+                                     answer: { source.answerPage(activity, $0) }, stop: { source.stopPage(activity) })
+                        .transition(ChatMotion.card)
+                }
                 // While Claude starts, the message box shows it. This only
                 // comes up if starting goes on long enough to look stuck.
                 if !session.canReply, let reason = session.replyProblem, !session.isAllowOrDeny, session.questions == nil,
@@ -710,6 +724,7 @@ private struct ChatBody: View {
         .animation(ChatMotion.dock, value: session?.checklist?.isEmpty ?? true)
         .animation(ChatMotion.dock, value: session?.pinnedAgents == nil)
         .animation(ChatMotion.dock, value: source.sideQuestion?.id)
+        .animation(ChatMotion.dock, value: source.pageActivity?.asks)
         .animation(ChatMotion.dock, value: commandCard)
         .animation(ChatMotion.dock, value: startsSlowly)
         // The "can't reply" note comes and goes with these.

@@ -14,6 +14,8 @@ final class PageDriving {
         var name: String
         /// What it's doing: "Clicking “Add to shopping list”".
         var step: String
+        /// "localhost:5173".
+        var site = ""
         var at: Date
     }
 
@@ -27,23 +29,26 @@ final class PageDriving {
     private(set) var tookOver: [UUID: String] = [:]
     /// Interrupts an agent, as Escape does. Set at launch.
     @ObservationIgnored var interrupt: ((UUID) -> Void)?
+    /// Called when who's using a tab changes, so paired devices hear.
+    @ObservationIgnored var changed: (() -> Void)?
     @ObservationIgnored private var expiry: [UUID: Task<Void, Never>] = [:]
 
     /// Notes that an agent is about to act in a tab. Returns why it can't,
     /// when you've taken the tab back or another agent has it.
-    func begin(_ tab: UUID, agentTab: UUID?, name: String, step: String, now: Date = .now) -> String? {
+    func begin(_ tab: UUID, agentTab: UUID?, name: String, step: String, site: String = "", now: Date = .now) -> String? {
         if tookOver[tab] != nil {
             return "The user took this tab over, so Workbench won't click or type in it. Tell them what you wanted to do, and carry on once they give it back."
         }
         if let driver = drivers[tab], driver.agentTab != agentTab, now.timeIntervalSince(driver.at) < Self.lease {
             return "\(driver.name) is using that tab in another session right now. Try again when it's done, or open the page in a tab of your own with `bench open`."
         }
-        drivers[tab] = Driver(agentTab: agentTab, name: name, step: step, at: now)
+        drivers[tab] = Driver(agentTab: agentTab, name: name, step: step, site: site, at: now)
+        changed?()
         expiry[tab]?.cancel()
         expiry[tab] = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.lease))
             guard !Task.isCancelled else { return }
-            self?.drivers[tab] = nil
+            self?.release(tab)
         }
         return nil
     }
@@ -74,7 +79,9 @@ final class PageDriving {
     private func release(_ tab: UUID) {
         expiry[tab]?.cancel()
         expiry[tab] = nil
+        guard drivers[tab] != nil else { return }
         drivers[tab] = nil
+        changed?()
     }
 }
 

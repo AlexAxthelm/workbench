@@ -486,6 +486,7 @@ private struct LocalChatView: View {
     @Environment(TerminalManager.self) private var terminals
     @Environment(ProjectIcons.self) private var icons
     @Environment(FileListMonitors.self) private var files
+    @Environment(PreviewPages.self) private var previews
     let tab: TabRecord
     let projectID: UUID
     @State private var source: LocalChatSource?
@@ -528,6 +529,7 @@ private struct LocalChatView: View {
                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
                 return true
             }
+            source?.pages = previews
             // A chat you were just in still has its messages (see
             // LocalChatSource), so it can be drawn right away.
             if let messages = source?.messages {

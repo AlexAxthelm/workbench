@@ -161,6 +161,10 @@ you in the tab: once per project for local pages like localhost (choose
 Settings, under Agents, lists the projects that said always. Workbench never
 types into password, code or card fields.
 
+The question also shows in the agent's own conversation, on this Mac, on a
+paired Mac and on the iPhone, so you can answer from wherever you are. From
+another device you also see when an agent is using a tab, with **Stop**.
+
 ## Editing files
 
 A file tab is a small editor: click in the text and type, then press ⌘S.

@@ -110,6 +110,9 @@ public final class CompanionClient {
     public private(set) var planUsage: PlanUsage?
     /// The Mac's automations, from Macs with the automations feature.
     public private(set) var automations: AutomationList?
+    /// What agents are doing in the Mac's browser tabs, from Macs with the
+    /// pages feature.
+    public private(set) var pages: [PageActivity] = []
     /// Token use and API-price costs, from Macs with the usage feature.
     public private(set) var usage: CompanionUsage?
     /// The version of Workbench on the Mac, when it says.
@@ -388,6 +391,7 @@ public final class CompanionClient {
         theme = nil
         planUsage = nil
         automations = nil
+        pages = []
         usage = nil
         macAppVersion = nil
         fileTrees = [:]
@@ -837,6 +841,25 @@ public final class CompanionClient {
         send(.closeSession(projectID: projectID, sessionID: sessionID))
     }
 
+    // MARK: Browser tabs
+
+    /// What a session's agent is doing in a browser tab on the Mac, with
+    /// a question waiting for an answer first.
+    public func pageActivity(for sessionID: UUID) -> PageActivity? {
+        pages.first { $0.agentTab == sessionID && $0.asks } ?? pages.first { $0.agentTab == sessionID }
+    }
+
+    public func answerPage(tab: UUID, answer: PageAnswer) {
+        // The card goes now; the Mac's next list says what came of it.
+        pages.removeAll { $0.id == tab && $0.asks }
+        send(.answerPage(tab: tab, answer: answer))
+    }
+
+    public func stopPage(tab: UUID) {
+        pages.removeAll { $0.id == tab }
+        send(.stopPage(tab: tab))
+    }
+
     // MARK: Automations
 
     /// Whether the Mac has automations to show and change from here.
@@ -1213,6 +1236,8 @@ public final class CompanionClient {
             planUsage = usage
         case .automations(let list):
             if automations != list { automations = list }
+        case .pages(let list):
+            if pages != list { pages = list }
         case .usage(let usage):
             self.usage = usage
         case .morningSummary:

@@ -191,6 +191,14 @@ struct SessionView: View {
                     // One thing above the message box: a question or a
                     // permission first, else the checklist (with the agents
                     // counted on it), else the agents, else a note.
+                    // The agent and a browser tab on the Mac: asking to use
+                    // one, or using it.
+                    if let activity = client.pageActivity(for: sessionID) {
+                        PageActivityCard(activity: activity, answer: { client.answerPage(tab: activity.id, answer: $0) },
+                                         stop: { client.stopPage(tab: activity.id) })
+                            .shadow(color: .black.opacity(0.18), radius: 16, y: 6)
+                            .transition(ChatMotion.card)
+                    }
                     if let session, let questions = session.questions {
                         QuestionCard(questions: questions, plan: PlanText.forApproval(questions, in: messages), agentName: session.agentTitle, since: session.since) { answers in
                             answersSent += 1
@@ -246,6 +254,7 @@ struct SessionView: View {
                 .animation(ChatMotion.dock, value: session?.checklist?.isEmpty ?? true)
                 .animation(ChatMotion.dock, value: session?.pinnedAgents == nil)
                 .animation(ChatMotion.dock, value: client.sideQuestions[sessionID]?.id)
+                .animation(ChatMotion.dock, value: client.pageActivity(for: sessionID)?.asks)
                 // The cards above the message box share the Mac's corners and
                 // thin border, in the phone's type sizes.
                 .environment(\.dockCardStyle, Self.dockCards)

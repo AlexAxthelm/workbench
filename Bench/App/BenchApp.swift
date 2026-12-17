@@ -338,11 +338,20 @@ struct BenchApp: App {
         _previews = State(initialValue: previews)
         runner.pages = PageControl(store: store, previews: previews)
         previews.driving.interrupt = { [weak terminals] tabID in _ = terminals?.interrupt(tabID: tabID) }
-        previews.permissions.announce = { [weak terminals] request, tabID, projectID in
-            terminals?.notifier.notifyMessage(title: "\(request.agent) wants to use a browser tab",
-                                              body: "\(request.site) in \(request.projectName). Open the tab to allow or deny it.",
+        previews.permissions.announce = { [weak store, weak terminals, weak companion] request, tabID, projectID in
+            let title = "\(request.agent) wants to use a browser tab"
+            terminals?.notifier.notifyMessage(title: title, body: "\(request.site) in \(request.projectName). Open the tab to allow or deny it.",
                                               tabID: tabID, projectID: projectID)
+            // The iPhone hears too, and opens the agent's conversation,
+            // where the same question is waiting.
+            guard let store, let companion, companion.isEnabled, let agentTab = request.agentTab else { return }
+            companion.push.notify(title: title, body: "\(request.site) in \(request.projectName). Open it to allow or deny.",
+                                  projectID: store.projects.first { $0.tabs.contains { $0.id == agentTab } }?.id, sessionID: agentTab, kind: .messages)
         }
+        // Paired devices hear who's using a tab, and what's being asked, as it happens.
+        companion.server.previews = previews
+        previews.driving.changed = { [weak companion] in companion?.server.sendNow() }
+        previews.permissions.changed = { [weak companion] in companion?.server.sendNow() }
         let requests = ProjectRequests(runner: runner)
         _requests = State(initialValue: requests)
         AppDelegate.terminals = terminals

@@ -16,6 +16,10 @@ final class PagePermissions {
     /// A question waiting in a browser tab.
     struct Request: Identifiable, Equatable {
         let id = UUID()
+        /// The agent's own tab, whose conversation shows the question too.
+        var agentTab: UUID?
+        /// The project "always" would be for.
+        var projectID: UUID
         /// "Claude", "Codex".
         var agent: String
         /// "localhost:5173", "example.com".
@@ -39,6 +43,8 @@ final class PagePermissions {
     private(set) var asking: [UUID: Request] = [:]
     /// Tells you a question is waiting, when the tab might not be in view.
     @ObservationIgnored var announce: ((_ request: Request, _ tabID: UUID, _ projectID: UUID) -> Void)?
+    /// Called when a question goes up or comes down, so paired devices hear.
+    @ObservationIgnored var changed: (() -> Void)?
 
     @ObservationIgnored private var waiting: [UUID: [CheckedContinuation<Answer, Never>]] = [:]
     @ObservationIgnored private var timeouts: [UUID: Task<Void, Never>] = [:]
@@ -69,6 +75,7 @@ final class PagePermissions {
         if asking[tab] == nil {
             asking[tab] = request
             announce?(request, tab, project)
+            changed?()
             timeouts[tab] = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(Self.patience))
                 guard !Task.isCancelled else { return }
@@ -104,6 +111,7 @@ final class PagePermissions {
             save()
         }
         for continuation in waiting.removeValue(forKey: tab) ?? [] { continuation.resume(returning: answer) }
+        changed?()
     }
 
     /// Agents ask again in this project.
@@ -120,6 +128,7 @@ final class PagePermissions {
         timeouts[tab]?.cancel()
         timeouts[tab] = nil
         for continuation in waiting.removeValue(forKey: tab) ?? [] { continuation.resume(returning: .deny) }
+        changed?()
     }
 
     private func save() {
