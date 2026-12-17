@@ -7,22 +7,15 @@ enum PageOutline {
     /// big page would otherwise fill the agent's context.
     static let limit = 8000
 
-    /// Run in the page. It returns the outline as lines, and leaves each
-    /// numbered thing marked with `data-bench-ref` so a later click or
-    /// keystroke can find it again.
-    static let script = #"""
+    /// What both the outline and the actions use: what counts as something
+    /// you can click or type in, and what it's called.
+    static let library = #"""
     const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "HEAD", "META", "LINK", "IFRAME", "CANVAS", "VIDEO", "AUDIO", "OBJECT"]);
     const BLOCK = new Set(["P", "DIV", "SECTION", "ARTICLE", "MAIN", "HEADER", "FOOTER", "NAV", "ASIDE", "UL", "OL", "LI", "TABLE", "TR", "FORM",
       "FIELDSET", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "PRE", "DL", "DT", "DD", "FIGURE", "FIGCAPTION", "DETAILS", "SUMMARY", "DIALOG", "LABEL", "BR", "HR"]);
     const ROLES = new Set(["button", "link", "checkbox", "radio", "tab", "menuitem", "switch", "option", "combobox", "textbox", "searchbox"]);
-    const lines = [];
-    let buffer = "";
-    let count = 0;
-    document.querySelectorAll("[data-bench-ref]").forEach(e => e.removeAttribute("data-bench-ref"));
-
     const clean = text => (text || "").replace(/\s+/g, " ").trim();
     const short = (text, max) => { text = clean(text); return text.length > max ? text.slice(0, max - 1) + "…" : text; };
-    const flush = () => { const text = clean(buffer); if (text) lines.push(text); buffer = ""; };
 
     function hidden(el) {
       if (el.hidden || el.getAttribute("aria-hidden") === "true") return true;
@@ -52,6 +45,18 @@ enum PageOutline {
         || el.getAttribute("placeholder") || el.getAttribute("title") || el.value && el.type !== "password" && ["button", "submit", "reset"].includes(el.type) && el.value
         || (image && image.alt) || el.getAttribute("name") || "", 80);
     }
+
+    """#
+
+    /// Run in the page. It returns the outline as lines, and leaves each
+    /// numbered thing marked with `data-bench-ref` so a later click or
+    /// keystroke can find it again.
+    static let script = library + #"""
+    const lines = [];
+    let buffer = "";
+    let count = 0;
+    document.querySelectorAll("[data-bench-ref]").forEach(e => e.removeAttribute("data-bench-ref"));
+    const flush = () => { const text = clean(buffer); if (text) lines.push(text); buffer = ""; };
 
     function describe(el, what) {
       count += 1;

@@ -841,24 +841,44 @@ final class BenchCommandRunner {
 
     // MARK: Pages
 
-    /// `bench page`: a picture of a browser tab's page, or its text.
+    /// `bench page`: look at a browser tab's page, or click and type in it.
     private func page(_ call: Call) async throws -> String {
         guard let pages else { throw Self.fail("Workbench isn't ready to look at pages yet.") }
         let project = try project(home(call))
-        guard let verb = call.arguments.positional.first?.lowercased(), ["shot", "read", "console"].contains(verb) else {
-            throw call.usage("Say `shot` for a picture of the page, `read` for its text, or `console` for its errors and logs.")
+        let words = call.arguments.positional
+        guard let verb = words.first?.lowercased(), ["shot", "read", "console", "click", "type", "wait", "go"].contains(verb) else {
+            throw call.usage("Say what to do with the page: shot, read, console, click, type, wait or go.")
         }
+        let asker = PageControl.Asker(tabID: call.request.tabID,
+                                      name: call.request.tabID.flatMap { id in store.projects.lazy.flatMap(\.tabs).first { $0.id == id }?.provider?.name }
+                                          ?? Agents.standard.name)
         do {
             let tab = try pages.tab(in: project, named: call.arguments.values["tab"])
             switch verb {
             case "shot": return try await pages.shot(tab, full: call.arguments.has("full"))
             case "console": return try await pages.console(tab, all: call.arguments.has("all"))
+            case "click":
+                guard words.count >= 2 else { throw call.usage("Say what to click: a number from `bench page read`, or what it's called.") }
+                return try await pages.act(tab, target: words.dropFirst().joined(separator: " "), text: nil, enter: false, by: asker)
+            case "type":
+                guard words.count >= 3 else { throw call.usage("Say where to type and what: `bench page type 4 \"2 cups flour\"`.") }
+                return try await pages.act(tab, target: words[1], text: words.dropFirst(2).joined(separator: " "),
+                                           enter: call.arguments.has("enter"), by: asker)
+            case "wait":
+                guard words.count >= 2 else { throw call.usage("Say what words to wait for.") }
+                let seconds = call.arguments.values["timeout"].flatMap(Double.init).map { min(max($0, 1), 60) } ?? 10
+                return try await pages.wait(tab, for: words.dropFirst().joined(separator: " "), seconds: seconds)
+            case "go":
+                guard words.count == 2 else { throw call.usage("Say where to go, like `bench page go /recipes`.") }
+                return try await pages.go(tab, to: words[1], by: asker)
             default: return try await pages.read(tab, all: call.arguments.has("all"))
             }
         } catch let problem as PageControl.Problem {
             throw Self.fail(problem.message)
+        } catch let error as Failure {
+            throw error
         } catch {
-            throw Self.fail("Workbench couldn't look at that page: \(error.localizedDescription)")
+            throw Self.fail("Workbench couldn't do that on the page: \(error.localizedDescription)")
         }
     }
 

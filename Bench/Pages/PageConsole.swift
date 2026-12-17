@@ -100,6 +100,9 @@ final class PageConsole: NSObject, WKScriptMessageHandler {
         }
     }
 
+    /// Errors nobody has been shown yet.
+    var unseenErrors: Int { entries[seen...].filter { $0.level == .error }.count }
+
     /// The lines since the last time this was asked, or all that are kept.
     func take(all: Bool) -> [Entry] {
         let lines = all ? entries : Array(entries[seen...])

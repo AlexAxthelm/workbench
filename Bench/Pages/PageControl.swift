@@ -82,6 +82,90 @@ final class PageControl {
         return PageConsole.text(console.take(all: all), all: all)
     }
 
+    // MARK: Acting
+
+    /// The agent asking, as the tab's bar names it.
+    struct Asker {
+        var tabID: UUID?
+        var name: String
+    }
+
+    /// Clicking and typing are for local pages only for now: a page out on
+    /// the web can hold text written to steer an agent, and may be signed
+    /// in as you.
+    static func refusal(for url: URL?) -> String? {
+        guard let url else { return "That tab has no page yet." }
+        if url.isFileURL { return nil }
+        if let host = url.host(), BrowserAddress.isLocal(host: host) { return nil }
+        return "Workbench only clicks and types on local pages for now, like localhost or a server on your network. This tab is on \(url.host() ?? url.absoluteString). `bench page shot` and `bench page read` still work there."
+    }
+
+    /// Clicks something (when `text` is nil) or types in it.
+    func act(_ tab: TabRecord, target: String, text: String?, enter: Bool, by asker: Asker) async throws -> String {
+        let page = try await page(for: tab)
+        if let refusal = Self.refusal(for: page.url) { throw Problem(message: refusal) }
+        let quoted = target.allSatisfy(\.isNumber) ? "[\(target)]" : "“\(target)”"
+        let step = text == nil ? "Clicking \(quoted)" : "Typing in \(quoted)"
+        if let busy = previews.driving.begin(tab.id, agentTab: asker.tabID, name: asker.name, step: step) { throw Problem(message: busy) }
+        let before = page.url
+        let errorsBefore = previews.console(for: tab.id)?.unseenErrors ?? 0
+        let result = try await page.callJavaScript(PageActions.script, arguments: [
+            "action": text == nil ? "click" : "type", "target": target, "text": text ?? "", "enter": enter, "agent": asker.name,
+        ], contentWorld: Self.world) as? [String: Any]
+        if let error = result?["error"] as? String { throw Problem(message: error) }
+        // Taken back while the outline was showing: say so rather than
+        // pretend nothing happened.
+        var said = result?["did"] as? String ?? "Done."
+        said += try await settle(page, tab: tab, before: before, errorsBefore: errorsBefore)
+        return said
+    }
+
+    /// Waits for what an action set off, then says where the page ended
+    /// up and whether it complained.
+    private func settle(_ page: WebPage, tab: TabRecord, before: URL?, errorsBefore: Int) async throws -> String {
+        try await Task.sleep(for: .milliseconds(350))
+        for _ in 0..<100 where page.isLoading {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        var said = ""
+        if page.url != before, let url = page.url { said += " The page is now \(url.absoluteString)." }
+        let errors = (previews.console(for: tab.id)?.unseenErrors ?? 0) - errorsBefore
+        if errors > 0 { said += " The page's console has \(errors) new error\(errors == 1 ? "" : "s"): `bench page console` shows \(errors == 1 ? "it" : "them")." }
+        return said
+    }
+
+    /// Waits until some words are on the page.
+    func wait(_ tab: TabRecord, for text: String, seconds: Double) async throws -> String {
+        let page = try await page(for: tab)
+        let deadline = Date().addingTimeInterval(seconds)
+        repeat {
+            if !page.isLoading, try await page.callJavaScript(PageActions.hasText, arguments: ["text": text], contentWorld: Self.world) as? Bool == true {
+                return "“\(text)” is on the page."
+            }
+            try await Task.sleep(for: .milliseconds(200))
+        } while Date() < deadline
+        throw Problem(message: "“\(text)” didn't show up within \(seconds.formatted()) second\(seconds == 1 ? "" : "s"). `bench page read` shows what's there, and `bench page console` any errors.")
+    }
+
+    /// Sends the tab to another page on the same site.
+    func go(_ tab: TabRecord, to address: String, by asker: Asker) async throws -> String {
+        let page = try await page(for: tab)
+        if let refusal = Self.refusal(for: page.url) { throw Problem(message: refusal) }
+        guard let here = page.url, let there = URL(string: address, relativeTo: here)?.absoluteURL else {
+            throw Problem(message: "“\(address)” isn't an address Workbench can go to.")
+        }
+        guard there.scheme == here.scheme, there.host() == here.host(), there.port == here.port else {
+            throw Problem(message: "`bench page go` stays on the site the tab is on (\(here.host() ?? "")\(here.port.map { ":\($0)" } ?? "")). `bench open \(there.absoluteString)` opens another site in a tab of its own.")
+        }
+        if let busy = previews.driving.begin(tab.id, agentTab: asker.tabID, name: asker.name, step: "Going to \(there.path.isEmpty ? "/" : there.path)") {
+            throw Problem(message: busy)
+        }
+        let errorsBefore = previews.console(for: tab.id)?.unseenErrors ?? 0
+        page.load(URLRequest(url: there))
+        let said = try await settle(page, tab: tab, before: nil, errorsBefore: errorsBefore)
+        return "Went to \(page.url?.absoluteString ?? there.absoluteString)." + said.replacingOccurrences(of: " The page is now \(page.url?.absoluteString ?? "").", with: "")
+    }
+
     /// Saves a picture of the page and says where.
     func shot(_ tab: TabRecord, full: Bool) async throws -> String {
         let page = try await page(for: tab)

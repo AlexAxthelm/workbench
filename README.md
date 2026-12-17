@@ -133,6 +133,32 @@ A few rules keep them from surprising you:
 - A run that changed nothing doesn't pile up: its branch and worktree are
   removed when the next run starts.
 
+## Agents and browser tabs
+
+An agent can use a browser tab you have open, so it can check its own work on
+a web page: look at it, click through it, and read its console. It's done with
+`bench page`, so it works for Claude, Codex and Antigravity with nothing to
+install.
+
+```sh
+bench page shot                    # a picture of the page
+bench page read                    # the page as text, with a number on what can be clicked
+bench page console                 # errors and logs since the last look
+bench page click "Add to list"     # or a number from read
+bench page type 9 "2 cups flour"
+bench page wait "Added"
+bench page go /recipes/pancakes
+```
+
+While an agent clicks or types, a bar across the tab says who it is and what
+it's doing, and what it's about to touch gets an outline with its name.
+**Take Over** stops it using the tab and leaves the page as it is (clicking in
+the page yourself does the same), and **Stop** interrupts the agent.
+
+Looking works on any page. Clicking, typing and going somewhere only work on
+local pages, like localhost or a server on your network, and Workbench never
+types into password, code or card fields.
+
 ## Editing files
 
 A file tab is a small editor: click in the text and type, then press ⌘S.
@@ -196,6 +222,7 @@ bench ports                           # what this project's servers are listenin
 bench page shot                       # a picture of the page in a browser tab
 bench page read                       # that page as text, with what can be clicked numbered
 bench page console                    # the page's errors and logs since you last asked
+bench page click "Add to list"        # click something on a local page (or type, wait, go)
 bench show fix/login                  # bring an agent or project to the front
 bench notify "Tests pass, PR is up"   # a notification on this Mac and your iPhone
 bench notify --phone "Deploy done"    # just the phone (or --mac for just the Mac)

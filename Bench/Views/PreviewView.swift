@@ -17,6 +17,8 @@ final class PreviewPages {
     private var pages: [UUID: WebPage] = [:]
     private var zooms: [UUID: Double] = [:]
     @ObservationIgnored private var consoles: [UUID: PageConsole] = [:]
+    /// Which agent is clicking and typing in each tab, for the tab's bar.
+    let driving = PageDriving()
     private(set) var addressFocus: AddressFocus?
     /// Opens a page a link asked for in a tab of its own, after the tab
     /// the link was in. Set at launch.
@@ -29,6 +31,8 @@ final class PreviewPages {
         let console = PageConsole()
         console.attach(to: &configuration)
         consoles[tabID] = console
+        // Clicking or typing in the page yourself takes it back from an agent.
+        PageInputWatcher { [weak self] in self?.driving.takeOver(tabID) }.attach(to: &configuration)
         let page = WebPage(configuration: configuration, navigationDecider: BrowserNavigation { [weak self] url in
             self?.openInNewTab?(url, tabID)
         })
@@ -57,6 +61,7 @@ final class PreviewPages {
             pages[id]?.stopLoading()
             pages[id] = nil
             consoles[id] = nil
+            driving.forget(id)
             zooms[id] = nil
         }
     }
@@ -167,8 +172,11 @@ struct PreviewView: View {
         VStack(spacing: 0) {
             toolbar
             Divider()
+            DrivingBar(driving: previews.driving, tabID: tabID)
             content
         }
+        .animation(Theme.Motion.state, value: previews.driving.drivers[tabID]?.name)
+        .animation(Theme.Motion.state, value: previews.driving.tookOver[tabID])
         .onAppear {
             address = shortAddress
             // An empty tab is waiting for an address.
@@ -449,5 +457,66 @@ struct PreviewView: View {
         guard let url = page.url else { return }
         let title = artifactTitle(url) ?? (page.title.isEmpty ? BrowserAddress.display(url) : page.title)
         store.notePage(url: url, title: title, tab: tabID, in: projectID)
+    }
+}
+
+/// Across the top of a browser tab's page while an agent is clicking and
+/// typing in it: who, what it's doing, and two ways to make it stop. After
+/// you take the tab back, it says so until you give it back.
+struct DrivingBar: View {
+    let driving: PageDriving
+    let tabID: UUID
+
+    var body: some View {
+        if let driver = driving.drivers[tabID] {
+            bar {
+                Circle()
+                    .fill(Theme.Status.working)
+                    .frame(width: 7, height: 7)
+                    .accessibilityHidden(true)
+                Text("\(driver.name) is using this tab")
+                    .font(.ui(size: 12, weight: .semibold))
+                Text(driver.step)
+                    .font(.ui(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .contentTransition(.opacity)
+                    .animation(Theme.Motion.state, value: driver.step)
+                Spacer(minLength: 8)
+                Button("Take Over") { driving.takeOver(tabID) }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+                    .help("\(driver.name) stops clicking and typing here. The page stays as it is.")
+                Button("Stop") { driving.stop(tabID) }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+                    .help("Interrupt \(driver.name), as Escape does")
+            }
+        } else if let name = driving.tookOver[tabID] {
+            bar {
+                Text("You took over this tab")
+                    .font(.ui(size: 12, weight: .semibold))
+                Text("\(name) won't click or type here until you give it back.")
+                    .font(.ui(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Button("Give Back") { driving.giveBack(tabID) }
+                    .buttonStyle(.secondary)
+                    .controlSize(.small)
+            }
+        }
+    }
+
+    private func bar(@ViewBuilder content: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) { content() }
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(Theme.Status.working.opacity(0.10))
+            Divider()
+        }
+        .transition(.opacity)
     }
 }

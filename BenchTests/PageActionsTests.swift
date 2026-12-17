@@ -1,0 +1,128 @@
+import Foundation
+import Testing
+import WebKit
+@testable import Bench
+
+/// Clicking and typing in a web page for an agent, and who gets to.
+@MainActor
+struct PageActionsTests {
+    private static let html = """
+    <title>Pancakes</title><h1>Pancakes</h1>
+    <label for="s">Servings</label><input id="s" value="8" oninput="document.getElementById('echo').textContent = 'servings ' + this.value">
+    <form onsubmit="event.preventDefault(); document.getElementById('out').textContent = 'searched ' + this.q.value"><input name="q" aria-label="Search"></form>
+    <input type="password" aria-label="Password">
+    <select aria-label="Units" onchange="document.getElementById('out').textContent = 'units ' + this.value"><option>Cups</option><option>Grams</option></select>
+    <button onclick="document.getElementById('out').textContent = 'Added 3 things'">Add to shopping list</button>
+    <button disabled>Print</button>
+    <a href="#one">Read more</a><a href="#two">Read more</a>
+    <p id="out"></p><p id="echo"></p>
+    """
+
+    private func page() async throws -> WebPage {
+        let page = WebPage()
+        for try await _ in page.load(html: Self.html, baseURL: URL(string: "http://localhost:5173/")!) {}
+        _ = try await page.callJavaScript(PageOutline.script, contentWorld: PageControl.world)
+        return page
+    }
+
+    private func act(_ page: WebPage, _ action: String, _ target: String, text: String = "", enter: Bool = false) async throws -> [String: Any] {
+        try await page.callJavaScript(PageActions.script, arguments: ["action": action, "target": target, "text": text, "enter": enter, "agent": "Claude"],
+                                      contentWorld: PageControl.world) as? [String: Any] ?? [:]
+    }
+
+    private func text(_ page: WebPage, _ id: String) async throws -> String {
+        try await page.callJavaScript("return document.getElementById(id).textContent", arguments: ["id": id]) as? String ?? ""
+    }
+
+    @Test func clicksByNameAndByNumber() async throws {
+        let page = try await page()
+        let named = try await act(page, "click", "add to shopping list")
+        #expect(named["did"] as? String == #"Clicked button "Add to shopping list"."#)
+        #expect(try await text(page, "out") == "Added 3 things")
+        // [5] is the button too: the outline numbered it.
+        _ = try await page.callJavaScript("document.getElementById('out').textContent = ''")
+        let numbered = try await act(page, "click", "5")
+        #expect(numbered["did"] as? String == #"Clicked button "Add to shopping list"."#)
+        #expect(try await text(page, "out") == "Added 3 things")
+    }
+
+    @Test func saysWhenItCannotTellWhatIsMeant() async throws {
+        let page = try await page()
+        #expect((try await act(page, "click", "99"))["error"] as? String == "There's no [99] on the page now. Run `bench page read` again: the numbers change when the page does.")
+        #expect(((try await act(page, "click", "Checkout"))["error"] as? String)?.contains("Nothing on the page") == true)
+        #expect(((try await act(page, "click", "Read more"))["error"] as? String)?.hasPrefix("2 things are called that") == true)
+        #expect(((try await act(page, "click", "Print"))["error"] as? String)?.contains("disabled") == true)
+    }
+
+    @Test func typesSoThePageHears() async throws {
+        let page = try await page()
+        let typed = try await act(page, "type", "Servings", text: "12")
+        #expect(typed["did"] as? String == #"Typed "12" in field "Servings"."#)
+        #expect(try await text(page, "echo") == "servings 12")
+        let searched = try await act(page, "type", "Search", text: "waffles", enter: true)
+        #expect((searched["did"] as? String)?.hasSuffix("Pressed Return.") == true)
+        #expect(try await text(page, "out") == "searched waffles")
+        let chose = try await act(page, "type", "Units", text: "grams")
+        #expect(chose["did"] as? String == #"Chose "Grams" in menu "Units"."#)
+        #expect(try await text(page, "out") == "units Grams")
+    }
+
+    @Test func neverTypesAPassword() async throws {
+        let page = try await page()
+        let refused = try await act(page, "type", "Password", text: "hunter2")
+        #expect((refused["error"] as? String)?.contains("doesn't type passwords") == true)
+        #expect(try await page.callJavaScript("return document.querySelector('[type=password]').value") as? String == "")
+    }
+
+    @Test func waitsForWords() async throws {
+        let page = try await page()
+        #expect(try await page.callJavaScript(PageActions.hasText, arguments: ["text": "added 3"], contentWorld: PageControl.world) as? Bool == false)
+        _ = try await act(page, "click", "Add to shopping list")
+        #expect(try await page.callJavaScript(PageActions.hasText, arguments: ["text": "added 3"], contentWorld: PageControl.world) as? Bool == true)
+    }
+
+    // MARK: Who's driving
+
+    @Test func oneAgentAtATimeAndYouCanTakeItBack() {
+        let driving = PageDriving()
+        let tab = UUID(), claude = UUID(), codex = UUID()
+        let now = Date()
+        #expect(driving.begin(tab, agentTab: claude, name: "Claude", step: "Clicking [2]", now: now) == nil)
+        #expect(driving.drivers[tab]?.step == "Clicking [2]")
+        // The same agent carries on; another is told the tab is busy.
+        #expect(driving.begin(tab, agentTab: claude, name: "Claude", step: "Typing in [4]", now: now.addingTimeInterval(2)) == nil)
+        #expect(driving.begin(tab, agentTab: codex, name: "Codex", step: "Clicking [1]", now: now.addingTimeInterval(3))?.hasPrefix("Claude is using that tab") == true)
+        // Once the first has been quiet a while, the other gets a turn.
+        #expect(driving.begin(tab, agentTab: codex, name: "Codex", step: "Clicking [1]", now: now.addingTimeInterval(60)) == nil)
+
+        driving.takeOver(tab)
+        #expect(driving.drivers[tab] == nil)
+        #expect(driving.tookOver[tab] == "Codex")
+        #expect(driving.begin(tab, agentTab: codex, name: "Codex", step: "Clicking [1]")?.contains("took this tab over") == true)
+        driving.giveBack(tab)
+        #expect(driving.begin(tab, agentTab: codex, name: "Codex", step: "Clicking [1]") == nil)
+    }
+
+    @Test func stopInterruptsTheAgentUsingTheTab() {
+        let driving = PageDriving()
+        var stopped: [UUID] = []
+        driving.interrupt = { stopped.append($0) }
+        let tab = UUID(), claude = UUID()
+        _ = driving.begin(tab, agentTab: claude, name: "Claude", step: "Clicking [2]")
+        driving.stop(tab)
+        #expect(stopped == [claude])
+        #expect(driving.drivers[tab] == nil)
+        // Taking over a tab nobody is using does nothing.
+        driving.takeOver(tab)
+        #expect(driving.tookOver[tab] == nil)
+    }
+
+    @Test func actsOnLocalPagesOnly() {
+        #expect(PageControl.refusal(for: URL(string: "http://localhost:5173/recipes")) == nil)
+        #expect(PageControl.refusal(for: URL(string: "http://127.0.0.1:3000/")) == nil)
+        #expect(PageControl.refusal(for: URL(string: "http://mini.local:8080/")) == nil)
+        #expect(PageControl.refusal(for: URL(fileURLWithPath: "/tmp/page.html")) == nil)
+        #expect(PageControl.refusal(for: URL(string: "https://example.com/login"))?.contains("only clicks and types on local pages") == true)
+        #expect(PageControl.refusal(for: nil) != nil)
+    }
+}

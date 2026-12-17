@@ -337,6 +337,7 @@ struct BenchApp: App {
         let previews = PreviewPages()
         _previews = State(initialValue: previews)
         runner.pages = PageControl(store: store, previews: previews)
+        previews.driving.interrupt = { [weak terminals] tabID in _ = terminals?.interrupt(tabID: tabID) }
         let requests = ProjectRequests(runner: runner)
         _requests = State(initialValue: requests)
         AppDelegate.terminals = terminals
