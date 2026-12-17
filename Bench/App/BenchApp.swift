@@ -338,6 +338,11 @@ struct BenchApp: App {
         _previews = State(initialValue: previews)
         runner.pages = PageControl(store: store, previews: previews)
         previews.driving.interrupt = { [weak terminals] tabID in _ = terminals?.interrupt(tabID: tabID) }
+        previews.permissions.announce = { [weak terminals] request, tabID, projectID in
+            terminals?.notifier.notifyMessage(title: "\(request.agent) wants to use a browser tab",
+                                              body: "\(request.site) in \(request.projectName). Open the tab to allow or deny it.",
+                                              tabID: tabID, projectID: projectID)
+        }
         let requests = ProjectRequests(runner: runner)
         _requests = State(initialValue: requests)
         AppDelegate.terminals = terminals

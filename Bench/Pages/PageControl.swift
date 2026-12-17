@@ -90,20 +90,41 @@ final class PageControl {
         var name: String
     }
 
-    /// Clicking and typing are for local pages only for now: a page out on
-    /// the web can hold text written to steer an agent, and may be signed
-    /// in as you.
-    static func refusal(for url: URL?) -> String? {
-        guard let url else { return "That tab has no page yet." }
-        if url.isFileURL { return nil }
-        if let host = url.host(), BrowserAddress.isLocal(host: host) { return nil }
-        return "Workbench only clicks and types on local pages for now, like localhost or a server on your network. This tab is on \(url.host() ?? url.absoluteString). `bench page shot` and `bench page read` still work there."
+    /// A local page: this Mac, your network, or a file. Anywhere else may
+    /// be signed in as you and can hold text written to steer an agent,
+    /// so it's asked about every time and never allowed for good.
+    static func isLocal(_ url: URL) -> Bool {
+        url.isFileURL || url.host().map(BrowserAddress.isLocal(host:)) == true
+    }
+
+    /// "localhost:5173", "example.com", or a file's name.
+    static func site(_ url: URL) -> String {
+        url.isFileURL ? url.lastPathComponent : (url.host() ?? url.absoluteString) + (url.port.map { ":\($0)" } ?? "")
+    }
+
+    /// Makes sure the agent may click and type in the tab, asking you if
+    /// that isn't settled. Throws what to tell the agent when it may not.
+    private func permit(_ tab: TabRecord, page: WebPage, by asker: Asker) async throws {
+        guard let url = page.url else { throw Problem(message: "That tab has no page yet.") }
+        guard let project = store.projects.first(where: { $0.tabs.contains { $0.id == tab.id } }) else { return }
+        let root = store.rootID(of: project.id)
+        let site = Self.site(url), local = Self.isLocal(url)
+        let permissions = previews.permissions
+        if permissions.allows(tab: tab.id, project: root, agentTab: asker.tabID, site: site, isLocal: local) { return }
+        let request = PagePermissions.Request(agent: asker.name, site: site, projectName: store.project(root)?.name ?? project.name, offersAlways: local)
+        switch await permissions.ask(tab: tab.id, project: root, agentTab: asker.tabID, request: request) {
+        case .once, .always: return
+        case .deny:
+            throw Problem(message: "The user said no to using that browser tab. Don't ask again unless they bring it up. `bench page shot` and `bench page read` still work.")
+        case .unanswered:
+            throw Problem(message: "Workbench asked the user whether you may use that browser tab, and they haven't answered. Carry on with what you can do without it, and tell them it's waiting.")
+        }
     }
 
     /// Clicks something (when `text` is nil) or types in it.
     func act(_ tab: TabRecord, target: String, text: String?, enter: Bool, by asker: Asker) async throws -> String {
         let page = try await page(for: tab)
-        if let refusal = Self.refusal(for: page.url) { throw Problem(message: refusal) }
+        try await permit(tab, page: page, by: asker)
         let quoted = target.allSatisfy(\.isNumber) ? "[\(target)]" : "“\(target)”"
         let step = text == nil ? "Clicking \(quoted)" : "Typing in \(quoted)"
         if let busy = previews.driving.begin(tab.id, agentTab: asker.tabID, name: asker.name, step: step) { throw Problem(message: busy) }
@@ -150,7 +171,7 @@ final class PageControl {
     /// Sends the tab to another page on the same site.
     func go(_ tab: TabRecord, to address: String, by asker: Asker) async throws -> String {
         let page = try await page(for: tab)
-        if let refusal = Self.refusal(for: page.url) { throw Problem(message: refusal) }
+        try await permit(tab, page: page, by: asker)
         guard let here = page.url, let there = URL(string: address, relativeTo: here)?.absoluteURL else {
             throw Problem(message: "“\(address)” isn't an address Workbench can go to.")
         }

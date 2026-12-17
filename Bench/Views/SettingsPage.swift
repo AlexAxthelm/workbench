@@ -1328,6 +1328,31 @@ private struct AgentStatusRow: View {
     }
 }
 
+/// The projects where agents may use local pages without asking.
+private struct BrowserTabSettings: View {
+    @Environment(AppStore.self) private var store
+    @Environment(PreviewPages.self) private var previews
+
+    var body: some View {
+        let allowed = store.projects.filter { previews.permissions.always.contains($0.id) }
+        SettingsGroup(title: "Browser Tabs",
+                      footer: "An agent can always look at a page in a browser tab. Before it clicks or types, Workbench asks you: once per project for local pages like localhost, and every time for any other site. It never types into password, code or card fields.") {
+            if allowed.isEmpty {
+                SettingsRow(title: "No project lets agents use its pages without asking",
+                            detail: "Choose “Always” when an agent asks, and the project shows up here.") { EmptyView() }
+            } else {
+                ForEach(allowed) { project in
+                    SettingsRow(title: project.name, detail: "Agents click and type in local pages without asking.") {
+                        Button("Ask Again") { previews.permissions.revoke(project.id) }
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
+                    }
+                }
+            }
+        }
+    }
+}
+
 private struct ClaudeSettings: View {
     @AppStorage(AppStore.newTabsShowChatKey) private var newTabsShowChat = false
     @AppStorage(Recaps.enabledKey) private var writesRecaps = true
@@ -1363,6 +1388,7 @@ private struct ClaudeSettings: View {
         }
         KeepWorkingSettings()
         WorktreeSettings()
+        BrowserTabSettings()
         SettingsGroup(title: "Last Turn") {
             SettingsRow("Show what the last turn changed",
                         detail: "A list of the files a turn changed under it in the chat, and a Last turn filter in Changes.",

@@ -117,12 +117,74 @@ struct PageActionsTests {
         #expect(driving.tookOver[tab] == nil)
     }
 
-    @Test func actsOnLocalPagesOnly() {
-        #expect(PageControl.refusal(for: URL(string: "http://localhost:5173/recipes")) == nil)
-        #expect(PageControl.refusal(for: URL(string: "http://127.0.0.1:3000/")) == nil)
-        #expect(PageControl.refusal(for: URL(string: "http://mini.local:8080/")) == nil)
-        #expect(PageControl.refusal(for: URL(fileURLWithPath: "/tmp/page.html")) == nil)
-        #expect(PageControl.refusal(for: URL(string: "https://example.com/login"))?.contains("only clicks and types on local pages") == true)
-        #expect(PageControl.refusal(for: nil) != nil)
+    @Test func knowsALocalPageFromTheWeb() {
+        #expect(PageControl.isLocal(URL(string: "http://localhost:5173/recipes")!))
+        #expect(PageControl.isLocal(URL(string: "http://127.0.0.1:3000/")!))
+        #expect(PageControl.isLocal(URL(string: "http://mini.local:8080/")!))
+        #expect(PageControl.isLocal(URL(fileURLWithPath: "/tmp/page.html")))
+        #expect(!PageControl.isLocal(URL(string: "https://example.com/login")!))
+        #expect(PageControl.site(URL(string: "http://localhost:5173/recipes")!) == "localhost:5173")
+        #expect(PageControl.site(URL(string: "https://example.com/login")!) == "example.com")
+    }
+
+    // MARK: Permission
+
+    private func permissions() -> PagePermissions {
+        PagePermissions(file: FileManager.default.temporaryDirectory.appendingPathComponent("page-permissions-\(UUID().uuidString).json"))
+    }
+
+    private func request(always: Bool = true) -> PagePermissions.Request {
+        .init(agent: "Claude", site: always ? "localhost:5173" : "example.com", projectName: "Recipes", offersAlways: always)
+    }
+
+    @Test func asksOnceAndAlwaysSticksToTheProject() async {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("page-permissions-\(UUID().uuidString).json")
+        let permissions = PagePermissions(file: file)
+        let tab = UUID(), project = UUID(), claude = UUID()
+        #expect(!permissions.allows(tab: tab, project: project, agentTab: claude, site: "localhost:5173", isLocal: true))
+        async let answer = permissions.ask(tab: tab, project: project, agentTab: claude, request: request())
+        while permissions.asking[tab] == nil { await Task.yield() }
+        permissions.answer(tab, .always, project: project)
+        #expect(await answer == .always)
+        #expect(permissions.asking[tab] == nil)
+        // Any tab and any agent in that project now, and after a relaunch.
+        #expect(permissions.allows(tab: UUID(), project: project, agentTab: UUID(), site: "localhost:3000", isLocal: true))
+        #expect(PagePermissions(file: file).allows(tab: UUID(), project: project, agentTab: nil, site: "localhost:3000", isLocal: true))
+        // But never a site out on the web.
+        #expect(!permissions.allows(tab: UUID(), project: project, agentTab: claude, site: "example.com", isLocal: false))
+        permissions.revoke(project)
+        #expect(!permissions.allows(tab: UUID(), project: project, agentTab: claude, site: "localhost:3000", isLocal: true))
+    }
+
+    @Test func onceIsForThatAgentOnThatSiteForAWhile() async {
+        let permissions = permissions()
+        let tab = UUID(), project = UUID(), claude = UUID()
+        async let answer = permissions.ask(tab: tab, project: project, agentTab: claude, request: request(always: false))
+        while permissions.asking[tab] == nil { await Task.yield() }
+        // "Always" isn't on offer for a site on the web, and wouldn't stick.
+        permissions.answer(tab, .always, project: project)
+        _ = await answer
+        #expect(permissions.always.isEmpty)
+        let now = Date()
+        #expect(permissions.allows(tab: tab, project: project, agentTab: claude, site: "example.com", isLocal: false, now: now.addingTimeInterval(60)))
+        // Each step keeps it going; a long pause ends it.
+        #expect(permissions.allows(tab: tab, project: project, agentTab: claude, site: "example.com", isLocal: false, now: now.addingTimeInterval(150)))
+        #expect(!permissions.allows(tab: tab, project: project, agentTab: claude, site: "example.com", isLocal: false, now: now.addingTimeInterval(400)))
+        #expect(!permissions.allows(tab: tab, project: project, agentTab: UUID(), site: "example.com", isLocal: false, now: now.addingTimeInterval(151)))
+        #expect(!permissions.allows(tab: tab, project: project, agentTab: claude, site: "other.com", isLocal: false, now: now.addingTimeInterval(151)))
+    }
+
+    @Test func denyAndAClosedTabBothSayNo() async {
+        let permissions = permissions()
+        let tab = UUID(), project = UUID()
+        async let denied = permissions.ask(tab: tab, project: project, agentTab: nil, request: request())
+        while permissions.asking[tab] == nil { await Task.yield() }
+        permissions.answer(tab, .deny, project: project)
+        #expect(await denied == .deny)
+        #expect(!permissions.allows(tab: tab, project: project, agentTab: nil, site: "localhost:5173", isLocal: true))
+        async let closed = permissions.ask(tab: tab, project: project, agentTab: nil, request: request())
+        while permissions.asking[tab] == nil { await Task.yield() }
+        permissions.forget(tab)
+        #expect(await closed == .deny)
     }
 }

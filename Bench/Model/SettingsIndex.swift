@@ -74,6 +74,7 @@ enum SettingsIndex {
         .init(page: .claude, title: "Antigravity command", keywords: "agy default launch startup session wrapper script flags custom"),
         .init(page: .claude, title: "Show new agent tabs as", keywords: "chat terminal view"),
         .init(page: .claude, title: "Open artifacts", keywords: "links browser tab pages claude.ai"),
+        .init(page: .claude, title: "Browser Tabs", keywords: "agent page web click type permission allow always ask localhost site"),
         .init(page: .claude, title: "Keep agents working while Workbench restarts", keywords: "keep working quit update background sessions"),
         .init(page: .claude, title: "Clean up merged agents automatically", keywords: "worktree branch delete merged"),
         .init(page: .claude, title: "Recaps when an agent finishes", keywords: "summary written background"),

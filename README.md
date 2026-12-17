@@ -155,8 +155,10 @@ it's doing, and what it's about to touch gets an outline with its name.
 **Take Over** stops it using the tab and leaves the page as it is (clicking in
 the page yourself does the same), and **Stop** interrupts the agent.
 
-Looking works on any page. Clicking, typing and going somewhere only work on
-local pages, like localhost or a server on your network, and Workbench never
+Looking works on any page. Before an agent clicks or types, Workbench asks
+you in the tab: once per project for local pages like localhost (choose
+**Always** and it won't ask there again), and every time for any other site.
+Settings, under Agents, lists the projects that said always. Workbench never
 types into password, code or card fields.
 
 ## Editing files

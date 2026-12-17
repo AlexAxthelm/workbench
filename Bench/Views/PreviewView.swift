@@ -19,6 +19,9 @@ final class PreviewPages {
     @ObservationIgnored private var consoles: [UUID: PageConsole] = [:]
     /// Which agent is clicking and typing in each tab, for the tab's bar.
     let driving = PageDriving()
+    /// Whether agents may click and type in each tab, and the question
+    /// asked when that isn't settled.
+    let permissions = PagePermissions()
     private(set) var addressFocus: AddressFocus?
     /// Opens a page a link asked for in a tab of its own, after the tab
     /// the link was in. Set at launch.
@@ -62,6 +65,7 @@ final class PreviewPages {
             pages[id] = nil
             consoles[id] = nil
             driving.forget(id)
+            permissions.forget(id)
             zooms[id] = nil
         }
     }
@@ -174,7 +178,17 @@ struct PreviewView: View {
             Divider()
             DrivingBar(driving: previews.driving, tabID: tabID)
             content
+                .overlay(alignment: .top) {
+                    if let request = previews.permissions.asking[tabID] {
+                        PagePermissionCard(request: request) { answer in
+                            previews.permissions.answer(tabID, answer, project: store.rootID(of: projectID))
+                        }
+                        .padding(.top, 14)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
         }
+        .animation(Theme.Motion.state, value: previews.permissions.asking[tabID])
         .animation(Theme.Motion.state, value: previews.driving.drivers[tabID]?.name)
         .animation(Theme.Motion.state, value: previews.driving.tookOver[tabID])
         .onAppear {
@@ -518,5 +532,51 @@ struct DrivingBar: View {
             Divider()
         }
         .transition(.opacity)
+    }
+}
+
+/// Asks whether an agent may click and type in this browser tab.
+struct PagePermissionCard: View {
+    let request: PagePermissions.Request
+    let answer: (PagePermissions.Answer) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(request.agent) wants to use this browser tab")
+                    .font(.ui(size: 13, weight: .semibold))
+                Text(request.site)
+                    .font(.ui(size: 12).monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Text(request.offersAlways
+                 ? "It can look at the page, click and type. You can take over at any time."
+                 : "It can look at the page, click and type. This isn't a local page, so it may be signed in as you, and a page can hold text written to steer an agent. You can take over at any time.")
+                .font(.ui(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button("Deny") { answer(.deny) }
+                    .buttonStyle(.secondary)
+                    .keyboardShortcut(.cancelAction)
+                Spacer(minLength: 8)
+                if request.offersAlways {
+                    Button("Always for \(request.projectName)") { answer(.always) }
+                        .buttonStyle(.secondary)
+                }
+                Button("Allow Once") { answer(.once) }
+                    .buttonStyle(.prominent)
+            }
+            .padding(.top, 2)
+        }
+        .padding(14)
+        .frame(width: 400)
+        .background(TerminalTheme.shared.canvas, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.Fill.hairline))
+        .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(request.agent) wants to use this browser tab")
     }
 }
