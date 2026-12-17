@@ -197,22 +197,26 @@ struct PageActionsTests {
         previews.driving.changed = { told += 1 }
         previews.permissions.changed = { told += 1 }
         let using = UUID(), asked = UUID(), claude = UUID(), codex = UUID()
-        _ = previews.driving.begin(using, agentTab: claude, name: "Claude", step: "Clicking [2]", site: "localhost:5173")
-        #expect(previews.activity == [PageActivity(id: using, agentTab: claude, agent: "Claude", site: "localhost:5173", projectName: "", step: "Clicking [2]")])
-
         let request = PagePermissions.Request(agentTab: codex, projectID: UUID(), agent: "Codex", site: "example.com", projectName: "Recipes", offersAlways: false)
         async let answer = previews.permissions.ask(tab: asked, project: request.projectID, agentTab: codex, request: request)
         while previews.permissions.asking[asked] == nil { await Task.yield() }
-        let question = previews.activity.first { $0.id == asked }
-        #expect(question == PageActivity(id: asked, agentTab: codex, agent: "Codex", site: "example.com", projectName: "Recipes", asks: true))
+        #expect(previews.activity == [PageActivity(id: asked, agentTab: codex, agent: "Codex", site: "example.com", projectName: "Recipes", asks: true)])
+
+        // The agent using a tab comes second, with nothing awaited before
+        // the check: it's dropped after 12 seconds, and a full test run
+        // can hold up an await for longer than that.
+        _ = previews.driving.begin(using, agentTab: claude, name: "Claude", step: "Clicking [2]", site: "localhost:5173")
+        let driver = previews.activity.first { $0.id == using }
+        #expect(driver == PageActivity(id: using, agentTab: claude, agent: "Claude", site: "localhost:5173", projectName: "", step: "Clicking [2]"))
         #expect(previews.activity.count == 2)
+        previews.driving.stop(using)
+        #expect(previews.activity.map(\.id) == [asked])
 
         // An answer from a conversation or another device, by the tab alone.
         previews.answer(asked, .once)
         #expect(await answer == .once)
-        previews.driving.stop(using)
         #expect(previews.activity.isEmpty)
-        // Each change was passed on: using, asking, answered, stopped.
+        // Each change was passed on: asking, using, stopped, answered.
         #expect(told == 4)
     }
 }
