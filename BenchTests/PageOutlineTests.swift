@@ -67,4 +67,56 @@ struct PageOutlineTests {
         let whole = PageOutline.text(result, address: "localhost:5173", all: true)
         #expect(whole.contains("Line 600"))
     }
+
+    // MARK: The console
+
+    @Test func keepsWhatThePageLogsAndThrows() async throws {
+        var configuration = WebPage.Configuration()
+        let console = PageConsole()
+        console.attach(to: &configuration)
+        let page = WebPage(configuration: configuration)
+        for try await _ in page.load(html: """
+        <script>
+        console.log("hello", {count: 3});
+        console.warn("careful");
+        setTimeout(() => { const list = undefined; list.items.push(1); }, 0);
+        Promise.reject(new Error("no network"));
+        </script><img src="http://localhost:1/missing.png">
+        """, baseURL: URL(string: "http://localhost:5173/recipes")!) {}
+        for _ in 0..<40 where console.entries.count < 6 { try await Task.sleep(for: .milliseconds(50)) }
+        let lines = console.take(all: false)
+        #expect(lines.first == .init(level: .page, text: "http://localhost:5173/recipes"))
+        #expect(lines.contains(.init(level: .log, text: #"hello {"count":3}"#)))
+        #expect(lines.contains(.init(level: .warn, text: "careful")))
+        #expect(lines.contains { $0.level == .error && $0.text.contains("TypeError") })
+        #expect(lines.contains { $0.level == .error && $0.text.contains("Unhandled promise rejection: Error: no network") })
+        #expect(lines.contains { $0.level == .error && $0.text.contains("Couldn't load http://localhost:1/missing.png") })
+        // Asked again, there's nothing new.
+        #expect(console.take(all: false).isEmpty)
+        #expect(console.take(all: true).count == lines.count)
+    }
+
+    @Test func saysWhatIsNewInTheConsole() {
+        #expect(PageConsole.text([], all: false) == "Nothing new in the page's console since the last look.")
+        #expect(PageConsole.text([.init(level: .page, text: "http://localhost:5173/")], all: true) == "The page's console is empty.")
+        let text = PageConsole.text([
+            .init(level: .page, text: "http://localhost:5173/"),
+            .init(level: .log, text: "ready"),
+            .init(level: .error, text: "TypeError: list.items is undefined", source: "ShoppingList.tsx:42"),
+        ], all: false)
+        #expect(text == """
+        New in the page's console, with 1 error:
+        Loaded http://localhost:5173/
+        log    ready
+        error  TypeError: list.items is undefined (ShoppingList.tsx:42)
+        """)
+    }
+
+    @Test func keepsOnlyTheLatestLines() {
+        let console = PageConsole()
+        for index in 0..<(PageConsole.kept + 50) { console.add(.init(level: .log, text: "line \(index)")) }
+        #expect(console.entries.count == PageConsole.kept)
+        #expect(console.entries.first?.text == "line 50")
+        #expect(console.take(all: false).count == PageConsole.kept)
+    }
 }

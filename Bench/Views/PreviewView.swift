@@ -16,6 +16,7 @@ final class PreviewPages {
 
     private var pages: [UUID: WebPage] = [:]
     private var zooms: [UUID: Double] = [:]
+    @ObservationIgnored private var consoles: [UUID: PageConsole] = [:]
     private(set) var addressFocus: AddressFocus?
     /// Opens a page a link asked for in a tab of its own, after the tab
     /// the link was in. Set at launch.
@@ -23,7 +24,12 @@ final class PreviewPages {
 
     func page(for tabID: UUID, url: URL?) -> WebPage {
         if let page = pages[tabID] { return page }
-        let page = WebPage(navigationDecider: BrowserNavigation { [weak self] url in
+        // What the page logs and throws is kept, for `bench page console`.
+        var configuration = WebPage.Configuration()
+        let console = PageConsole()
+        console.attach(to: &configuration)
+        consoles[tabID] = console
+        let page = WebPage(configuration: configuration, navigationDecider: BrowserNavigation { [weak self] url in
             self?.openInNewTab?(url, tabID)
         })
         // Inspect Element in the page's menu: these are often dev servers.
@@ -36,6 +42,9 @@ final class PreviewPages {
     /// A tab's page, if the tab has been on screen to make one.
     func existing(_ tabID: UUID) -> WebPage? { pages[tabID] }
 
+    /// What a tab's page has logged, once the tab has a page.
+    func console(for tabID: UUID) -> PageConsole? { consoles[tabID] }
+
     /// The address a tab's page is on now, after any links followed.
     func currentURL(for tabID: UUID) -> URL? { pages[tabID]?.url }
 
@@ -47,6 +56,7 @@ final class PreviewPages {
         for id in pages.keys where !tabIDs.contains(id) {
             pages[id]?.stopLoading()
             pages[id] = nil
+            consoles[id] = nil
             zooms[id] = nil
         }
     }

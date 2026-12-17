@@ -71,6 +71,17 @@ final class PageControl {
         return PageOutline.text(result, address: page.url?.absoluteString ?? Self.address(tab), all: all)
     }
 
+    /// What the page has logged since the last look, or all that's kept.
+    func console(_ tab: TabRecord, all: Bool) async throws -> String {
+        // A tab that was never shown has no page yet, and so no console:
+        // loading it here starts both.
+        _ = try await page(for: tab)
+        // A moment for what the page logs as it settles.
+        try await Task.sleep(for: .milliseconds(150))
+        guard let console = previews.console(for: tab.id) else { return "The page's console is empty." }
+        return PageConsole.text(console.take(all: all), all: all)
+    }
+
     /// Saves a picture of the page and says where.
     func shot(_ tab: TabRecord, full: Bool) async throws -> String {
         let page = try await page(for: tab)

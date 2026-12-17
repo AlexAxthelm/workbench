@@ -845,13 +845,14 @@ final class BenchCommandRunner {
     private func page(_ call: Call) async throws -> String {
         guard let pages else { throw Self.fail("Workbench isn't ready to look at pages yet.") }
         let project = try project(home(call))
-        guard let verb = call.arguments.positional.first?.lowercased(), ["shot", "read"].contains(verb) else {
-            throw call.usage("Say `shot` for a picture of the page or `read` for its text.")
+        guard let verb = call.arguments.positional.first?.lowercased(), ["shot", "read", "console"].contains(verb) else {
+            throw call.usage("Say `shot` for a picture of the page, `read` for its text, or `console` for its errors and logs.")
         }
         do {
             let tab = try pages.tab(in: project, named: call.arguments.values["tab"])
             switch verb {
             case "shot": return try await pages.shot(tab, full: call.arguments.has("full"))
+            case "console": return try await pages.console(tab, all: call.arguments.has("all"))
             default: return try await pages.read(tab, all: call.arguments.has("all"))
             }
         } catch let problem as PageControl.Problem {

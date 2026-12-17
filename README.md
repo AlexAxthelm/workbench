@@ -195,6 +195,7 @@ bench shortcuts                       # your shortcuts, and which are running
 bench ports                           # what this project's servers are listening on
 bench page shot                       # a picture of the page in a browser tab
 bench page read                       # that page as text, with what can be clicked numbered
+bench page console                    # the page's errors and logs since you last asked
 bench show fix/login                  # bring an agent or project to the front
 bench notify "Tests pass, PR is up"   # a notification on this Mac and your iPhone
 bench notify --phone "Deploy done"    # just the phone (or --mac for just the Mac)
