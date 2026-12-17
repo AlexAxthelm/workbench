@@ -525,8 +525,8 @@ enum BarButtonMetrics {
 enum TabStripPreview {
     static func render(to folder: URL) {
         _ = NSApplication.shared
-        render(scene(width: 900), to: folder, name: "tabs", width: 900)
-        render(scene(width: 520), to: folder, name: "tabs-narrow", width: 520)
+        render(to: folder, name: "tabs", width: 900)
+        render(to: folder, name: "tabs-narrow", width: 520)
     }
 
     private static func chip(_ symbol: String, _ tint: Color, _ title: String, open: Bool = false,
@@ -561,11 +561,19 @@ enum TabStripPreview {
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    private static func render(_ scene: some View, to folder: URL, name: String, width: CGFloat) {
+    private static func render(to folder: URL, name: String, width: CGFloat) {
         let size = NSSize(width: width, height: 150)
-        let view = scene.frame(width: size.width, height: size.height)
         for (mode, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            let host = NSHostingView(rootView: view)
+            // The card takes its color from the terminal theme, which is
+            // loaded once for the look the app starts in. Without this the
+            // dark picture kept the light theme's card under dark-mode text.
+            // The scene is built after it, since the card reads its color
+            // as it's made.
+            let theme = mode == "dark" ? TerminalTheme.shared.darkTheme : TerminalTheme.shared.lightTheme
+            func color(_ rgb: TerminalColors.RGB) -> NSColor { NSColor(srgbRed: rgb.r, green: rgb.g, blue: rgb.b, alpha: 1) }
+            TerminalTheme.shared.setForTesting(background: color(theme.background), foreground: color(theme.foreground),
+                                               ansi: theme.palette.map(color), cursor: color(theme.cursor))
+            let host = NSHostingView(rootView: scene(width: width).frame(width: size.width, height: size.height))
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: appearance)
             window.contentView = host
