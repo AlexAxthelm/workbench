@@ -16,6 +16,7 @@ struct PullRequestBriefView: View {
     let monitor: RepoMonitor
     let number: Int
     var briefs = PullRequestBriefs.shared
+    var reviews = PullRequestReviews.shared
     /// For a preview drawn on its own: the pull request and its diff.
     var previewPullRequest: PullRequestInfo?
     var previewDiff: ReviewDiff?
@@ -39,6 +40,10 @@ struct PullRequestBriefView: View {
     @State private var newCommits: Int?
     /// Why a button's message didn't reach the agent.
     @State private var sendProblem: String?
+    @State var mode: Mode = .summary
+
+    /// The quick brief, or the deep review you ask for.
+    enum Mode: Hashable { case summary, deepReview }
 
     /// The pull request as GitHub has it now, while this branch still has it.
     private var pullRequest: PullRequestInfo? {
@@ -55,6 +60,40 @@ struct PullRequestBriefView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            modeBar
+            Divider()
+            if mode == .deepReview {
+                PullRequestReviewView(project: project, monitor: monitor, number: number, reviews: reviews,
+                                      previewPullRequest: previewPullRequest, previewDiff: previewDiff,
+                                      previewCanFix: previewPullRequest != nil)
+            } else {
+                summary
+            }
+        }
+        .background(TerminalTheme.shared.canvas)
+    }
+
+    /// Summary or Deep Review, with a dot while a review is being written.
+    private var modeBar: some View {
+        HStack(spacing: 8) {
+            Picker("Show", selection: $mode) {
+                Text("Summary").tag(Mode.summary)
+                Text("Deep Review").tag(Mode.deepReview)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            if reviews.started(for: project, number: number) != nil {
+                ProgressView().controlSize(.mini)
+                    .help("A deep review is running")
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+
+    private var summary: some View {
+        VStack(spacing: 0) {
             if let saved {
                 ScrollView {
                     page(saved)
@@ -70,7 +109,6 @@ struct PullRequestBriefView: View {
                 waiting
             }
         }
-        .background(TerminalTheme.shared.canvas)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         .task(id: LoadKey(commit: saved?.commit, head: pullRequest?.headCommit)) { await load() }
     }
@@ -660,7 +698,7 @@ struct PullRequestBriefView: View {
                     .foregroundStyle(Theme.Status.waiting)
             }
             if let lines = shownDiff.flatMap({ PullRequestBrief.excerpt(for: concern, in: $0) }), let file = concern.file {
-                excerpt(lines, file: file)
+                DiffExcerpt(lines: lines, file: file)
             }
             let fixAsked = saved.fixAsked?.contains(concern.id) == true
             if fixAsked {
@@ -708,36 +746,6 @@ struct PullRequestBriefView: View {
                 Text(text).textSelection(.enabled)
             }
         }
-    }
-
-    /// A few lines of the real diff, the way the diff view colors them.
-    private func excerpt(_ lines: [DiffLine], file: String) -> some View {
-        // Without the indentation every line shares, so more of each fits.
-        let indent = lines.filter { !$0.text.allSatisfy(\.isWhitespace) }.map { $0.text.prefix { $0 == " " || $0 == "\t" }.count }.min() ?? 0
-        return VStack(alignment: .leading, spacing: 0) {
-            Text(Self.excerptTitle(file: file, lines: lines))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-            ForEach(lines) { line in
-                let mark = line.kind == .added ? "+" : line.kind == .removed ? "-" : " "
-                let color = line.kind == .added ? Theme.Status.done : line.kind == .removed ? Theme.Status.failed : nil
-                Text(verbatim: "\(mark) \(line.text.dropFirst(min(indent, line.text.count)))")
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .foregroundStyle(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.secondary))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 1.5)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(color?.opacity(0.10) ?? .clear)
-            }
-        }
-        .font(.ui(size: 11.5, design: .monospaced))
-        .padding(.bottom, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).fill(Theme.Fill.subtle))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 
     static func excerptTitle(file: String, lines: [DiffLine]) -> String {
@@ -894,6 +902,42 @@ struct PullRequestBriefView: View {
     }
 }
 
+/// A few lines of the real diff, the way the diff view colors them, under
+/// the file's name and line.
+struct DiffExcerpt: View {
+    let lines: [DiffLine]
+    let file: String
+
+    var body: some View {
+        // Without the indentation every line shares, so more of each fits.
+        let indent = lines.filter { !$0.text.allSatisfy(\.isWhitespace) }.map { $0.text.prefix { $0 == " " || $0 == "\t" }.count }.min() ?? 0
+        VStack(alignment: .leading, spacing: 0) {
+            Text(PullRequestBriefView.excerptTitle(file: file, lines: lines))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+            ForEach(lines) { line in
+                let mark = line.kind == .added ? "+" : line.kind == .removed ? "-" : " "
+                let color = line.kind == .added ? Theme.Status.done : line.kind == .removed ? Theme.Status.failed : nil
+                Text(verbatim: "\(mark) \(line.text.dropFirst(min(indent, line.text.count)))")
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .foregroundStyle(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.secondary))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 1.5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(color?.opacity(0.10) ?? .clear)
+            }
+        }
+        .font(.ui(size: 11.5, design: .monospaced))
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).fill(Theme.Fill.subtle))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 #if DEBUG
 /// The page for a made-up pull request, up to date and out of date, drawn to PNGs.
 /// BENCH_RENDER_PR_BRIEF=<folder>.
@@ -968,11 +1012,40 @@ enum PullRequestBriefPreview {
         untouched: "Sync, recipe editing, search and settings are unchanged.",
         asked: .init(done: .yes, extras: ["Deleting a recipe clears its list items."]))
 
+    static let review = PullRequestReview(
+        summary: "The list logic is solid, but the new save path can lose recipes, and the list view sorts on every redraw.",
+        findings: [
+            .init(id: 0, category: .bug, severity: .critical, title: "A failed save leaves the file empty",
+                  detail: "save() encodes straight into write(to:) without .atomic, so a crash or full disk mid-write truncates recipes.json.",
+                  impact: "Someone could open the app to find every recipe gone.",
+                  fix: "Write with the .atomic option, or to a temporary file that replaces the old one.",
+                  file: "Recipes/RecipeStore.swift", line: 49,
+                  quote: "try encoder.encode(Saved(recipes: recipes, list: list.items)).write(to: file)"),
+            .init(id: 1, category: .performance, severity: .high, title: "Saving runs on the main thread",
+                  detail: "toggle() calls save() synchronously from the view, encoding every recipe each time an item is checked.",
+                  impact: "Checking items off stutters for people with a lot of recipes.",
+                  fix: "Debounce saves and encode on a background task.", file: "Recipes/List/ShoppingList.swift", line: 5,
+                  quote: "func toggle(_ item: Item) { item.isChecked.toggle() }"),
+            .init(id: 2, category: .bug, severity: .medium, title: "Removing one recipe drops shared items",
+                  detail: "remove(_:) filters by recipe id, but merged items keep only the first recipe's id.",
+                  impact: "Two recipes that both need eggs lose the eggs when either is removed.",
+                  fix: "Track every recipe an item came from.", file: "Recipes/List/ShoppingList.swift", line: 4,
+                  quote: "func remove(_ recipe: Recipe) { items.removeAll { $0.recipe == recipe.id } }"),
+            .init(id: 3, category: .security, severity: .low, confidence: .low, title: "Shared lists are written world-readable",
+                  detail: "The file is created with default permissions in a shared container.",
+                  impact: "Other apps in the group could read the list.", fix: "Set file protection when writing."),
+        ])
+
     static func render(to folder: URL) {
         _ = NSApplication.shared
         let project = Project(path: "/tmp/recipes")
         let monitor = RepoMonitor(project: project)
         let briefs = PullRequestBriefs(file: folder.appendingPathComponent("pr-briefs-preview.json"))
+        let reviews = PullRequestReviews(file: folder.appendingPathComponent("pr-reviews-preview.json"))
+        reviews.setForTesting(.init(key: PullRequestBriefs.key(root: project.url, number: 42), number: 42, commit: "abc", review: review,
+                                    writtenAt: Date().addingTimeInterval(-300), seconds: 260, writer: "Claude", files: 5, commits: 5,
+                                    fixAsked: [2], resolved: ["Checked items were lost on relaunch"]))
+        let emptyReviews = PullRequestReviews(file: folder.appendingPathComponent("pr-reviews-empty.json"))
         briefs.setForTesting(.init(key: PullRequestBriefs.key(root: project.url, number: 42), number: 42, commit: "abc", brief: brief,
                                    writtenAt: Date().addingTimeInterval(-120), writer: "Claude", files: 5, commits: 5,
                                    skipped: ["package-lock.json"], request: "#118",
@@ -980,14 +1053,19 @@ enum PullRequestBriefPreview {
         var pr = PullRequestInfo(number: 42, title: "Add a shopping list", url: URL(string: "https://github.com")!, state: .open, checks: .passing)
         pr.totalCount = 3
         pr.passedCount = 3
-        for (name, head, width) in [("", "abc", 1040.0), ("-stale", "def", 1040.0), ("-narrow", "abc", 720.0)] {
+        let pages: [(String, String, Double, PullRequestBriefView.Mode, PullRequestReviews)] = [
+            ("", "abc", 1040, .summary, reviews), ("-stale", "def", 1040, .summary, reviews), ("-narrow", "abc", 720, .summary, reviews),
+            ("-deep", "abc", 1040, .deepReview, reviews), ("-deep-stale", "def", 1040, .deepReview, reviews),
+            ("-deep-start", "abc", 1040, .deepReview, emptyReviews),
+        ]
+        for (name, head, width, pageMode, reviews) in pages {
             pr.headCommit = head
             // Light only: drawn on its own, the page's background comes from
             // the terminal theme, which a dark window here wouldn't match.
-            for (mode, appearance) in [("light", NSAppearance.Name.aqua)] {
+            for (mode, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                 let size = NSSize(width: width, height: 900)
-                let view = PullRequestBriefView(project: project, monitor: monitor, number: 42, briefs: briefs,
-                                                previewPullRequest: pr, previewDiff: ReviewDiff(parsing: diff))
+                let view = PullRequestBriefView(project: project, monitor: monitor, number: 42, briefs: briefs, reviews: reviews,
+                                                previewPullRequest: pr, previewDiff: ReviewDiff(parsing: diff), mode: pageMode)
                 let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
                 let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
                 window.appearance = NSAppearance(named: appearance)
