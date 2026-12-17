@@ -115,10 +115,15 @@ They live on the Automations page, under the Overview in the sidebar: make
 one with **New Automation**, pause it with its switch, and click it to see how
 each run went. Or just ask Claude to "do this every Monday morning".
 
+If you only need one for a while, give it an end date. It runs through that
+day, then turns itself off and stays in the list, so you can turn it back on
+later with a new date.
+
 Automations belong to the Mac they were made on. With another Mac in the
 sidebar, the Automations page shows that Mac's, and you can make, edit, pause
 and run them from here. The iPhone app lists them under Automations in its
-menu, with a switch to pause each one and a Run Now button.
+menu, with a switch to pause each one (or turn an ended one back on) and a
+Run Now button.
 
 A few rules keep them from surprising you:
 
@@ -214,6 +219,7 @@ bench resume 3f2a                     # pick one back up in a new tab
 
 # Automations
 bench schedule --every weekday --at 7:00 "Summarize the open pull requests"
+bench schedule --every day --at 9:00 --until 2027-01-31 "Check the new crash reports"
 bench schedule list                   # your automations, and how the last runs went
 bench schedule run "Summarize"        # run one now (also pause, resume, remove)
 

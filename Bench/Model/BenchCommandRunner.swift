@@ -908,13 +908,30 @@ final class BenchCommandRunner {
             automations.setPaused(true, id: automation.id)
             return "Paused “\(automation.name)”. `bench schedule resume` starts it again."
         case "resume":
-            automations.setPaused(false, id: automation.id)
+            var resumed = automation
+            let until = try lastDay(call)
+            if call.arguments.values["until"] != nil { resumed.lastDay = until }
+            // Drops an end date that's over, so it doesn't stop again at once.
+            resumed.setPaused(false)
+            if let problem = automations.save(resumed) { throw Self.fail(problem) }
             let next = automations.automation(automation.id)?.nextRun().map { " Next: \(Automations.when($0))." } ?? ""
-            return "“\(automation.name)” is on again.\(next)"
+            return "“\(automation.name)” is on\(automation.isPaused ? " again" : "").\(next)\(Self.ending(resumed.lastDay))"
         default:
             automations.remove(automation.id)
             return "Removed “\(automation.name)” and its history. Agents it started are still there."
         }
+    }
+
+    /// The day `--until` names, or nil for none.
+    private func lastDay(_ call: Call) throws -> CalendarDay? {
+        guard let given = call.arguments.values["until"]?.lowercased(), !["none", "never"].contains(given) else { return nil }
+        guard let day = CalendarDay(given) else { throw call.usage("--until takes a date like 2027-01-31, or none.") }
+        guard day >= CalendarDay(.now) else { throw call.usage("\(day.text) has already passed. Give --until today's date or later.") }
+        return day
+    }
+
+    private static func ending(_ lastDay: CalendarDay?) -> String {
+        lastDay.map { " It turns off after \(AutomationWording.day($0))." } ?? ""
     }
 
     private func newAutomation(_ call: Call, every: String, in automations: Automations) throws -> String {
@@ -949,13 +966,17 @@ final class BenchCommandRunner {
                 throw call.usage("--usage-limit takes a percentage from 1 to 100, or none.")
             }
         }
+        let lastDay = try lastDay(call)
+        if let lastDay, let first = schedule.next(after: .now), CalendarDay(first) > lastDay {
+            throw call.usage("It would end before it ever ran: its first run would be \(Automations.when(first)). Give a later --until.")
+        }
         let automation = Automation(name: name, prompt: prompt, projectID: project.id, agent: agent?.id, schedule: schedule,
-                                    place: call.arguments.has("in-folder") ? .folder : .branch,
+                                    place: call.arguments.has("in-folder") ? .folder : .branch, lastDay: lastDay,
                                     catchesUp: !call.arguments.has("skip-missed"), usageLimit: usageLimit)
         automations.add(automation)
         let next = automations.automation(automation.id)?.nextRun().map { " First run: \(Automations.when($0))." } ?? ""
         let place = automation.place == .folder ? "in a new tab in \(project.name)'s folder" : "on a new branch of \(project.name)"
-        return "Made the automation “\(name)”: \(schedule.summary().lowercasedFirst), \(place).\(next)\n"
+        return "Made the automation “\(name)”: \(schedule.summary().lowercasedFirst), \(place).\(next)\(Self.ending(lastDay))\n"
             + "`bench schedule list` shows how its runs went, and `bench schedule run \"\(name)\"` tries it now."
     }
 
@@ -979,6 +1000,8 @@ final class BenchCommandRunner {
                                         "paused": automation.isPaused]
             if let agent = automation.agent { entry["agent"] = agent.rawValue }
             if let reason = automation.pausedReason { entry["pausedBecause"] = reason }
+            if let lastDay = automation.lastDay { entry["until"] = lastDay.text }
+            if automation.hasEnded() { entry["ended"] = true }
             if let next = automation.nextRun() { entry["next"] = Self.stamp(next) }
             if let run = automations.lastRun(of: automation.id) {
                 var last: [String: Any] = ["state": run.needsYou ? "waiting for the user" : run.state.rawValue, "started": Self.stamp(run.started) ?? ""]
@@ -994,10 +1017,12 @@ final class BenchCommandRunner {
         return entries.map { entry in
             var lines = ["\(entry["name"] ?? ""): \(entry["schedule"] ?? "") in \(entry["project"] ?? ""), in \(entry["runsIn"] ?? "")"]
             if entry["paused"] as? Bool == true {
-                lines.append("  " + (entry["pausedBecause"] as? String ?? "Paused."))
+                let ended = entry["ended"] as? Bool == true ? (entry["until"] as? String).map { "Ended after \($0). `resume` with --until starts it again." } : nil
+                lines.append("  " + (entry["pausedBecause"] as? String ?? ended ?? "Paused."))
             } else if let next = (entry["next"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) {
                 lines.append("  Next: \(Automations.when(next)).")
             }
+            if entry["ended"] == nil, let until = entry["until"] { lines.append("  Last day: \(until).") }
             if let last = entry["lastRun"] as? [String: Any] {
                 var line = "  Last run: \(last["state"] ?? "")"
                 if let started = (last["started"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) { line += ", \(Automations.when(started))" }
