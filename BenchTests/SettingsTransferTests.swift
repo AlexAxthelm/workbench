@@ -145,7 +145,7 @@ struct SettingsTransferTests {
             Updater.installsWhenIdleKey, PlanUsageMonitor.budgetKey, PlanUsageMonitor.shownKey, PlanUsageMonitor.paceKey,
             MacActivity.shownKey, SimulatorWatch.shownKey, Analytics.optedOutKey,
             Dictation.enabledKey, Dictation.keyKey, Dictation.fixesTermsKey,
-        ]
+        ] + SidebarItem.allCases.map { $0.shownKey }
         for key in appKeys { #expect(all.contains(key), "\(key) isn't in any section") }
     }
 }

@@ -683,6 +683,12 @@ private struct SidebarSettings: View {
     @AppStorage(LiveActivitySetting.key) private var showsLiveActivity = false
 
     var body: some View {
+        SettingsGroup(title: SidebarItem.settingsGroup,
+                      footer: "A hidden page is still in the View menu and the command bar (⌘K).") {
+            ForEach(SidebarItem.allCases) { item in
+                SidebarItemRow(item: item)
+            }
+        }
         SettingsGroup(title: "Projects") {
             SettingsRow(title: "Group projects",
                         detail: "Sort projects by when you last used them, or into groups you name.",
@@ -735,6 +741,21 @@ private struct SidebarSettings: View {
                             isOn: $showsLiveActivity)
             }
         }
+    }
+}
+
+/// The switch for one of the pages above the projects in the sidebar.
+private struct SidebarItemRow: View {
+    let item: SidebarItem
+    @AppStorage private var isShown: Bool
+
+    init(item: SidebarItem) {
+        self.item = item
+        _isShown = AppStorage(wrappedValue: true, item.shownKey)
+    }
+
+    var body: some View {
+        SettingsRow("Show \(item.title)", detail: item.detail, isOn: $isShown)
     }
 }
 

@@ -46,6 +46,7 @@ enum SettingsIndex {
         .init(page: .appearance, title: "Code font", keywords: "monospace typeface"),
 
         // Sidebar & Menu Bar
+        SidebarItem.settingsEntry,
         .init(page: .sidebar, title: "Group projects", keywords: "sort activity custom groups pinned"),
         .init(page: .sidebar, title: "Keep projects in Active for", keywords: "recent sort time"),
         .init(page: .sidebar, title: "Move to Inactive after", keywords: "recent sort time"),

@@ -57,6 +57,7 @@ nonisolated enum SettingsTransfer {
         var preferenceKeys: [String] {
             switch self {
             case .projects: ["sidebarGrouping", "sidebarLayout", "inactiveCollapsed", "ungroupedCollapsed"]
+                + SidebarItem.allCases.map { $0.shownKey }
             case .shortcuts: ["showsDevButton"]
             case .appearance: ["appearanceMode", "appIcon", "focusRingColor", "motionLevel", "playsSounds", "sound.finished",
                                "sound.needsYou", "themeSource",
