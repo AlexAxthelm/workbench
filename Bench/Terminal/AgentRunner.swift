@@ -67,18 +67,18 @@ enum AgentRunner {
         }
     }
 
-    /// Has the agent's strongest model review the code in `folder`, able
-    /// to read it but not change it (`AgentBackground.deepReview`). An
-    /// agent that can't be kept to reading hands the review to the
-    /// standard one.
+    /// Has one of the agent's models (its strongest, when none is named)
+    /// review the code in `folder`, able to read it but not change it
+    /// (`AgentBackground.deepReview`). An agent that can't be kept to
+    /// reading hands the review to the standard one's strongest.
     nonisolated static func review(_ input: String, instructions: String, in folder: URL, timeout: TimeInterval,
-                                   profile: ClaudeProfile, agent: AgentID = Agents.backgroundAgent,
+                                   profile: ClaudeProfile, agent: AgentID = Agents.backgroundAgent, model: String? = nil,
                                    stopper: Stopper? = nil) -> Result<String, Failure> {
         var background = Agents.background(agent)
-        var command = background.deepReview(instructions: instructions, profile: profile)
+        var command = background.deepReview(instructions: instructions, model: model, profile: profile)
         if command == nil {
             background = Agents.background(.standard)
-            command = background.deepReview(instructions: instructions, profile: profile)
+            command = background.deepReview(instructions: instructions, model: nil, profile: profile)
         }
         guard let command else { return .failure(.notInstalled) }
         return execute(command, background: background, input: input, folder: folder, timeout: timeout, profile: profile,

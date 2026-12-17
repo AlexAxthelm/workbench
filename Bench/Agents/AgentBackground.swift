@@ -27,12 +27,13 @@ nonisolated protocol AgentBackground: Sendable {
 
     // MARK: Deep reviews
 
-    /// How to have the agent's strongest model review the code in the
-    /// folder it's run from, reading any file but changing nothing and
-    /// saving no session, then answer in one reply that `oneShotReply`
-    /// reads. Instructions as for `oneShot`; the question goes in on
-    /// standard input. Nil for an agent that can't be kept to reading.
-    func deepReview(instructions: String, profile: ClaudeProfile) -> BackgroundCommand?
+    /// How to have one of the agent's models (its strongest, when none
+    /// is named) review the code in the folder it's run from, reading
+    /// any file but changing nothing and saving no session, then answer
+    /// in one reply that `oneShotReply` reads. Instructions as for
+    /// `oneShot`; the question goes in on standard input. Nil for an
+    /// agent that can't be kept to reading.
+    func deepReview(instructions: String, model: String?, profile: ClaudeProfile) -> BackgroundCommand?
 
     // MARK: Side questions
 
@@ -63,6 +64,8 @@ nonisolated protocol AgentBackground: Sendable {
 nonisolated enum BackgroundModel: Sendable {
     /// The agent's small, quick model, for a sentence or two.
     case small
+    /// One you picked, by the name the agent knows it by.
+    case named(String)
 }
 
 /// A program's arguments and the changes to make to its environment.
@@ -92,7 +95,7 @@ nonisolated extension AgentPlanLimits {
 
 nonisolated extension AgentBackground {
     func forgetOneShot(_ output: String, program path: String) {}
-    func deepReview(instructions: String, profile: ClaudeProfile) -> BackgroundCommand? { nil }
+    func deepReview(instructions: String, model: String?, profile: ClaudeProfile) -> BackgroundCommand? { nil }
 }
 
 /// An agent's plan limits, from wherever it keeps them.

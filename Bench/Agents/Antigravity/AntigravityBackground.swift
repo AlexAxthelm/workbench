@@ -19,7 +19,10 @@ nonisolated struct AntigravityBackground: AgentBackground {
     /// `agy` saves every conversation: `forgetOneShot` removes this one.
     func oneShot(instructions: String, model: BackgroundModel, profile: ClaudeProfile) -> BackgroundCommand {
         var arguments = ["-p=", "--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands"]
-        if let small = AntigravityModelList.small { arguments += ["--model", small, "--effort", "low"] }
+        switch model {
+        case .small: if let small = AntigravityModelList.small { arguments += ["--model", small, "--effort", "low"] }
+        case .named(let alias): arguments += ["--model", alias]
+        }
         return BackgroundCommand(arguments: arguments, input: { question in Self.streamInput(instructions + "\n\n" + question) })
     }
 

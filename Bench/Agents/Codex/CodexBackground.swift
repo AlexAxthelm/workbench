@@ -11,17 +11,26 @@ nonisolated struct CodexBackground: AgentBackground {
     /// saved, and commands can only read.
     func oneShot(instructions: String, model: BackgroundModel, profile: ClaudeProfile) -> BackgroundCommand {
         var arguments = ["exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "-s", "read-only", "--json"]
-        if let small = CodexModelList.small { arguments += ["-m", small] }
-        return BackgroundCommand(arguments: arguments + ["-c", "developer_instructions=" + tomlQuote(instructions), "-"])
+        var named: String?
+        switch model {
+        case .small: if let small = CodexModelList.small { arguments += ["-m", small] }
+        case .named(let alias):
+            arguments += ["-m", alias]
+            named = alias
+        }
+        var command = BackgroundCommand(arguments: arguments + ["-c", "developer_instructions=" + tomlQuote(instructions), "-"])
+        command.replyModel = named
+        return command
     }
 
-    /// Codex's first listed model, which is its strongest, at high
-    /// effort, in its read-only sandbox: it can run commands that read
-    /// (`rg`, `git log`) but can't write or reach the network.
-    func deepReview(instructions: String, profile: ClaudeProfile) -> BackgroundCommand? {
+    /// The model you picked, or Codex's first listed one, which is its
+    /// strongest, at high effort, in its read-only sandbox: it can run
+    /// commands that read (`rg`, `git log`) but can't write or reach the
+    /// network.
+    func deepReview(instructions: String, model: String?, profile: ClaudeProfile) -> BackgroundCommand? {
         var arguments = ["exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "-s", "read-only", "--json",
                          "-c", #"model_reasoning_effort="high""#]
-        let model = CodexModelList.models.first?.alias
+        let model = model ?? CodexModelList.models.first?.alias
         if let model { arguments += ["-m", model] }
         var command = BackgroundCommand(arguments: arguments + ["-c", "developer_instructions=" + tomlQuote(instructions), "-"])
         command.replyModel = model ?? "codex"

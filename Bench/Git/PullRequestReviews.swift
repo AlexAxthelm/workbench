@@ -3,8 +3,8 @@ import Foundation
 import Observation
 
 /// Deep reviews of pull requests (`PullRequestReview`): an adversarial
-/// read by your agent's strongest model, hunting for security holes,
-/// slow paths and bugs.
+/// read by the model you picked for them (`ReviewModels`), or your
+/// agent's strongest, hunting for security holes, slow paths and bugs.
 ///
 /// One is only written when you ask, since it reads a lot and costs a lot
 /// more than a brief. The agent runs in the project's folder, where it can
@@ -27,7 +27,7 @@ final class PullRequestReviews {
         var writtenAt: Date
         /// How long the agent took.
         var seconds: Int
-        /// The agent that wrote it, like "Claude".
+        /// The agent and model that wrote it, like "Claude Fable".
         var writer: String
         var files: Int
         var commits: Int
@@ -95,16 +95,13 @@ final class PullRequestReviews {
         let stopper = AgentRunner.Stopper()
         stoppers[key] = stopper
         let root = project.url
-        let agent = Agents.backgroundAgent
-        // An agent that can't be kept to reading hands it to the standard one.
-        let reviewer = Agents.background(agent).deepReview(instructions: "", profile: profile) == nil ? AgentID.standard : agent
-        let writer = Agents.provider(reviewer)?.name ?? "your agent"
+        let reviewer = ReviewModels.reviewer(for: .deep)
         let source = PullRequestBriefs.RequestSource(project)
         let before = saved[key]
         Task {
             let result = await Task.detached(priority: .userInitiated) {
-                await Self.compose(key: key, root: root, pullRequest: pr, baseRef: baseRef, profile: profile, agent: agent,
-                                   writer: writer, source: source, earlier: before?.review.findings ?? [], stopper: stopper)
+                await Self.compose(key: key, root: root, pullRequest: pr, baseRef: baseRef, profile: profile, reviewer: reviewer,
+                                   source: source, earlier: before?.review.findings ?? [], stopper: stopper)
             }.value
             writing[key] = nil
             stoppers[key] = nil
@@ -185,7 +182,7 @@ final class PullRequestReviews {
     // MARK: Writing one
 
     private nonisolated static func compose(key: String, root: URL, pullRequest pr: PullRequestInfo, baseRef: String?,
-                                            profile: ClaudeProfile, agent: AgentID, writer: String,
+                                            profile: ClaudeProfile, reviewer: ReviewModels.Reviewer,
                                             source requestSource: PullRequestBriefs.RequestSource?,
                                             earlier: [PullRequestReview.Finding],
                                             stopper: AgentRunner.Stopper) async -> Result<Saved, PullRequestBriefs.Failure> {
@@ -206,7 +203,8 @@ final class PullRequestReviews {
         let started = Date.now
         let text: String
         switch AgentRunner.review(input.text, instructions: PullRequestReview.instructions(earlier: !earlier.isEmpty),
-                                  in: root, timeout: 20 * 60, profile: profile, agent: agent, stopper: stopper) {
+                                  in: root, timeout: 20 * 60, profile: profile, agent: reviewer.agent, model: reviewer.model,
+                                  stopper: stopper) {
         case .success(let reply): text = reply
         case .failure(.stopped):
             return .failure(Failure(message: "You stopped the review. Nothing was saved."))
@@ -223,7 +221,7 @@ final class PullRequestReviews {
             return .failure(Failure(message: "The agent's answer couldn't be read. Try again."))
         }
         return .success(Saved(key: key, number: pr.number, commit: head, review: review, writtenAt: .now,
-                              seconds: Int(Date.now.timeIntervalSince(started)), writer: writer,
+                              seconds: Int(Date.now.timeIntervalSince(started)), writer: reviewer.name,
                               files: ReviewDiff(parsing: source.diff).files.count, commits: source.commits.count,
                               skipped: input.skipped, shortened: input.shortened))
     }

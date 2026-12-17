@@ -2,10 +2,11 @@ import BenchKit
 import Foundation
 import Observation
 
-/// Plain-English briefs of pull requests (`PullRequestBrief`), written by
-/// your agent's small model when you ask for one.
+/// Plain-English briefs of pull requests (`PullRequestBrief`), the page's
+/// basic review, written when you ask for one by your agent's small
+/// model or the one you picked (`ReviewModels`).
 ///
-/// Nothing is written until you open a pull request's page. A brief is
+/// Nothing is written until you ask on the pull request's page. A brief is
 /// kept on disk with the commit it describes, so coming back to it asks
 /// nothing, and a pull request that has moved on says so and waits for
 /// you to ask again. The model sees the diff, the commit subjects, the
@@ -28,7 +29,8 @@ final class PullRequestBriefs {
         var commit: String
         var brief: PullRequestBrief
         var writtenAt: Date
-        /// The agent that wrote it, like "Claude".
+        /// The agent that wrote it, like "Claude", with its model when
+        /// you picked one.
         var writer: String
         var files: Int
         var commits: Int
@@ -98,14 +100,13 @@ final class PullRequestBriefs {
         writing.insert(key)
         problems[key] = nil
         let root = project.url
-        let agent = Agents.backgroundAgent
-        let writer = Agents.provider(agent)?.name ?? "your agent"
+        let reviewer = ReviewModels.reviewer(for: .basic)
         let source = RequestSource(project)
         let before = saved[key]
         Task {
             let result = await Task.detached(priority: .userInitiated) {
-                await Self.compose(key: key, root: root, pullRequest: pr, baseRef: baseRef, profile: profile, agent: agent,
-                                   writer: writer, source: source, earlier: before?.brief.concerns ?? [])
+                await Self.compose(key: key, root: root, pullRequest: pr, baseRef: baseRef, profile: profile, reviewer: reviewer,
+                                   source: source, earlier: before?.brief.concerns ?? [])
             }.value
             writing.remove(key)
             switch result {
@@ -260,7 +261,7 @@ final class PullRequestBriefs {
     }
 
     private nonisolated static func compose(key: String, root: URL, pullRequest pr: PullRequestInfo, baseRef: String?,
-                                            profile: ClaudeProfile, agent: AgentID, writer: String,
+                                            profile: ClaudeProfile, reviewer: ReviewModels.Reviewer,
                                             source requestSource: RequestSource?,
                                             earlier: [PullRequestBrief.Concern]) async -> Result<Saved, Failure> {
         guard let head = pr.headCommit else {
@@ -278,8 +279,10 @@ final class PullRequestBriefs {
                                            request: request, earlier: earlier)
         let instructions = PullRequestBrief.instructions(request: request != nil, earlier: !earlier.isEmpty)
         let text: String
-        // A whole big pull request takes longer to read than a clipped one did.
-        switch AgentRunner.run(input.text, instructions: instructions, timeout: 300, profile: profile, agent: agent) {
+        // A whole big pull request takes longer to read than a clipped one
+        // did, and a model you picked may be a slower one than the quick one.
+        switch AgentRunner.run(input.text, instructions: instructions, model: reviewer.model.map { .named($0) } ?? .small,
+                               timeout: reviewer.model == nil ? 300 : 600, profile: profile, agent: reviewer.agent) {
         case .success(let reply): text = reply
         case .failure(.notInstalled):
             return .failure(Failure(message: "Your agent isn't installed, so Workbench can't write this. Install it, then try again."))
@@ -297,7 +300,7 @@ final class PullRequestBriefs {
         if request == nil { brief.asked = nil }
         let files = ReviewDiff(parsing: source.diff).files.count
         return .success(Saved(key: key, number: pr.number, commit: head, brief: brief, writtenAt: .now,
-                              writer: writer, files: files,
+                              writer: reviewer.name, files: files,
                               commits: source.commits.count, skipped: input.skipped, shortened: input.shortened,
                               request: brief.asked == nil ? nil : request?.label))
     }
