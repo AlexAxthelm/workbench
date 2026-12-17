@@ -18,6 +18,11 @@ struct NewAgentSheet: View {
     @State private var branches: [String] = []
     /// Branch names already in the repo, so a suggested name skips them.
     @State private var taken: Set<String> = []
+    /// The name an agent gave the branch, and the prompt it was for.
+    @State private var named: (prompt: String, branch: String)?
+    /// Waits for the typing to stop, then asks an agent for a name.
+    @State private var naming: Task<Void, Never>?
+    @State private var isNaming = false
     @State private var isCreating = false
     @State private var error: String?
     /// Setup for the new worktree, saved on the project for next time.
@@ -130,6 +135,7 @@ struct NewAgentSheet: View {
         }
         // A problem or a warning makes room for itself and fades in.
         .animation(Theme.Motion.state, value: error)
+        .animation(Theme.Motion.state, value: isNaming)
         .animation(Theme.Motion.state, value: ticket.map { !LinearTask.branchKeepsLink(branch, to: $0) } ?? false)
         .sheetFrame(.regular)
         // Over everything, so a picture dropped on the prompt is attached
@@ -139,10 +145,12 @@ struct NewAgentSheet: View {
                 attachments += RemoteAttachment.pasted(from: pasteboard, numberedFrom: attachments.count + 1)
             }
         }
-        .onChange(of: prompt) { _, text in
-            // An issue names the branch itself, whatever is typed after.
-            if !branchEdited, issue == nil, ticket == nil { branch = suggestedBranch(from: text) }
+        .onChange(of: prompt) { _, text in nameBranch(from: text) }
+        .onChange(of: agent) { _, _ in
+            named = nil
+            nameBranch(from: prompt, wait: .zero)
         }
+        .onDisappear { naming?.cancel() }
         .onAppear(perform: watchForPaste)
         .onDisappear(perform: stopWatchingForPaste)
         .task {
@@ -166,6 +174,8 @@ struct NewAgentSheet: View {
             branches = await git.branches()
             taken = await Worktrees.takenBranches(repo: parent.url)
             if !branchEdited, ticket == nil, !branch.isEmpty { branch = BranchNames.unused(branch, taken: taken) }
+            // A prompt the sheet opened with is named straight away.
+            if named == nil, naming == nil { nameBranch(from: prompt, wait: .zero) }
             base = await AgentLauncher.preferredBase(repo: parent.url) ?? ""
             if !base.isEmpty, !branches.contains(base) { branches.insert(base, at: 0) }
         }
@@ -323,11 +333,23 @@ struct NewAgentSheet: View {
             row("Branch", symbol: "arrow.triangle.branch") {
                 TextField("Branch", text: Binding(
                     get: { branch },
-                    set: { branch = $0; branchEdited = true }
+                    set: {
+                        branch = $0
+                        branchEdited = true
+                        naming?.cancel()
+                        isNaming = false
+                    }
                 ), prompt: Text("feat/my-change").foregroundStyle(.tertiary))
                 .textFieldStyle(.plain)
                 .font(.ui(size: 12, design: .monospaced))
                 .accessibilityLabel("Branch")
+                if isNaming {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .help("Naming the branch from your prompt")
+                        .accessibilityLabel("Naming the branch")
+                        .transition(.opacity)
+                }
             }
             Self.hairline.frame(height: 1)
             row("Starts from", symbol: "arrow.turn.down.right") {
@@ -586,6 +608,37 @@ struct NewAgentSheet: View {
         text.isEmpty ? "" : BranchNames.unused(Worktrees.suggestBranch(from: text), taken: taken)
     }
 
+    /// Names the branch from the prompt, unless you named it or an issue
+    /// did. The prompt's first words go in at once, as something to start
+    /// with, and once the typing has stopped for `wait` an agent is asked
+    /// for a name that says what the work is. A name it already gave
+    /// stays while you type on, until the next one arrives.
+    private func nameBranch(from text: String, wait: Duration = .seconds(1)) {
+        guard !branchEdited, issue == nil, ticket == nil else { return }
+        naming?.cancel()
+        isNaming = false
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard BranchNames.isWorthAsking(text) else {
+            named = nil
+            branch = suggestedBranch(from: text)
+            return
+        }
+        if named == nil { branch = suggestedBranch(from: text) }
+        guard named?.prompt != text else { return }
+        let agent = agent
+        naming = Task {
+            try? await Task.sleep(for: wait)
+            guard !Task.isCancelled else { return }
+            isNaming = true
+            let name = await BranchNamer.name(for: text, agent: agent)
+            guard !Task.isCancelled else { return }
+            isNaming = false
+            guard let name, !branchEdited, issue == nil, ticket == nil else { return }
+            named = (text, name)
+            branch = BranchNames.unused(name, taken: taken)
+        }
+    }
+
     private var fileList: [String] {
         setupFiles.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
@@ -613,13 +666,21 @@ struct NewAgentSheet: View {
         // A suggested name is checked again, in case a branch or folder
         // turned up since. One you typed, or Linear's, is used as is.
         let suggested = !branchEdited && ticket == nil
+        // Started before an agent had named the branch for these words:
+        // it gets a few seconds to, as the first words make a poor name.
+        let unnamed = suggested && issue == nil && named?.prompt != prompt
+        let agent = agent
+        naming?.cancel()
+        isNaming = false
         // Command-Return still reaches the button while it works.
         guard !isCreating else { return }
         isCreating = true
         error = nil
         Task {
             do {
-                let branch = suggested ? await Worktrees.unusedBranch(branch, repo: parent.url) : branch
+                var branch = branch
+                if unnamed, let name = await BranchNamer.name(for: prompt, agent: agent, timeout: 6) { branch = name }
+                if suggested { branch = await Worktrees.unusedBranch(branch, repo: parent.url) }
                 if let ticket {
                     // The ticket is read again in full, with its comments
                     // and pictures, and saved for the agent.
