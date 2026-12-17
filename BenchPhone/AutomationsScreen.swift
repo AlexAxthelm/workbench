@@ -10,6 +10,9 @@ struct AutomationsScreen: View {
     /// The automation just asked to run, until the Mac's list shows it.
     @State private var started: UUID?
 
+    /// The ended automation being turned back on, while it asks for how long.
+    @State private var restarting: Automation?
+
     private var list: AutomationList { client.automations ?? AutomationList(automations: [], runs: []) }
 
     var body: some View {
@@ -83,10 +86,20 @@ struct AutomationsScreen: View {
                 }
                 Spacer(minLength: 8)
                 Toggle("Runs on schedule", isOn: Binding(get: { !automation.isPaused },
-                                                         set: { client.setAutomationPaused(!$0, id: automation.id) }))
+                                                         set: { turn($0, automation) }))
                     .labelsHidden()
                     .tint(PhoneTheme.accent)
                     .accessibilityLabel("\(automation.name) runs on schedule")
+                    .confirmationDialog("Turn “\(automation.name)” back on?",
+                                        isPresented: Binding(get: { restarting?.id == automation.id }, set: { if !$0 { restarting = nil } }),
+                                        titleVisibility: .visible) {
+                        Button("For Another Week") { restart(automation, for: .weekOfYear) }
+                        Button("For Another Month") { restart(automation, for: .month) }
+                        Button("With No End Date") { restart(automation, for: nil) }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Its end date has passed. You can pick an exact date in Workbench on your Mac.")
+                    }
             }
             if let run {
                 Text("\(AutomationWording.when(run.started).capitalizedFirst). \(AutomationWording.outcome(of: run))")
@@ -115,6 +128,22 @@ struct AutomationsScreen: View {
         .padding(14)
         .background(PhoneTheme.surface, in: RoundedRectangle(cornerRadius: PhoneTheme.Radius.card, style: .continuous))
         .opacity(automation.isPaused ? 0.75 : 1)
+    }
+
+    /// The switch. One that ended needs to know how long to run for now.
+    private func turn(_ on: Bool, _ automation: Automation) {
+        if on, automation.hasEnded() {
+            restarting = automation
+        } else {
+            client.setAutomationPaused(!on, id: automation.id)
+        }
+    }
+
+    private func restart(_ automation: Automation, for span: Calendar.Component?) {
+        var automation = automation
+        automation.lastDay = span.flatMap { Calendar.current.date(byAdding: $0, value: 1, to: .now) }.map { CalendarDay($0) }
+        automation.setPaused(false)
+        client.saveAutomation(automation)
     }
 
     private func color(of run: AutomationRun) -> Color {
