@@ -6,6 +6,7 @@ import BenchKit
 /// them. Each icon shows what its agents are doing; hover for the name.
 struct ProjectRail: View {
     @Environment(AppStore.self) private var store
+    private var shownItems = ShownSidebarItems()
 
     static let width: CGFloat = 52
 
@@ -15,11 +16,15 @@ struct ProjectRail: View {
             Color.clear
                 .frame(height: WindowChrome.bandHeight)
                 .background(WindowTitleArea())
-            RailOverviewButton()
-                .padding(.top, 6)
-            Divider()
-                .frame(width: 24)
-                .padding(.vertical, 8)
+            if shownItems.contains(.overview) {
+                RailOverviewButton()
+                    .padding(.top, 6)
+                Divider()
+                    .frame(width: 24)
+                    .padding(.vertical, 8)
+            } else {
+                Color.clear.frame(height: 6)
+            }
             ScrollView {
                 VStack(spacing: 4) {
                     ForEach(projects) { project in

@@ -226,6 +226,7 @@ struct RemoteProjectList: View {
     /// agrees, so rows don't snap back for a second.
     @State private var pendingOrder: [UUID]?
     @State private var showsAddProject = false
+    private var shownItems = ShownSidebarItems()
 
     private var client: CompanionClient? { macs.client(for: host) }
     /// Whether that Mac can add a folder as a project for us.
@@ -242,10 +243,10 @@ struct RemoteProjectList: View {
                 // Not lazy, like this Mac's list (see SidebarView): a lazy
                 // stack lays the window out again on every scroll step.
                 VStack(spacing: 0) {
-                    if client.canAutomate {
+                    if client.canAutomate, shownItems.contains(.automations) {
                         // That Mac's automations, where this Mac has its Overview.
                         let running = (client.automations?.runs ?? []).filter { $0.state == .running }
-                        SidebarPageRow(title: "Automations", symbol: "clock", isSelected: store.showsAutomations,
+                        SidebarPageRow(item: .automations, symbol: "clock", isSelected: store.showsAutomations,
                                        waiting: running.filter(\.needsYou).count, working: running.filter { !$0.needsYou }.count,
                                        help: "Prompts Workbench on \(macs.name(for: host)) sends to an agent on a schedule") {
                             store.showsAutomations = true

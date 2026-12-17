@@ -10,7 +10,7 @@ struct AutomationsRow: View {
 
     var body: some View {
         let running = automations.runs.filter { $0.state == .running }
-        SidebarPageRow(title: "Automations", symbol: "clock", isSelected: store.showsAutomations,
+        SidebarPageRow(item: .automations, symbol: "clock", isSelected: store.showsAutomations,
                        waiting: running.filter(\.needsYou).count, working: running.filter { !$0.needsYou }.count,
                        help: "Prompts Workbench sends to an agent on a schedule") {
             store.showsAutomations = true

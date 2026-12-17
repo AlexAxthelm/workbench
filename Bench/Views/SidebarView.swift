@@ -13,6 +13,7 @@ struct SidebarView: View {
     /// in one place and in at the other.
     @Namespace private var rowSpace
     @AppStorage("inactiveCollapsed") private var inactiveCollapsed = false
+    private var shownItems = ShownSidebarItems()
     @State private var showsShortcuts = false
     @State private var keyMonitor: Any?
     /// Waits out a short hold before the ⌘ hints show.
@@ -129,13 +130,20 @@ struct SidebarView: View {
         let shortcuts = shortcuts
         let current = groups.filter { $0.title != "Recent" }
         let recent = groups.first { $0.title == "Recent" }
+        let items = shownItems.all
         return VStack(spacing: 0) {
-            OverviewRow()
-                .padding(.horizontal, 10)
-                .padding(.bottom, 2)
-            AutomationsRow()
+            if !items.isEmpty {
+                VStack(spacing: 2) {
+                    ForEach(items) { item in
+                        switch item {
+                        case .overview: OverviewRow()
+                        case .automations: AutomationsRow()
+                        }
+                    }
+                }
                 .padding(.horizontal, 10)
                 .padding(.bottom, 6)
+            }
             // An overlay, so nothing above asks the scroll view how wide it
             // would like to be: the window does on every change, to work out
             // its smallest size, and the answer means measuring every row.

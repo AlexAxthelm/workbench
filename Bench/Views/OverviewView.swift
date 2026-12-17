@@ -556,7 +556,7 @@ struct OverviewRow: View {
         let items = OverviewView.items(store: store, terminals: terminals)
         let waiting = items.filter { $0.activity == .waiting }.count
         let working = items.filter { $0.activity == .working || $0.activity == .remoteWorking }.count
-        SidebarPageRow(title: "Overview", symbol: "square.grid.2x2", isSelected: store.showsOverview,
+        SidebarPageRow(item: .overview, symbol: "square.grid.2x2", isSelected: store.showsOverview,
                        waiting: waiting, working: working, help: "Every agent session at a glance") {
             store.showOverview(from: .sidebar)
         }
@@ -565,17 +565,21 @@ struct OverviewRow: View {
 
 /// A row above the projects that opens a page of its own: the Overview,
 /// or Automations. It counts what's waiting for you, or else what's working.
+/// Under the pointer it shows a small button that opens Settings where
+/// these rows are chosen, and a right-click hides it.
 struct SidebarPageRow: View {
-    let title: String
+    let item: SidebarItem
     let symbol: String
     let isSelected: Bool
     var waiting = 0
     var working = 0
     let help: String
     let action: () -> Void
+    @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
     @State private var isPressed = false
+    @State private var isOverChoose = false
 
     var body: some View {
         let selected = isSelected
@@ -583,9 +587,25 @@ struct SidebarPageRow: View {
             Image(benchSymbol: symbol)
                 .font(.ui(size: 14, weight: .medium))
                 .frame(width: 28, height: 28)
-            Text(title)
+            Text(item.title)
                 .font(.ui(size: 13, weight: selected ? .semibold : .medium))
             Spacer(minLength: 0)
+            // Before the count, so the count doesn't move when this shows.
+            Button {
+                store.openSetting(SidebarItem.settingsEntry)
+            } label: {
+                Image(benchSymbol: "slider.horizontal.3")
+                    .font(.ui(size: 11, weight: .medium))
+                    .foregroundStyle(isOverChoose ? Color.primary : Color.secondary.opacity(0.7))
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .onHover { isOverChoose = $0 }
+            .opacity(isHovering ? 1 : 0)
+            .allowsHitTesting(isHovering)
+            .help("Choose what shows at the top of the sidebar")
+            .accessibilityLabel("Choose Sidebar Items")
             if waiting > 0 {
                 Text("\(waiting)")
                     .font(.ui(size: 11, weight: .bold).monospacedDigit())
@@ -634,7 +654,28 @@ struct SidebarPageRow: View {
         .animation(Theme.Motion.hover, value: isHovering)
         .pressAnimation(isPressed)
         .help(help)
+        .contextMenu {
+            Button("Hide \(item.title)") { item.isShown = false }
+            Button("Choose Sidebar Items…") { store.openSetting(SidebarItem.settingsEntry) }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(named: "Choose Sidebar Items") { store.openSetting(SidebarItem.settingsEntry) }
     }
+}
+
+/// The pages above the projects that aren't hidden, read from Settings.
+/// A view that reads this is redrawn when a switch there changes.
+struct ShownSidebarItems: DynamicProperty {
+    @AppStorage(SidebarItem.overview.shownKey) private var overview = true
+    @AppStorage(SidebarItem.automations.shownKey) private var automations = true
+
+    func contains(_ item: SidebarItem) -> Bool {
+        switch item {
+        case .overview: overview
+        case .automations: automations
+        }
+    }
+
+    var all: [SidebarItem] { SidebarItem.allCases.filter(contains) }
 }
