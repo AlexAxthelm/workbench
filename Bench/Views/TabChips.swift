@@ -283,7 +283,10 @@ struct TabRow<Leading: View, Tabs: View, Trailing: View, End: View>: View {
         .padding(.trailing, 8)
         .background(WindowTitleArea())
         .overlay(alignment: .bottom) {
+            // Between the card's side borders, not across them: run to the
+            // card's edge, its ends stuck out a point past the surface.
             Rectangle().fill(Theme.Fill.hairline).frame(height: 1)
+                .padding(.horizontal, TerminalCard.border)
         }
     }
 }

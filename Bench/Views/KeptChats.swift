@@ -73,7 +73,7 @@ final class KeptChats {
         // The card it's shown in has round corners at the bottom, and
         // this sits over the card, not in it.
         view.wantsLayer = true
-        view.layer?.cornerRadius = TerminalCard.radius
+        view.layer?.cornerRadius = TerminalCard.radius - TerminalCard.border
         view.layer?.cornerCurve = .continuous
         view.layer?.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
         view.layer?.masksToBounds = true
@@ -93,7 +93,12 @@ final class KeptChats {
         guard let deck, deck.window != nil, deck.window === pane.window else { return }
         let arriving = view.superview !== deck || view.isHidden
         if view.superview !== deck { deck.addSubview(view) }
-        let frame = deck.convert(pane.bounds, from: pane)
+        // Inside the card's border, which this would cover otherwise:
+        // the card's edge then looked a point wider under the tab row
+        // than beside it.
+        var frame = deck.convert(pane.bounds, from: pane).insetBy(dx: TerminalCard.border, dy: 0)
+        frame.size.height -= TerminalCard.border
+        if !deck.isFlipped { frame.origin.y += TerminalCard.border }
         if view.frame != frame { view.frame = frame }
         guard arriving else { return }
         view.isHidden = false

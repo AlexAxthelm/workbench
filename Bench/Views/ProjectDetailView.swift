@@ -606,6 +606,8 @@ private struct LocalChatView: View {
 enum TerminalCard {
     static let radius: CGFloat = Theme.Radius.card
     static let margin: CGFloat = 6
+    /// The hairline drawn around the card, inside its edge.
+    static let border: CGFloat = 1
     static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
     /// The light catching the card's top edge in a dark window, strongest
     /// along the top and gone a little way down the sides. The open tab
@@ -627,7 +629,7 @@ private struct CanvasCard: ViewModifier {
         content
             .background(surface)
             .clipShape(TerminalCard.shape)
-            .overlay(TerminalCard.shape.strokeBorder(Color.primary.opacity(0.08)))
+            .overlay(TerminalCard.shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: TerminalCard.border))
             .overlay {
                 if dark {
                     TerminalCard.shape.strokeBorder(TerminalCard.topLight)
