@@ -2,12 +2,12 @@ import BenchKit
 import SwiftUI
 
 /// The Deep Review side of a pull request's page: an adversarial review
-/// by the agent's strongest model, as a list of what it found. You pick
+/// by the model you picked (`ReviewModels`), as a list of what it found. You pick
 /// the ones worth fixing, and one button sends them to the agent to fix
 /// on the branch.
 ///
 /// Nothing runs until you press Start, since a review reads the code
-/// around the diff too and costs much more than the summary. The reviews
+/// around the diff too and costs much more than a basic review. The reviews
 /// come from `PullRequestReviews`, which keeps each with its commit.
 struct PullRequestReviewView: View {
     let project: Project
@@ -37,6 +37,8 @@ struct PullRequestReviewView: View {
     /// What happened when you last sent findings to the agent.
     @State private var sent: String?
     @State private var sendProblem: String?
+    /// The model picked for deep reviews, to name it before one starts.
+    @AppStorage(ReviewModels.Kind.deep.key) private var savedModel = ""
 
     private var pullRequest: PullRequestInfo? {
         let pr = previewPullRequest ?? pullRequests?.info[project.id]
@@ -91,12 +93,12 @@ struct PullRequestReviewView: View {
                 .accessibilityHidden(true)
             Text(problem == nil ? "Deep Review" : "Couldn't Review This")
                 .font(Theme.TypeScale.font(Theme.TypeScale.title, weight: .semibold))
-            Text(problem ?? "Your agent's strongest model reads this pull request and the code around it, looking for security holes, slow code and bugs. It's picky on purpose.")
+            Text(problem ?? "\(ReviewModels.reviewer(for: .deep, saved: savedModel).name) reads this pull request and the code around it, looking for security holes, slow code and bugs. It's picky on purpose.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
             if problem == nil {
-                Text("A review takes a few minutes and uses a lot more of your plan than the summary does, so it only runs when you ask.")
+                Text("A review takes a few minutes and uses a lot more of your plan than a basic review does, so it only runs when you ask.")
                     .font(Theme.TypeScale.font(Theme.TypeScale.bodySmall))
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)

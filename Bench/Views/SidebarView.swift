@@ -1098,7 +1098,7 @@ private struct ProjectRowMenu: View {
             if pr.state == .open || pr.state == .draft {
                 Button("Review Pull Request #\(pr.number)") {
                     store.selectedProjectID = project.id
-                    store.openPullRequestReview(pr, in: project.id, baseRef: nil)
+                    store.openPullRequestReview(pr, in: project.id)
                 }
             }
         }

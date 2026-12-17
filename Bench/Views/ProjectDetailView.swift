@@ -104,7 +104,7 @@ private struct TabContent: View {
             TicketsPage(projectID: project.id)
                 .id(tab.id)
         } else if tab.kind == .review, let number = tab.review?.pullRequest {
-            PullRequestBriefView(project: project, monitor: monitors.monitor(for: project), number: number)
+            PullRequestBriefView(project: project, monitor: monitors.monitor(for: project), number: number, takesKeys: isFocused)
                 .id(tab.id)
         } else if tab.kind == .review, let target = tab.review {
             ReviewView(project: project, monitor: monitors.monitor(for: project), target: target, tabID: tab.id)

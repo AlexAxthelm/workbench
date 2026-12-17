@@ -1324,17 +1324,10 @@ final class AppStore {
         }
     }
 
-    /// Opens a pull request's page, and has its brief written if there
-    /// isn't one yet. Opening the page is the only thing that asks for
-    /// one: a brief that's gone out of date waits for its Update button.
-    func openPullRequestReview(_ pr: PullRequestInfo, in projectID: UUID, baseRef: String?) {
+    /// Opens a pull request's page. Nothing is written until you pick a
+    /// basic or a deep review there.
+    func openPullRequestReview(_ pr: PullRequestInfo, in projectID: UUID) {
         openReview(.pullRequest(pr.number), in: projectID)
-        guard let project = project(projectID) else { return }
-        let briefs = PullRequestBriefs.shared
-        if briefs.brief(for: project, number: pr.number) == nil {
-            briefs.write(for: project, pullRequest: pr, baseRef: baseRef ?? project.baseRef,
-                         profile: ClaudeAccounts.shared.profile(claudeAccountID(for: projectID)))
-        }
     }
 
     /// Shows what a turn changed in a review tab, scrolled to `file`

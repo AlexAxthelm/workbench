@@ -54,7 +54,7 @@ struct ChangesPanel: View {
                         guard let tab = TurnReview.latestClaudeTab(in: project, terminals: terminals) else { return }
                         store.openTurnReview(.turn(nil, inTab: tab), in: project.id)
                     } reviewPullRequest: { pr in
-                        store.openPullRequestReview(pr, in: project.id, baseRef: snapshot.baseRef)
+                        store.openPullRequestReview(pr, in: project.id)
                     } runAction: { prompt in
                         terminals.sendToClaude(prompt, in: project, send: true)
                     } mergeWhenReady: { prompt in

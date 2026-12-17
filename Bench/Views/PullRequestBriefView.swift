@@ -1,7 +1,11 @@
 import BenchKit
 import SwiftUI
 
-/// A pull request's page: what merging it does, in plain words, for
+/// A pull request's page. It opens on a choice of two reviews, each with
+/// the model that writes it: a basic one (below) and a deep one
+/// (`PullRequestReviewView`). Nothing is written until you pick.
+///
+/// The basic review is what merging it does, in plain words, for
 /// someone who let their agent do the work and wants to know what they're
 /// about to merge. It's laid out around that decision: the gist, a line
 /// that says what's left to do, then the things to try, each with the
@@ -20,6 +24,9 @@ struct PullRequestBriefView: View {
     /// For a preview drawn on its own: the pull request and its diff.
     var previewPullRequest: PullRequestInfo?
     var previewDiff: ReviewDiff?
+    /// False for a tab that doesn't have the keyboard, so 1 and 2 are
+    /// left for the one that does.
+    var takesKeys = true
 
     // Optional, so the page can be drawn on its own for a preview.
     @Environment(AppStore.self) private var store: AppStore?
@@ -40,10 +47,27 @@ struct PullRequestBriefView: View {
     @State private var newCommits: Int?
     /// Why a button's message didn't reach the agent.
     @State private var sendProblem: String?
-    @State var mode: Mode = .summary
+    /// The review you picked. Nil until you do, which shows whichever
+    /// has been written.
+    @State var mode: Mode?
 
-    /// The quick brief, or the deep review you ask for.
-    enum Mode: Hashable { case summary, deepReview }
+    /// The quick brief, or the deep review.
+    enum Mode: Hashable { case basic, deep }
+
+    private var shownMode: Mode {
+        if let mode { return mode }
+        if saved != nil || isWriting { return .basic }
+        return hasDeepReview ? .deep : .basic
+    }
+
+    private var hasDeepReview: Bool {
+        reviews.review(for: project, number: number) != nil || reviews.started(for: project, number: number) != nil
+    }
+
+    /// Nothing written, nothing being written, and nothing picked.
+    private var isChoosing: Bool {
+        mode == nil && saved == nil && !isWriting && !hasDeepReview && pullRequest != nil
+    }
 
     /// The pull request as GitHub has it now, while this branch still has it.
     private var pullRequest: PullRequestInfo? {
@@ -60,25 +84,30 @@ struct PullRequestBriefView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            modeBar
-            Divider()
-            if mode == .deepReview {
-                PullRequestReviewView(project: project, monitor: monitor, number: number, reviews: reviews,
-                                      previewPullRequest: previewPullRequest, previewDiff: previewDiff,
-                                      previewCanFix: previewPullRequest != nil)
+            if isChoosing {
+                chooser
             } else {
-                summary
+                modeBar
+                Divider()
+                if shownMode == .deep {
+                    PullRequestReviewView(project: project, monitor: monitor, number: number, reviews: reviews,
+                                          previewPullRequest: previewPullRequest, previewDiff: previewDiff,
+                                          previewCanFix: previewPullRequest != nil)
+                } else {
+                    summary
+                }
             }
         }
         .background(TerminalTheme.shared.canvas)
     }
 
-    /// Summary or Deep Review, with a dot while a review is being written.
+    /// Basic Review or Deep Review, with a dot while a deep one is being
+    /// written, and the model that writes the next of the one shown.
     private var modeBar: some View {
         HStack(spacing: 8) {
-            Picker("Show", selection: $mode) {
-                Text("Summary").tag(Mode.summary)
-                Text("Deep Review").tag(Mode.deepReview)
+            Picker("Show", selection: Binding(get: { shownMode }, set: { mode = $0 })) {
+                Text("Basic Review").tag(Mode.basic)
+                Text("Deep Review").tag(Mode.deep)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -89,7 +118,60 @@ struct PullRequestBriefView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .overlay(alignment: .trailing) {
+            ReviewModelMenu(kind: shownMode == .deep ? .deep : .basic)
+                .padding(.trailing, 14)
+        }
         .padding(.vertical, 8)
+    }
+
+    // MARK: Picking a review
+
+    /// The two reviews, side by side while there's room. Clicking one
+    /// starts it, and so do the 1 and 2 keys.
+    private var chooser: some View {
+        let basic = ReviewChoice(key: "1", title: "Basic Review", kind: .basic,
+                                 text: "What merging this does, in plain English, with a few things to try first.",
+                                 note: "Usually under a minute.") { start(.basic) }
+        let deep = ReviewChoice(key: "2", title: "Deep Review", kind: .deep,
+                                text: "A picky read of the diff and the code around it, looking for bugs, slow code and security holes.",
+                                note: "3 to 10 minutes, and a lot more of your plan.") { start(.deep) }
+        return VStack(spacing: 20) {
+            VStack(spacing: 6) {
+                Text("Review Pull Request #\(String(number))")
+                    .font(Theme.TypeScale.font(Theme.TypeScale.title, weight: .semibold))
+                if let title = pullRequest?.title, !title.isEmpty {
+                    Text(title)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 520)
+                }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 14) { basic; deep }
+                VStack(spacing: 14) { basic; deep }
+            }
+            Text("Press 1 or 2 to start.")
+                .font(Theme.TypeScale.font(Theme.TypeScale.bodySmall))
+                .foregroundStyle(.tertiary)
+        }
+        .font(Theme.TypeScale.font(Theme.TypeScale.ui))
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(ReviewKeys(isOn: takesKeys) { start($0 == 1 ? .basic : .deep) })
+    }
+
+    /// Shows a review and has it written.
+    private func start(_ kind: Mode) {
+        mode = kind
+        guard let pr = pullRequest else { return }
+        switch kind {
+        case .basic: write()
+        case .deep:
+            let profile = ClaudeAccounts.shared.profile(store?.claudeAccountID(for: project.id))
+            reviews.write(for: project, pullRequest: pr, baseRef: monitor.snapshot?.baseRef ?? project.baseRef, profile: profile)
+        }
     }
 
     private var summary: some View {
@@ -143,15 +225,15 @@ struct PullRequestBriefView: View {
                        symbol: "arrow.triangle.pull")
         } else {
             VStack(spacing: 10) {
-                Text(briefs.problem(for: project, number: number) == nil ? "Pull Request #\(String(number))" : "Couldn't Write This")
+                Text(briefs.problem(for: project, number: number) == nil ? "Basic Review" : "Couldn't Write This")
                     .font(Theme.TypeScale.font(Theme.TypeScale.title, weight: .semibold))
                 Text(briefs.problem(for: project, number: number)
-                     ?? "Your agent reads the diff and explains what merging it does, in plain English.")
+                     ?? "Reads the diff and explains what merging it does, in plain English, with a few things to try first.")
                     .font(Theme.TypeScale.font(Theme.TypeScale.ui))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 380)
-                Button(briefs.problem(for: project, number: number) == nil ? "Explain This Pull Request" : "Try Again") { write() }
+                Button(briefs.problem(for: project, number: number) == nil ? "Start Basic Review" : "Try Again") { write() }
                     .buttonStyle(.prominent)
                     .padding(.top, 4)
             }
@@ -902,6 +984,57 @@ struct PullRequestBriefView: View {
     }
 }
 
+/// One of the two reviews to pick from: its name and key, what it's for
+/// and what it costs, with the model that writes it underneath.
+private struct ReviewChoice: View {
+    let key: String
+    let title: String
+    let kind: ReviewModels.Kind
+    let text: String
+    let note: String
+    let start: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+        VStack(spacing: 8) {
+            Button(action: start) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(title)
+                            .font(Theme.TypeScale.font(Theme.TypeScale.title, weight: .semibold))
+                        Spacer(minLength: 8)
+                        Text(key)
+                            .font(.ui(size: Theme.TypeScale.meta, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20, height: 20)
+                            .background(RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous).fill(Theme.Fill.hairline))
+                            .accessibilityHidden(true)
+                    }
+                    Text(text)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Text(note)
+                        .font(Theme.TypeScale.font(Theme.TypeScale.bodySmall))
+                        .foregroundStyle(.tertiary)
+                }
+                .lineSpacing(2)
+                .padding(16)
+                .frame(width: 290, height: 150, alignment: .topLeading)
+                .background(shape.fill(hovering ? Theme.Fill.selected : Theme.Fill.subtle))
+                .overlay(shape.strokeBorder(Theme.Fill.hairline))
+                .contentShape(shape)
+            }
+            .buttonStyle(.pressable)
+            .onHover { hovering = $0 }
+            .accessibilityLabel(title)
+            .accessibilityHint("\(text) \(note) Or press \(key).")
+            ReviewModelMenu(kind: kind)
+        }
+    }
+}
+
 /// A few lines of the real diff, the way the diff view colors them, under
 /// the file's name and line.
 struct DiffExcerpt: View {
@@ -1053,12 +1186,16 @@ enum PullRequestBriefPreview {
         var pr = PullRequestInfo(number: 42, title: "Add a shopping list", url: URL(string: "https://github.com")!, state: .open, checks: .passing)
         pr.totalCount = 3
         pr.passedCount = 3
-        let pages: [(String, String, Double, PullRequestBriefView.Mode, PullRequestReviews)] = [
-            ("", "abc", 1040, .summary, reviews), ("-stale", "def", 1040, .summary, reviews), ("-narrow", "abc", 720, .summary, reviews),
-            ("-deep", "abc", 1040, .deepReview, reviews), ("-deep-stale", "def", 1040, .deepReview, reviews),
-            ("-deep-start", "abc", 1040, .deepReview, emptyReviews),
+        let emptyBriefs = PullRequestBriefs(file: folder.appendingPathComponent("pr-briefs-empty.json"))
+        let pages: [(String, String, Double, PullRequestBriefView.Mode?, PullRequestBriefs, PullRequestReviews)] = [
+            ("", "abc", 1040, .basic, briefs, reviews), ("-stale", "def", 1040, .basic, briefs, reviews),
+            ("-narrow", "abc", 720, .basic, briefs, reviews),
+            ("-deep", "abc", 1040, .deep, briefs, reviews), ("-deep-stale", "def", 1040, .deep, briefs, reviews),
+            ("-deep-start", "abc", 1040, .deep, briefs, emptyReviews),
+            ("-choose", "abc", 1040, nil, emptyBriefs, emptyReviews), ("-choose-narrow", "abc", 560, nil, emptyBriefs, emptyReviews),
+            ("-basic-start", "abc", 1040, .basic, emptyBriefs, emptyReviews),
         ]
-        for (name, head, width, pageMode, reviews) in pages {
+        for (name, head, width, pageMode, briefs, reviews) in pages {
             pr.headCommit = head
             // Light only: drawn on its own, the page's background comes from
             // the terminal theme, which a dark window here wouldn't match.
