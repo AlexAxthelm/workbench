@@ -1,6 +1,8 @@
 New in 1.4:
+• When an agent wants to use a browser tab, answer from its chat.
+• See what an agent is doing in a browser tab, and stop it.
+• Get a notification when an agent asks to use a tab.
 • Automations in the menu lists your Mac's scheduled agents.
 • See how each one's last run went and when the next is.
-• Flip the switch to pause an automation.
-• Tap Run Now to start one right away.
-• Needs the new Mac build. Make automations there.
+• Flip the switch to pause an automation, or tap Run Now.
+• Needs the new Mac build.
