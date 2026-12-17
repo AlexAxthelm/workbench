@@ -689,9 +689,9 @@ private struct TabBar: View {
             projectID: project.id,
             session: terminals.existingSession(tab.id),
             isSelected: !starting && tab.id == project.selectedTab?.id,
-            // In a pair, only the half you're in (or under the pointer)
-            // shows its close button.
-            showsClose: inSelectedSplit && !embedded,
+            // Both halves of the open pair show their close buttons, as
+            // the open tab does: the pair's underline runs under both.
+            showsClose: inSelectedSplit,
             embedded: embedded,
             select: { store.selectTab(tab.id, in: project.id) },
             close: { close(tab) },

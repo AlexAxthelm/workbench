@@ -8,16 +8,17 @@ import SwiftUI
 /// rows can't drift apart.
 ///
 /// Tabs are plain text in a row at the top of the card: the open one is
-/// brighter, with a short underline. What a tab's program is doing shows
-/// as a word after its title ("Working", "Needs you"), and the close button
-/// shows at its end under the pointer.
+/// brighter, with an underline from its icon to its close button. What a
+/// tab's program is doing shows as a word after its title ("Working",
+/// "Needs you"). The open tab always shows its close button, and the others
+/// show theirs under the pointer.
 struct TabChip<Badges: View>: View {
     let symbol: String
     let tint: Color
     let title: String
     let isSelected: Bool
-    /// Keeps the close button showing when the tab isn't hovered, for the
-    /// other side of the split you're in.
+    /// Keeps the close button showing when the tab isn't open or hovered,
+    /// for the other side of the split you're in.
     let showsClose: Bool
     /// False hides the close button altogether, for tabs the other Mac
     /// doesn't let us close.
@@ -38,6 +39,10 @@ struct TabChip<Badges: View>: View {
     /// a text field.
     var rename: TabChipRename?
     @State private var isHovering = false
+
+    /// The open tab's close button is part of the tab, inside its
+    /// underline, so it doesn't wait for the pointer.
+    private var closeIsShown: Bool { isSelected || showsClose || isHovering }
 
     init(symbol: String, tint: Color, title: String, isSelected: Bool, showsClose: Bool,
          canClose: Bool = true, help: String? = nil, activity: TabActivity = .idle, isPreview: Bool = false,
@@ -108,8 +113,8 @@ struct TabChip<Badges: View>: View {
                 .buttonStyle(.pressable)
                 // Its room is always kept, so a tab doesn't change width
                 // as the pointer passes over it.
-                .opacity(isHovering || showsClose ? 1 : 0)
-                .allowsHitTesting(isHovering || showsClose)
+                .opacity(closeIsShown ? 1 : 0)
+                .allowsHitTesting(closeIsShown)
                 .help("Close tab")
                 .accessibilityLabel("Close tab")
             }
@@ -123,10 +128,10 @@ struct TabChip<Badges: View>: View {
                 .buttonStyle(TabPressStyle(isHovering: isHovering && !isSelected && !embedded))
         }
         .overlay(alignment: .bottom) {
-            // Under what shows, not under the room kept for a hidden
-            // close button, which left the line running long on the right.
+            // Under the whole tab, close button included: the open tab
+            // always shows its own, so the line never runs under a gap.
             if !embedded {
-                TabUnderline(isOpen: isSelected, trailingInset: canClose && !showsClose ? TabUnderline.inset + 16 : TabUnderline.inset)
+                TabUnderline(isOpen: isSelected)
             }
         }
         .onHover { isHovering = $0 }
@@ -396,9 +401,9 @@ struct SplitTabPair<First: View, Second: View>: View {
             second
         }
         .padding(.horizontal, TabChipMetrics.sidePadding - 4)
-        // As far past the second title as it starts before the first
-        // icon: the second tab keeps room for a close button too.
-        .overlay(alignment: .bottom) { TabUnderline(isOpen: isOpen, trailingInset: TabUnderline.inset + 20) }
+        // To the end of the second tab's close button, as on a tab by
+        // itself: both halves of the open pair show theirs.
+        .overlay(alignment: .bottom) { TabUnderline(isOpen: isOpen, trailingInset: TabUnderline.inset + 4) }
         .fixedSize()
         .animation(Theme.Motion.hover, value: isHovering)
     }
@@ -522,8 +527,9 @@ enum TabStripPreview {
     }
 
     private static func chip(_ symbol: String, _ tint: Color, _ title: String, open: Bool = false,
-                             activity: TabActivity = .idle, preview: Bool = false, embedded: Bool = false) -> some View {
-        TabChip(symbol: symbol, tint: tint, title: title, isSelected: open, showsClose: false, activity: activity,
+                             activity: TabActivity = .idle, preview: Bool = false, embedded: Bool = false,
+                             showsClose: Bool = false) -> some View {
+        TabChip(symbol: symbol, tint: tint, title: title, isSelected: open, showsClose: showsClose, activity: activity,
                 isPreview: preview, embedded: embedded, select: {}, close: {}) { EmptyView() }
     }
 
