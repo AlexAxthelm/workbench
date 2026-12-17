@@ -140,6 +140,95 @@ struct AutomationsTests {
         #expect(Automations(file: file).runs.isEmpty)
         try? FileManager.default.removeItem(at: file)
     }
+
+    // MARK: The safety rules
+
+    @Test func skipsARunWhileTheLastIsStillGoing() async {
+        let (automations, started, sights) = automations()
+        let sweep = hourly()
+        automations.add(sweep, now: created)
+        await automations.tick(now: created.addingTimeInterval(3600))
+        // Still working an hour on.
+        await automations.tick(now: created.addingTimeInterval(2 * 3600))
+        #expect(started() == ["Sweep"])
+        #expect(automations.runs.first?.state == .skipped)
+        #expect(automations.runs.first?.note == "Its last run was still going.")
+        // Once it stops, the next one starts.
+        sights(.stopped(said: "Done."))
+        await automations.tick(now: created.addingTimeInterval(3 * 3600))
+        #expect(started() == ["Sweep", "Sweep"])
+    }
+
+    @Test func skipsARunWhenThePlanIsNearlySpent() async {
+        let (automations, started, _) = automations()
+        var used = 85.0
+        automations.percentUsed = { _ in used }
+        automations.add(hourly(), now: created)
+        await automations.tick(now: created.addingTimeInterval(3600))
+        #expect(started().isEmpty)
+        #expect(automations.runs.first?.state == .skipped)
+        used = 20
+        await automations.tick(now: created.addingTimeInterval(2 * 3600))
+        #expect(started() == ["Sweep"])
+    }
+
+    @Test func runNowIgnoresTheRules() async {
+        let (automations, started, _) = automations()
+        automations.percentUsed = { _ in 99 }
+        let sweep = hourly()
+        automations.add(sweep, now: created)
+        await automations.runNow(sweep.id, now: created.addingTimeInterval(60))
+        #expect(started() == ["Sweep"])
+    }
+
+    @Test func pausesItselfAfterThreeFailuresAndSaysWhy() async {
+        let automations = Automations(file: file)
+        struct Broken: LocalizedError { var errorDescription: String? { "No such project." } }
+        automations.start = { _, _ in throw Broken() }
+        var told: [String] = []
+        automations.announce = { title, _ in told.append(title) }
+        let sweep = hourly()
+        automations.add(sweep, now: created)
+        for hour in 1...2 { await automations.tick(now: created.addingTimeInterval(Double(hour) * 3600)) }
+        #expect(automations.automation(sweep.id)?.isPaused == false)
+        await automations.tick(now: created.addingTimeInterval(3 * 3600))
+        #expect(automations.automation(sweep.id)?.isPaused == true)
+        #expect(automations.automation(sweep.id)?.pausedReason == "Paused after failing 3 times in a row.")
+        #expect(told == ["“Sweep” didn't start", "“Sweep” didn't start", "“Sweep” is paused"])
+        // Turning it back on clears the reason.
+        automations.setPaused(false, id: sweep.id, now: created.addingTimeInterval(4 * 3600))
+        #expect(automations.automation(sweep.id)?.pausedReason == nil)
+    }
+
+    @Test func clearsAwayTheLastRunWhenItLeftNothingBehind() async {
+        let (automations, _, sights) = automations()
+        var tidied: [UUID] = []
+        var leftNothing = false
+        automations.tidy = { run in
+            tidied.append(run.id)
+            return leftNothing
+        }
+        let sweep = hourly()
+        automations.add(sweep, now: created)
+        await automations.tick(now: created.addingTimeInterval(3600))
+        sights(.stopped(said: "Nothing to do."))
+        await automations.tick(now: created.addingTimeInterval(3660))
+        let first = automations.runs[0]
+        #expect(tidied.isEmpty)
+        // The next run asks, and the first keeps its place when it has work in it.
+        await automations.tick(now: created.addingTimeInterval(2 * 3600))
+        #expect(tidied == [first.id])
+        #expect(automations.runs.first { $0.id == first.id }?.projectID != nil)
+        sights(.stopped(said: "Nothing to do."))
+        await automations.tick(now: created.addingTimeInterval(2 * 3600 + 60))
+        let second = automations.runs[0]
+        leftNothing = true
+        await automations.tick(now: created.addingTimeInterval(3 * 3600))
+        #expect(tidied.last == second.id)
+        let cleared = automations.runs.first { $0.id == second.id }
+        #expect(cleared?.projectID == nil)
+        #expect(cleared?.note == "Nothing to do.")
+    }
 }
 
 /// The New Automation sheet: what's picked becomes a schedule, and an

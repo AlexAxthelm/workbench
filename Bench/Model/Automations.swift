@@ -44,6 +44,15 @@ final class Automations {
     @ObservationIgnored var start: ((Automation, _ due: Date) async throws -> Started)?
     /// How a run's agent stands now.
     @ObservationIgnored var look: ((AutomationRun) -> AutomationSight)?
+    /// How much of the plan a run of this automation would draw on is
+    /// used, 0 to 100, or nil when there's no plan to speak of.
+    @ObservationIgnored var percentUsed: ((Automation) -> Double?)?
+    /// Tells you something went wrong while you weren't looking: a title
+    /// and a line under it.
+    @ObservationIgnored var announce: ((String, String) -> Void)?
+    /// Removes a finished run's worktree when it holds nothing: no
+    /// changes, and no commits of its own. Says whether it did.
+    @ObservationIgnored var tidy: ((AutomationRun) async -> Bool)?
 
     /// How long a run may sit without its agent taking the prompt before
     /// it's given up on: the agent's program is missing, or never started.
@@ -115,6 +124,7 @@ final class Automations {
     func setPaused(_ paused: Bool, id: UUID, now: Date = .now) {
         guard let index = all.firstIndex(where: { $0.id == id }), all[index].isPaused != paused else { return }
         all[index].isPaused = paused
+        all[index].pausedReason = nil
         if !paused { all[index].lastHandled = now }
         write()
     }
@@ -139,7 +149,14 @@ final class Automations {
             guard let due = automation.due(at: now) else { continue }
             if let index = all.firstIndex(where: { $0.id == automation.id }) { all[index].lastHandled = now }
             write()
-            await begin(automation, due: due, now: now)
+            let running = runs.contains { $0.automationID == automation.id && $0.state == .running }
+            switch automation.decide(due: due, now: now, isRunning: running, percentUsed: percentUsed?(automation)) {
+            case .run:
+                await begin(automation, due: due, now: now)
+            case .skip(let why):
+                // Skipped at the time it was looked at, which is when you'd have seen it run.
+                record(AutomationRun(automationID: automation.id, due: due, started: now, state: .skipped, note: why, ended: now))
+            }
         }
     }
 
@@ -153,6 +170,14 @@ final class Automations {
 
     @discardableResult
     private func begin(_ automation: Automation, due: Date, now: Date) async -> AutomationRun {
+        // The run before this one, if it left nothing behind, makes way.
+        if let last = runs.first(where: { $0.automationID == automation.id && $0.state != .skipped }),
+           last.state == .finished, last.branch != nil, last.projectID != nil, await tidy?(last) == true {
+            var cleared = last
+            cleared.projectID = nil
+            cleared.tabID = nil
+            record(cleared)
+        }
         var run = AutomationRun(automationID: automation.id, due: due, started: now)
         record(run)
         do {
@@ -167,7 +192,26 @@ final class Automations {
             run.ended = now
         }
         record(run)
+        if run.state == .failed { pauseIfItKeepsFailing(automation.id) }
         return run
+    }
+
+    /// Pauses an automation whose last few runs all failed to start, so
+    /// it doesn't go on failing every time unseen.
+    private func pauseIfItKeepsFailing(_ id: UUID) {
+        guard let index = all.firstIndex(where: { $0.id == id }) else { return }
+        let name = all[index].name
+        let why = lastRun(of: id)?.note ?? ""
+        let recent = runs(of: id).filter { $0.state != .skipped }.prefix(Automation.failuresBeforePausing)
+        guard recent.count == Automation.failuresBeforePausing, recent.allSatisfy({ $0.state == .failed }),
+              !all[index].isPaused else {
+            announce?("“\(name)” didn't start", why)
+            return
+        }
+        all[index].isPaused = true
+        all[index].pausedReason = "Paused after failing \(Automation.failuresBeforePausing) times in a row."
+        write()
+        announce?("“\(name)” is paused", "It failed \(Automation.failuresBeforePausing) times in a row. \(why)")
     }
 
     /// Adds a run, or replaces the one with its id.
@@ -209,6 +253,7 @@ final class Automations {
                 changed.ended = now
             }
             if changed != run { record(changed) }
+            if changed.state == .failed { pauseIfItKeepsFailing(run.automationID) }
         }
     }
 
@@ -286,6 +331,25 @@ enum AutomationRunner {
             if let now = store.project(project.id) { _ = terminals.session(for: tab, in: now) }
             return Automations.Started(projectID: project.id, tabID: tab.id, branch: nil)
         }
+    }
+
+    /// Removes a finished run's worktree when nothing would be lost: its
+    /// agent has stopped, you aren't looking at it, and it has no changes
+    /// and no commits of its own. A pushed branch with commits stays: it
+    /// may have a pull request open.
+    static func tidy(_ run: AutomationRun, store: AppStore, terminals: TerminalManager, snapshots: CompanionSnapshots) async -> Bool {
+        guard let projectID = run.projectID, let project = store.project(projectID), project.isWorktree,
+              let branch = project.branch, store.selectedProjectID != projectID else { return false }
+        let busy = project.tabs.contains { tab in
+            guard tab.kind == .agent, let live = CompanionSnapshots.session(for: tab, terminals: terminals) else { return false }
+            return [.working, .remoteWorking, .waiting].contains(live.activity)
+        }
+        guard !busy, await !Worktrees.hasUncommittedChanges(project.url),
+              let own = await GitClient(root: project.url).optionalString(
+                  ["rev-list", "--count", "HEAD", "--not", "--exclude=refs/heads/\(branch)", "--branches",
+                   "--exclude=refs/remotes/*/\(branch)", "--remotes"]),
+              Int(own) == 0 else { return false }
+        return (try? await snapshots.removeAgent(projectID: projectID)) == true
     }
 
     static func sight(of run: AutomationRun, store: AppStore, terminals: TerminalManager) -> AutomationSight {

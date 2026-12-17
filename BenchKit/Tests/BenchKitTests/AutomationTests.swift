@@ -101,4 +101,57 @@ struct AutomationTests {
         #expect(AutomationRun(automationID: UUID(), due: due, started: due.addingTimeInterval(40)).lateBy == nil)
         #expect(AutomationRun(automationID: UUID(), due: due, started: due.addingTimeInterval(4320)).lateBy == TimeInterval(4320))
     }
+
+    // MARK: Whether a due run should start
+
+    private var nightly: Automation {
+        Automation(name: "Sweep", prompt: "Sweep up", projectID: UUID(), schedule: AutomationSchedule(every: .day, hour: 2))
+    }
+
+    @Test func aRunOnTimeStarts() {
+        let due = date(2026, 12, 17, 2)
+        #expect(nightly.decide(due: due, now: due.addingTimeInterval(20), isRunning: false, percentUsed: 40) == .run)
+        #expect(nightly.decide(due: due, now: due.addingTimeInterval(20), isRunning: false, percentUsed: nil) == .run)
+    }
+
+    @Test func aMissedTimeRunsOnWakingUnlessItIsTooLateOrToldToSkip() {
+        let due = date(2026, 12, 17, 2)
+        // Woke at 7: five hours late still runs.
+        #expect(nightly.decide(due: due, now: date(2026, 12, 17, 7), isRunning: false, percentUsed: nil) == .run)
+        // Woke at 9: the next run is nearer than the one it missed.
+        guard case .skip(let why) = nightly.decide(due: due, now: date(2026, 12, 17, 9), isRunning: false, percentUsed: nil) else {
+            Issue.record("A run 7 hours late should be skipped")
+            return
+        }
+        #expect(why.contains("7h"))
+        var strict = nightly
+        strict.catchesUp = false
+        #expect(strict.decide(due: due, now: date(2026, 12, 17, 2, 4), isRunning: false, percentUsed: nil) == .run)
+        #expect(strict.decide(due: due, now: date(2026, 12, 17, 2, 30), isRunning: false, percentUsed: nil) != .run)
+    }
+
+    @Test func aRunWaitsItsTurnAndLeavesTheLastOfThePlanAlone() {
+        let due = date(2026, 12, 17, 2)
+        let now = due.addingTimeInterval(20)
+        #expect(nightly.decide(due: due, now: now, isRunning: true, percentUsed: nil) == .skip("Its last run was still going."))
+        #expect(nightly.decide(due: due, now: now, isRunning: false, percentUsed: 79.4) == .run)
+        #expect(nightly.decide(due: due, now: now, isRunning: false, percentUsed: 91.6)
+            == .skip("92% of your plan was used, and it stops at 80%."))
+        var greedy = nightly
+        greedy.usageLimit = nil
+        #expect(greedy.decide(due: due, now: now, isRunning: false, percentUsed: 99) == .run)
+    }
+
+    @Test func anOlderFileGetsTheUsualRulesAndNoLimitStaysNoLimit() throws {
+        let old = #"{"id":"4E0B1A50-6E57-4C1E-9D0A-2B0C6C1F3A11","name":"Sweep","prompt":"Sweep up","projectID":"8A6F0C2D-93B1-4E0E-8C35-0D7A6B7E4C22","schedule":{"every":{"day":{}},"hour":2,"minute":0},"place":"folder","isPaused":false,"created":0,"lastHandled":0}"#
+        let read = try JSONDecoder().decode(Automation.self, from: Data(old.utf8))
+        #expect(read.catchesUp)
+        #expect(read.usageLimit == Automation.standardUsageLimit)
+        var greedy = read
+        greedy.usageLimit = nil
+        greedy.pausedReason = "Paused after failing 3 times in a row."
+        let back = try JSONDecoder().decode(Automation.self, from: JSONEncoder().encode(greedy))
+        #expect(back.usageLimit == nil)
+        #expect(back == greedy)
+    }
 }

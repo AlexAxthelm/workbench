@@ -892,8 +892,19 @@ final class BenchCommandRunner {
         guard !automations.all.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
             throw Self.fail("There's already an automation called “\(name)”. Give this one another --name, or remove that one first.")
         }
+        var usageLimit: Int? = Automation.standardUsageLimit
+        if let given = call.arguments.values["usage-limit"]?.lowercased().replacingOccurrences(of: "%", with: "") {
+            if ["none", "off", "never"].contains(given) {
+                usageLimit = nil
+            } else if let percent = Int(given), (1...100).contains(percent) {
+                usageLimit = percent
+            } else {
+                throw call.usage("--usage-limit takes a percentage from 1 to 100, or none.")
+            }
+        }
         let automation = Automation(name: name, prompt: prompt, projectID: project.id, agent: agent?.id, schedule: schedule,
-                                    place: call.arguments.has("in-folder") ? .folder : .branch)
+                                    place: call.arguments.has("in-folder") ? .folder : .branch,
+                                    catchesUp: !call.arguments.has("skip-missed"), usageLimit: usageLimit)
         automations.add(automation)
         let next = automations.automation(automation.id)?.nextRun().map { " First run: \(Automations.when($0))." } ?? ""
         let place = automation.place == .folder ? "in a new tab in \(project.name)'s folder" : "on a new branch of \(project.name)"
@@ -920,6 +931,7 @@ final class BenchCommandRunner {
                                         "runsIn": automation.place == .folder ? "the project folder" : "a new branch",
                                         "paused": automation.isPaused]
             if let agent = automation.agent { entry["agent"] = agent.rawValue }
+            if let reason = automation.pausedReason { entry["pausedBecause"] = reason }
             if let next = automation.nextRun() { entry["next"] = Self.stamp(next) }
             if let run = automations.lastRun(of: automation.id) {
                 var last: [String: Any] = ["state": run.needsYou ? "waiting for the user" : run.state.rawValue, "started": Self.stamp(run.started) ?? ""]
@@ -935,7 +947,7 @@ final class BenchCommandRunner {
         return entries.map { entry in
             var lines = ["\(entry["name"] ?? ""): \(entry["schedule"] ?? "") in \(entry["project"] ?? ""), in \(entry["runsIn"] ?? "")"]
             if entry["paused"] as? Bool == true {
-                lines.append("  Paused.")
+                lines.append("  " + (entry["pausedBecause"] as? String ?? "Paused."))
             } else if let next = (entry["next"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) {
                 lines.append("  Next: \(Automations.when(next)).")
             }

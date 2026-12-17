@@ -180,6 +180,15 @@ public struct Automation: Codable, Equatable, Identifiable, Sendable {
     public var schedule: AutomationSchedule
     public var place: Place
     public var isPaused: Bool
+    /// Why Workbench paused it by itself, like failing three times running.
+    /// Nil when you paused it, or it isn't paused.
+    public var pausedReason: String?
+    /// Whether a time the Mac slept through still runs when it wakes. Off,
+    /// a missed time is skipped.
+    public var catchesUp: Bool
+    /// A scheduled run is skipped while this much of the plan is used, 0
+    /// to 100. Nil runs whatever the plan has left.
+    public var usageLimit: Int?
     public var created: Date
     /// When its schedule was last acted on. The next run is the first
     /// time due after this, so a time missed while the Mac slept is still
@@ -187,7 +196,8 @@ public struct Automation: Codable, Equatable, Identifiable, Sendable {
     public var lastHandled: Date
 
     public init(id: UUID = UUID(), name: String, prompt: String, projectID: UUID, agent: AgentID? = nil,
-                schedule: AutomationSchedule, place: Place = .branch, isPaused: Bool = false, created: Date = .now) {
+                schedule: AutomationSchedule, place: Place = .branch, isPaused: Bool = false, catchesUp: Bool = true,
+                usageLimit: Int? = Automation.standardUsageLimit, created: Date = .now) {
         self.id = id
         self.name = name
         self.prompt = prompt
@@ -196,8 +206,86 @@ public struct Automation: Codable, Equatable, Identifiable, Sendable {
         self.schedule = schedule
         self.place = place
         self.isPaused = isPaused
+        self.catchesUp = catchesUp
+        self.usageLimit = usageLimit
         self.created = created
         self.lastHandled = created
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        prompt = try c.decode(String.self, forKey: .prompt)
+        projectID = try c.decode(UUID.self, forKey: .projectID)
+        agent = try c.decodeIfPresent(AgentID.self, forKey: .agent)
+        schedule = try c.decode(AutomationSchedule.self, forKey: .schedule)
+        place = try c.decodeIfPresent(Place.self, forKey: .place) ?? .branch
+        isPaused = try c.decodeIfPresent(Bool.self, forKey: .isPaused) ?? false
+        pausedReason = try c.decodeIfPresent(String.self, forKey: .pausedReason)
+        catchesUp = try c.decodeIfPresent(Bool.self, forKey: .catchesUp) ?? true
+        // No key at all is a file from before limits; a null is "no limit".
+        usageLimit = c.contains(.usageLimit) ? try c.decodeIfPresent(Int.self, forKey: .usageLimit) : Automation.standardUsageLimit
+        created = try c.decode(Date.self, forKey: .created)
+        lastHandled = try c.decodeIfPresent(Date.self, forKey: .lastHandled) ?? created
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(prompt, forKey: .prompt)
+        try c.encode(projectID, forKey: .projectID)
+        try c.encodeIfPresent(agent, forKey: .agent)
+        try c.encode(schedule, forKey: .schedule)
+        try c.encode(place, forKey: .place)
+        try c.encode(isPaused, forKey: .isPaused)
+        try c.encodeIfPresent(pausedReason, forKey: .pausedReason)
+        try c.encode(catchesUp, forKey: .catchesUp)
+        // Written even when nil, so "no limit" isn't read back as the usual one.
+        try c.encode(usageLimit, forKey: .usageLimit)
+        try c.encode(created, forKey: .created)
+        try c.encode(lastHandled, forKey: .lastHandled)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, prompt, projectID, agent, schedule, place, isPaused, pausedReason, catchesUp, usageLimit, created, lastHandled
+    }
+
+    // MARK: Whether a due run should start
+
+    /// How much of the plan a new automation leaves alone.
+    public static let standardUsageLimit = 80
+    /// A run this late or later isn't worth starting: the next one is
+    /// nearer than the one it missed.
+    public static let lateAllowance: TimeInterval = 6 * 3600
+    /// How late a run can start and still count as on time.
+    public static let onTime: TimeInterval = 300
+    /// This many runs in a row that couldn't start, and it pauses itself.
+    public static let failuresBeforePausing = 3
+
+    public enum Decision: Equatable, Sendable {
+        case run
+        /// Not this time, and why.
+        case skip(String)
+    }
+
+    /// Whether the run due at `due` should start now. `isRunning` is
+    /// whether its last run is still going, and `percentUsed` how much of
+    /// the plan is spent, when that's known.
+    public func decide(due: Date, now: Date, isRunning: Bool, percentUsed: Double?) -> Decision {
+        let late = now.timeIntervalSince(due)
+        if late > Self.onTime {
+            if !catchesUp { return .skip("This Mac was asleep, or Workbench was closed, at its time.") }
+            if late > Self.lateAllowance {
+                return .skip("It was \(PlanLimit.shortDuration(late)) past its time when this Mac woke, so it's waiting for the next one.")
+            }
+        }
+        if isRunning { return .skip("Its last run was still going.") }
+        if let usageLimit, let percentUsed, percentUsed >= Double(usageLimit) {
+            return .skip("\(Int(percentUsed.rounded()))% of your plan was used, and it stops at \(usageLimit)%.")
+        }
+        return .run
     }
 
     /// When it next runs, or nil while it's paused.

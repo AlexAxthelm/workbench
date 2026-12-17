@@ -315,6 +315,21 @@ struct BenchApp: App {
             guard let store, let terminals else { return .working }
             return AutomationRunner.sight(of: run, store: store, terminals: terminals)
         }
+        automations.percentUsed = { [weak store] automation in
+            // Only Claude's plan is known well enough to hold a run back.
+            guard let store, (automation.agent ?? Agents.standard.id) == .claude else { return nil }
+            let usage = ClaudeAccounts.shared.monitor(for: store.claudeAccountID(for: automation.projectID)).usage
+            let now = Date()
+            return usage?.limits.filter { !$0.isPerModel && $0.dollars == nil && $0.resetsAt.map { $0 > now } != false }.map(\.percent).max()
+        }
+        automations.tidy = { [weak store, weak terminals] run in
+            guard let store, let terminals else { return false }
+            return await AutomationRunner.tidy(run, store: store, terminals: terminals, snapshots: snapshots)
+        }
+        automations.announce = { [weak store, weak terminals, weak companion] title, message in
+            guard let store, let terminals, let companion, let message = NotifyRequest.trimmed(message) else { return }
+            _ = Self.notify(NotifyRequest(title: title, message: message), store: store, terminals: terminals, companion: companion)
+        }
         automations.begin()
         _automations = State(initialValue: automations)
         runner.automations = automations

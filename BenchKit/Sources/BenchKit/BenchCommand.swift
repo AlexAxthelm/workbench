@@ -128,7 +128,7 @@ public struct BenchCommand: Equatable, Sendable {
                      notes: ["Session ids come from `bench sessions`."],
                      valueOptions: ["project"]),
 
-        BenchCommand("schedule", "--every <when> [--at <time>] [--name <name>] [--in-folder] [--with <agent>] <prompt>  |  list | run <name> | pause <name> | resume <name> | remove <name>",
+        BenchCommand("schedule", "--every <when> [--at <time>] [--name <name>] [--in-folder] [--skip-missed] [--usage-limit <percent>] [--with <agent>] <prompt>  |  list | run <name> | pause <name> | resume <name> | remove <name>",
                      summary: "Automations: have Workbench send a prompt to a new agent on a schedule, and see how the runs went.",
                      when: "the user asks for something to be done regularly, like every morning or every Monday, or asks about their automations",
                      notes: ["Make one only when the user asks for it. It keeps starting agents until it's paused or removed.",
@@ -138,14 +138,16 @@ public struct BenchCommand: Equatable, Sendable {
                              "The agent knows nothing of this conversation, so the prompt has to carry everything it needs each time.",
                              "With no prompt argument the prompt is read from standard input.",
                              "`--name` is what it's called in the list and in the other forms of this command. Without one it's named from the prompt.",
-                             "Nothing wakes a sleeping Mac. A time missed while it slept, or while Workbench was closed, runs once when it's back.",
+                             "Nothing wakes a sleeping Mac. A time missed while it slept, or while Workbench was closed, runs once when it's back, unless that's more than 6 hours late. `--skip-missed` skips a missed time altogether.",
+                             "A scheduled run is skipped while its last run is still going, and while 80% of the Claude plan's 5-hour or weekly limit is used. `--usage-limit` sets another percentage, or `none`.",
+                             "An automation that can't start 3 times in a row pauses itself.",
                              "`list` shows each automation with its next time and its last run. `run` starts one now and leaves its schedule alone."],
                      examples: ["bench schedule --every weekday --at 7:00 --name \"Morning summary\" --in-folder \"Summarize the open pull requests and what needs me.\"",
                                 "bench schedule --every monday --at 3:00 \"Update the dependencies, run the tests, and open a pull request if they pass.\"",
                                 "bench schedule list",
                                 "bench schedule run \"Morning summary\"",
                                 "bench schedule pause \"Morning summary\""],
-                     valueOptions: ["every", "at", "name", "with", "project"], flags: ["in-folder", "json"]),
+                     valueOptions: ["every", "at", "name", "with", "usage-limit", "project"], flags: ["in-folder", "skip-missed", "json"]),
 
         // Showing things
         BenchCommand("open", "<file> | <url> | --diff [<file>] | --review [<commit>]",

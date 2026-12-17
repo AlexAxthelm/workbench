@@ -113,8 +113,20 @@ bench schedule --every monday --at 3:00 "Update the dependencies, run the tests,
 
 They live on the Automations page, under the Overview in the sidebar: make
 one with **New Automation**, pause it with its switch, and click it to see how
-each run went. Or just ask Claude to "do this every Monday morning". Workbench doesn't wake
-a sleeping Mac, so a time missed while it slept runs once when it wakes.
+each run went. Or just ask Claude to "do this every Monday morning".
+
+A few rules keep them from surprising you:
+
+- Workbench doesn't wake a sleeping Mac. A time missed while it slept runs
+  once when it wakes, unless that's more than 6 hours late, and you can have
+  an automation skip missed times altogether.
+- A run is skipped while the one before it is still going.
+- A run is skipped while 80% of your Claude plan's 5-hour or weekly limit is
+  used, so an automation never spends the last of it. You can change the
+  percentage, or turn this off, for each one.
+- An automation that can't start 3 times in a row pauses itself and tells you.
+- A run that changed nothing doesn't pile up: its branch and worktree are
+  removed when the next run starts.
 
 ## Editing files
 

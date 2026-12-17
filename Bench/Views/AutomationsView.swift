@@ -211,9 +211,15 @@ private struct AutomationStatusLine: View {
                         .foregroundStyle(AutomationWords.color(of: run))
                         .lineLimit(2)
                 }
-                Text(next)
-                    .font(.ui(size: Theme.TypeScale.meta))
-                    .foregroundStyle(.tertiary)
+                if let reason = automation.pausedReason {
+                    Text(reason + " Turn it back on once it's fixed.")
+                        .font(.ui(size: Theme.TypeScale.meta))
+                        .foregroundStyle(Theme.Status.failed)
+                } else {
+                    Text(next)
+                        .font(.ui(size: Theme.TypeScale.meta))
+                        .foregroundStyle(.tertiary)
+                }
             }
         }
     }
@@ -278,6 +284,8 @@ struct AutomationDraft: Identifiable {
     var hour = 7
     var minute = 0
     var place = Automation.Place.branch
+    var catchesUp = true
+    var usageLimit: Int? = Automation.standardUsageLimit
 
     init(projectID: UUID) {
         self.projectID = projectID
@@ -290,6 +298,8 @@ struct AutomationDraft: Identifiable {
         projectID = automation.projectID
         agent = automation.agent
         place = automation.place
+        catchesUp = automation.catchesUp
+        usageLimit = automation.usageLimit
         hour = automation.schedule.hour
         minute = automation.schedule.minute
         switch automation.schedule.every {
@@ -479,6 +489,25 @@ struct AutomationSheet: View {
                 .choice()
                 Spacer(minLength: 0)
             }
+            Self.hairline.frame(height: 1)
+            row("If missed", symbol: "arrow.clockwise") {
+                Picker("If it misses its time", selection: $draft.catchesUp) {
+                    Text("Run when this Mac wakes").tag(true)
+                    Text("Skip that run").tag(false)
+                }
+                .choice()
+                Spacer(minLength: 0)
+            }
+            Self.hairline.frame(height: 1)
+            row("Plan", symbol: "bolt") {
+                Picker("Plan limit", selection: $draft.usageLimit) {
+                    Text("Run whatever is left").tag(Int?.none)
+                    ForEach([50, 70, 80, 90], id: \.self) { Text("Skip when \($0)% is used").tag(Int?.some($0)) }
+                }
+                .choice()
+                Spacer(minLength: 0)
+            }
+            Self.hairline.frame(height: 1)
             Text(draft.place == .branch
                  ? "Each run gets its own branch and worktree, like any agent, so it can change files and open a pull request."
                  : "Each run is a new tab in the project's own folder. Best for jobs that only read and report.")
@@ -487,7 +516,7 @@ struct AutomationSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 12)
-                .padding(.bottom, 9)
+                .padding(.vertical, 9)
         }
         .font(.ui(size: 12))
         .background(TerminalTheme.shared.sheetField, in: shape)
@@ -535,10 +564,13 @@ struct AutomationSheet: View {
             changed.agent = draft.agent
             changed.schedule = draft.schedule
             changed.place = draft.place
+            changed.catchesUp = draft.catchesUp
+            changed.usageLimit = draft.usageLimit
             automations.update(changed)
         } else {
             automations.add(Automation(name: name, prompt: prompt, projectID: draft.projectID, agent: draft.agent,
-                                       schedule: draft.schedule, place: draft.place))
+                                       schedule: draft.schedule, place: draft.place, catchesUp: draft.catchesUp,
+                                       usageLimit: draft.usageLimit))
         }
         dismiss()
     }
