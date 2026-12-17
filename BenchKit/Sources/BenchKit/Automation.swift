@@ -378,3 +378,31 @@ public struct AutomationRun: Codable, Equatable, Identifiable, Sendable {
         return late >= 300 ? late : nil
     }
 }
+
+/// A Mac's automations as another device sees them: each one, and the
+/// latest runs of each, newest first.
+public struct AutomationList: Codable, Equatable, Sendable {
+    public var automations: [Automation]
+    public var runs: [AutomationRun]
+
+    /// How many runs of each automation go to other devices.
+    public static let runsEach = 10
+
+    public init(automations: [Automation], runs: [AutomationRun]) {
+        self.automations = automations
+        self.runs = runs
+    }
+
+    /// The list with only the latest few runs of each automation, so it
+    /// stays small however long the history is.
+    public static func trimmed(automations: [Automation], runs: [AutomationRun]) -> AutomationList {
+        var kept: [UUID: Int] = [:]
+        let latest = runs.filter { run in
+            kept[run.automationID, default: 0] += 1
+            return kept[run.automationID, default: 0] <= runsEach
+        }
+        return AutomationList(automations: automations, runs: latest)
+    }
+
+    public func runs(of id: UUID) -> [AutomationRun] { runs.filter { $0.automationID == id } }
+}

@@ -242,6 +242,17 @@ struct RemoteProjectList: View {
                 // Not lazy, like this Mac's list (see SidebarView): a lazy
                 // stack lays the window out again on every scroll step.
                 VStack(spacing: 0) {
+                    if client.canAutomate {
+                        // That Mac's automations, where this Mac has its Overview.
+                        let running = (client.automations?.runs ?? []).filter { $0.state == .running }
+                        SidebarPageRow(title: "Automations", symbol: "clock", isSelected: store.showsAutomations,
+                                       waiting: running.filter(\.needsYou).count, working: running.filter { !$0.needsYou }.count,
+                                       help: "Prompts Workbench on \(macs.name(for: host)) sends to an agent on a schedule") {
+                            store.showsAutomations = true
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.bottom, 6)
+                    }
                     if let grouped = snapshot.grouped {
                         customGroups(grouped, client: client, snapshot: snapshot)
                     } else {
@@ -440,7 +451,7 @@ struct RemoteProjectList: View {
 
     /// Whether the open project is this one or one of its worktrees.
     private func isPicked(_ project: CompanionProject, snapshot: ProjectsSnapshot) -> Bool {
-        guard let selected = store.selectedRemote, selected.host == host else { return false }
+        guard !store.showsPage, let selected = store.selectedRemote, selected.host == host else { return false }
         return selected.projectID == project.id || snapshot.worktrees(of: project.id).contains { $0.id == selected.projectID }
     }
 

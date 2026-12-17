@@ -36,9 +36,11 @@ public final class DemoServer {
                         features: [CompanionFeature.results, CompanionFeature.interrupt, CompanionFeature.placement,
                                    CompanionFeature.planUsage, CompanionFeature.artifacts, CompanionFeature.day,
                                    CompanionFeature.slashCommands, CompanionFeature.notificationPrefs,
-                                   CompanionFeature.usage, CompanionFeature.codeReview, CompanionFeature.sideQuestions],
+                                   CompanionFeature.usage, CompanionFeature.codeReview, CompanionFeature.sideQuestions,
+                                   CompanionFeature.automations],
                         appVersion: "0.7.3"))
         sendProjects()
+        output(.automations(automations))
         let now = Date()
         output(.planUsage(PlanUsage(limits: [
             PlanLimit(id: "five_hour", name: "5 hours", shortName: "5h", percent: 34,
@@ -129,11 +131,71 @@ public final class DemoServer {
             place(id) { $0.section = pinned ? .pinned : .active }
         case .setProjectActive(let id, let active):
             place(id) { $0.section = active ? .active : .inactive }
+        case .automations:
+            output(.automations(automations))
+        case .setAutomationPaused(let id, let paused):
+            changeAutomation(id) { $0.isPaused = paused }
+        case .runAutomation(let id):
+            guard let automation = automations.automations.first(where: { $0.id == id }) else { break }
+            let now = Date()
+            automations.runs.insert(AutomationRun(automationID: id, due: now, started: now, projectID: automation.projectID), at: 0)
+            output(.automations(automations))
+        case .saveAutomation(let automation):
+            if automations.automations.contains(where: { $0.id == automation.id }) {
+                changeAutomation(automation.id) { $0 = automation }
+            } else {
+                automations.automations.append(automation)
+                output(.automations(automations))
+            }
+        case .removeAutomation(let id):
+            automations.automations.removeAll { $0.id == id }
+            output(.automations(automations))
         case .hello, .ping, .unwatchChanges, .unwatchFiles, .registerPush, .notificationPrefs, .registerActivity, .registerActivityStart, .registerDashboard, .features, .takeBackQueue, .sendQueueNow, .image, .earlierTranscript, .setBaseRef, .refreshChanges, .closeSession, .removeAgent, .runShortcut, .stopShortcut, .dismissSideQuestion,
              .renameProject, .setProjectIcon, .showHiddenWorktrees, .removeProject, .hideExternalWorktree, .setNotifiesPhone,
              .setClaudeAccount, .setPermissionMode, .writeFile, .browseFolder, .addProject, .tunnel:
             break
         }
+    }
+
+    // MARK: Automations
+
+    private lazy var automations = sampleAutomations()
+
+    private func changeAutomation(_ id: UUID, _ change: (inout Automation) -> Void) {
+        guard let index = automations.automations.firstIndex(where: { $0.id == id }) else { return }
+        change(&automations.automations[index])
+        output(.automations(automations))
+    }
+
+    private func sampleAutomations() -> AutomationList {
+        let now = Date()
+        let calendar = Calendar.current
+        let morning = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: now) ?? now
+        func id(_ n: Int) -> UUID { UUID(uuidString: "D3E00000-0000-4000-8000-0000000001\(String(format: "%02d", n))")! }
+        let created = now.addingTimeInterval(-20 * 86400)
+        let summary = Automation(id: id(1), name: "Morning pull request summary",
+                                 prompt: "Summarize the open pull requests and what needs me.", projectID: recipes,
+                                 schedule: AutomationSchedule(every: .weekday, hour: 7), place: .folder, created: created)
+        let updates = Automation(id: id(2), name: "Update dependencies",
+                                 prompt: "Update the dependencies, run the tests, and open a pull request if they pass.",
+                                 projectID: notes, schedule: AutomationSchedule(every: .week(weekday: 2), hour: 3), created: created)
+        let flaky = Automation(id: id(3), name: "Flaky test hunt",
+                               prompt: "Run the test suite 5 times and report any test that fails only sometimes.",
+                               projectID: website, schedule: AutomationSchedule(every: .week(weekday: 6), hour: 18), place: .folder,
+                               created: created)
+        let lint = Automation(id: id(4), name: "Nightly lint sweep", prompt: "Fix lint warnings and open a pull request.",
+                              projectID: recipes, schedule: AutomationSchedule(every: .day, hour: 2), isPaused: true, created: created)
+        func run(_ automation: Automation, _ due: Date, _ note: String, late: TimeInterval = 12) -> AutomationRun {
+            AutomationRun(automationID: automation.id, due: due, started: due.addingTimeInterval(late), state: .finished,
+                          projectID: automation.projectID, note: note, ended: due.addingTimeInterval(late + 240))
+        }
+        let runs = [
+            run(summary, morning, "3 pull requests need you. #231 has failing checks, #228 is waiting on your review, and #225 is approved and ready to merge."),
+            run(summary, morning.addingTimeInterval(-86400), "Nothing needs you this morning. 2 pull requests are open and both are waiting on checks."),
+            run(updates, morning.addingTimeInterval(-3 * 86400 - 4 * 3600), "Opened #58 with 6 updated packages. All 214 tests pass."),
+            run(flaky, morning.addingTimeInterval(-6 * 86400 + 11 * 3600), "Nothing flaky this week. 5 runs, 5 passes."),
+        ]
+        return AutomationList(automations: [summary, updates, flaky, lint], runs: runs)
     }
 
     // MARK: Behavior

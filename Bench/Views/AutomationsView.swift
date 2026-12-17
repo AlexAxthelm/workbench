@@ -18,31 +18,150 @@ struct AutomationsRow: View {
     }
 }
 
+/// Where the page's automations live: on this Mac, or on a paired Mac
+/// that the sidebar is showing.
+@MainActor
+struct AutomationsSource {
+    struct Choice: Identifiable, Hashable {
+        let id: UUID
+        let name: String
+    }
+
+    /// The paired Mac's name, or nil for this Mac.
+    var macName: String?
+    var all: [Automation] = []
+    var runs: [AutomationRun] = []
+    /// The projects an automation can be for.
+    var projects: [Choice] = []
+    /// The agents to pick from, or empty when there's no choice to make.
+    var agents: [AgentChoice] = []
+    /// What "the one new tabs use" is called there.
+    var standardAgent = "Claude"
+    /// The project a new automation starts in.
+    var home: UUID?
+    /// Something that Mac said went wrong.
+    var problem: String?
+    var projectName: (UUID) -> String? = { _ in nil }
+    var icon: (UUID, CGFloat) -> AnyView? = { _, _ in nil }
+    /// Saves one, and returns what's wrong with it when it's known at once.
+    var save: (Automation) -> String? = { _ in nil }
+    var setPaused: (Bool, UUID) -> Void = { _, _ in }
+    var runNow: (UUID) -> Void = { _ in }
+    var remove: (UUID) -> Void = { _ in }
+    var canOpen: (AutomationRun) -> Bool = { _ in false }
+    var open: (AutomationRun) -> Void = { _ in }
+
+    struct AgentChoice: Identifiable, Hashable {
+        let id: AgentID
+        let name: String
+    }
+
+    func runs(of id: UUID) -> [AutomationRun] { runs.filter { $0.automationID == id } }
+
+    /// This Mac's.
+    static func local(store: AppStore, automations: Automations, icons: ProjectIcons) -> AutomationsSource {
+        var source = AutomationsSource()
+        source.all = automations.all
+        source.runs = automations.runs
+        source.projects = store.projects.filter { !$0.isWorktree }.map { Choice(id: $0.id, name: $0.name) }
+        source.agents = Agents.offered.count > 1 ? Agents.offered.map { AgentChoice(id: $0.id, name: $0.name) } : []
+        source.standardAgent = Agents.standard.name
+        source.home = store.selectedProjectID.map { store.rootID(of: $0) } ?? source.projects.first?.id
+        source.projectName = { store.project($0)?.name }
+        source.icon = { id, size in
+            store.project(id).map { AnyView(ProjectIcon(project: $0, image: icons.image(for: $0), size: size)) }
+        }
+        source.save = { automations.save($0) }
+        source.setPaused = { automations.setPaused($0, id: $1) }
+        source.runNow = { id in Task { await automations.runNow(id) } }
+        source.remove = { automations.remove($0) }
+        source.canOpen = { run in run.projectID.flatMap { store.project($0) } != nil }
+        source.open = { run in
+            guard let projectID = run.projectID, let project = store.project(projectID) else { return }
+            store.selectedProjectID = projectID
+            if let tabID = run.tabID, project.tabs.contains(where: { $0.id == tabID }) { store.selectTab(tabID, in: projectID) }
+        }
+        return source
+    }
+
+    /// A paired Mac's, through its connection.
+    static func remote(host: String, client: CompanionClient, name: String, store: AppStore) -> AutomationsSource {
+        var source = AutomationsSource(macName: name)
+        let list = client.automations
+        let snapshot = client.snapshot
+        source.all = list?.automations ?? []
+        source.runs = list?.runs ?? []
+        source.projects = (snapshot?.topLevel ?? []).map { Choice(id: $0.id, name: $0.name) }
+        source.home = store.selectedRemote.flatMap { selected in
+            snapshot?.projects.first { $0.id == selected.projectID }.map { $0.parentID ?? $0.id }
+        } ?? source.projects.first?.id
+        source.problem = client.lastProblem
+        source.projectName = { id in snapshot?.projects.first { $0.id == id }?.name }
+        source.icon = { id, size in
+            snapshot?.projects.first { $0.id == id }.map {
+                AnyView(CompanionProjectIcon(project: $0, icon: client.icons[$0.parentID ?? $0.id], size: size, outlined: true))
+            }
+        }
+        source.save = { client.saveAutomation($0); return nil }
+        source.setPaused = { client.setAutomationPaused($0, id: $1) }
+        source.runNow = { client.runAutomation($0) }
+        source.remove = { client.removeAutomation($0) }
+        source.canOpen = { run in run.projectID.map { id in snapshot?.projects.contains { $0.id == id } == true } ?? false }
+        source.open = { run in
+            guard let projectID = run.projectID else { return }
+            store.selectedRemote = RemoteSelection(host: host, projectID: projectID)
+        }
+        return source
+    }
+}
+
 /// Your automations: each with its schedule, how its last run went, a
 /// switch to pause it, and its earlier runs underneath when opened.
 struct AutomationsView: View {
     @Environment(AppStore.self) private var store
-    @Environment(Automations.self) private var automations
+    @Environment(Automations.self) private var local
     @Environment(ProjectIcons.self) private var icons
+    @Environment(RemoteMacs.self) private var macs
     @State private var draft: AutomationDraft?
     @State private var opened: Set<UUID> = []
     @State private var removing: Automation?
 
+    /// The paired Mac in the sidebar when it has automations to show,
+    /// else this Mac.
+    private var automations: AutomationsSource {
+        if let host = store.sidebarHost, let client = macs.client(for: host), client.canAutomate {
+            return .remote(host: host, client: client, name: macs.name(for: host), store: store)
+        }
+        return .local(store: store, automations: local, icons: icons)
+    }
+
     var body: some View {
+        let automations = automations
+        return page(automations)
+    }
+
+    private func page(_ automations: AutomationsSource) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                header
+                header(automations)
+                if let problem = automations.problem {
+                    Text(problem)
+                        .font(.ui(size: 12))
+                        .foregroundStyle(Theme.Status.failed)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if automations.all.isEmpty {
                     EmptyState(title: "No Automations Yet",
                                message: "Have an agent do something on a schedule, like summarizing open pull requests every morning or updating dependencies every Monday.",
-                               symbol: "clock", actionTitle: "New Automation") { new() }
+                               symbol: "clock", actionTitle: automations.home == nil ? nil : "New Automation") { new(automations) }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)
                 } else {
                     VStack(spacing: 10) {
-                        ForEach(automations.all) { row($0) }
+                        ForEach(automations.all) { row($0, in: automations) }
                     }
-                    Text("Workbench doesn't wake a sleeping Mac. A time it sleeps through runs once when it wakes.")
+                    Text(automations.macName.map { "Workbench doesn't wake a sleeping Mac. A time \($0) sleeps through runs once when it wakes." }
+                         ?? "Workbench doesn't wake a sleeping Mac. A time it sleeps through runs once when it wakes.")
                         .font(.ui(size: Theme.TypeScale.meta))
                         .foregroundStyle(.tertiary)
                 }
@@ -55,12 +174,12 @@ struct AutomationsView: View {
         }
         .background(TerminalTheme.shared.canvas)
         .navigationTitle("Automations")
-        .sheet(item: $draft) { AutomationSheet(draft: $0) }
+        .sheet(item: $draft) { AutomationSheet(draft: $0, source: automations) }
         #if DEBUG
         // BENCH_NEW_AUTOMATION=1 opens the New Automation sheet with the
         // page, for checking its layout.
         .onAppear {
-            if ProcessInfo.processInfo.environment["BENCH_NEW_AUTOMATION"] != nil { new() }
+            if ProcessInfo.processInfo.environment["BENCH_NEW_AUTOMATION"] != nil { new(automations) }
         }
         #endif
         .confirmationDialog("Delete “\(removing?.name ?? "")”?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
@@ -73,52 +192,51 @@ struct AutomationsView: View {
         }
     }
 
-    private var header: some View {
+    private func header(_ automations: AutomationsSource) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Automations")
                     .font(.ui(size: Theme.TypeScale.page, weight: .semibold))
-                Text("Prompts Workbench sends to a new agent on a schedule.")
+                Text(automations.macName.map { "Prompts Workbench on \($0) sends to a new agent on a schedule." }
+                     ?? "Prompts Workbench sends to a new agent on a schedule.")
                     .font(.ui(size: Theme.TypeScale.ui))
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
-            if !automations.all.isEmpty {
-                Button("New Automation") { new() }
+            if !automations.all.isEmpty, automations.home != nil {
+                Button("New Automation") { new(automations) }
                     .buttonStyle(.prominent)
             }
         }
     }
 
-    private func new() {
+    private func new(_ automations: AutomationsSource) {
         // In the project you were last in, when it can have automations.
-        let home = store.selectedProjectID.map { store.rootID(of: $0) } ?? store.projects.first { !$0.isWorktree }?.id
-        guard let home else { return }
+        guard let home = automations.home else { return }
         draft = AutomationDraft(projectID: home)
     }
 
     // MARK: A row
 
-    private func row(_ automation: Automation) -> some View {
-        let project = store.project(automation.projectID)
+    private func row(_ automation: Automation, in automations: AutomationsSource) -> some View {
+        let projectName = automations.projectName(automation.projectID)
         let runs = automations.runs(of: automation.id)
         let isOpen = opened.contains(automation.id)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
-                if let project {
-                    ProjectIcon(project: project, image: icons.image(for: project), size: 30)
-                        .accessibilityHidden(true)
+                if let icon = automations.icon(automation.projectID, 30) {
+                    icon.accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     (Text(automation.name).font(.ui(size: 13, weight: .semibold))
-                        + Text("  \(project?.name ?? "Project removed") · \(automation.schedule.summary())")
+                        + Text("  \(projectName ?? "Project removed") · \(automation.schedule.summary())")
                         .font(.ui(size: 12)).foregroundStyle(.secondary))
                         .lineLimit(2)
                     AutomationStatusLine(automation: automation, run: runs.first)
                 }
                 Spacer(minLength: 8)
                 Menu {
-                    Button("Run Now") { Task { await automations.runNow(automation.id) } }
+                    Button("Run Now") { automations.runNow(automation.id) }
                     Button("Edit…") { draft = AutomationDraft(automation) }
                     Divider()
                     Button("Delete…", role: .destructive) { removing = automation }
@@ -135,7 +253,7 @@ struct AutomationsView: View {
                 .fixedSize()
                 .accessibilityLabel("More for \(automation.name)")
                 Toggle("On", isOn: Binding(get: { !automation.isPaused },
-                                           set: { automations.setPaused(!$0, id: automation.id) }))
+                                           set: { automations.setPaused(!$0, automation.id) }))
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .labelsHidden()
@@ -152,7 +270,7 @@ struct AutomationsView: View {
             if isOpen {
                 Theme.Fill.hairline.frame(height: 1)
                 VStack(spacing: 0) {
-                    ForEach(runs.prefix(10)) { runRow($0) }
+                    ForEach(runs.prefix(10)) { runRow($0, in: automations) }
                 }
                 .padding(.vertical, 4)
                 .transition(.opacity)
@@ -163,9 +281,8 @@ struct AutomationsView: View {
     }
 
     /// One earlier run: when, how it went, and a way to its session.
-    private func runRow(_ run: AutomationRun) -> some View {
-        let reachable = run.projectID.flatMap { store.project($0) } != nil
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+    private func runRow(_ run: AutomationRun, in automations: AutomationsSource) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(Automations.when(run.started).capitalizedFirst)
                 .font(.ui(size: 12).monospacedDigit())
                 .foregroundStyle(.secondary)
@@ -175,8 +292,8 @@ struct AutomationsView: View {
                 .foregroundStyle(AutomationWords.color(of: run))
                 .lineLimit(3)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if reachable {
-                Button("Open") { open(run) }
+            if automations.canOpen(run) {
+                Button("Open") { automations.open(run) }
                     .buttonStyle(.secondary)
                     .controlSize(.small)
                     .help("Go to this run's session")
@@ -184,14 +301,6 @@ struct AutomationsView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
-    }
-
-    private func open(_ run: AutomationRun) {
-        guard let projectID = run.projectID, store.project(projectID) != nil else { return }
-        store.selectedProjectID = projectID
-        if let tabID = run.tabID, store.project(projectID)?.tabs.contains(where: { $0.id == tabID }) == true {
-            store.selectTab(tabID, in: projectID)
-        }
     }
 }
 
@@ -333,25 +442,24 @@ struct AutomationDraft: Identifiable {
 
 /// Makes an automation or changes one: what to say, where, and when.
 struct AutomationSheet: View {
-    @Environment(AppStore.self) private var store
-    @Environment(Automations.self) private var automations
     @Environment(\.dismiss) private var dismiss
     @State var draft: AutomationDraft
+    /// Where it's saved: this Mac, or a paired one.
+    let source: AutomationsSource
     @State private var error: String?
     @FocusState private var promptFocused: Bool
 
     private static let hairline = Color.primary.opacity(0.09)
 
     private var agentName: String {
-        draft.agent.flatMap { Agents.provider($0)?.name } ?? Agents.standard.name
+        draft.agent.flatMap { id in source.agents.first { $0.id == id }?.name } ?? source.standardAgent
     }
-
-    private var projects: [Project] { store.projects.filter { !$0.isWorktree } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             SheetHeader(title: draft.editing == nil ? "New Automation" : "Edit Automation",
-                        detail: "Workbench sends this to a new agent each time. It starts fresh, so say everything it needs to know.")
+                        detail: source.macName.map { "Workbench on \($0) sends this to a new agent each time. It starts fresh, so say everything it needs to know." }
+                            ?? "Workbench sends this to a new agent each time. It starts fresh, so say everything it needs to know.")
             prompt
             details
             if let error {
@@ -429,17 +537,17 @@ struct AutomationSheet: View {
             Self.hairline.frame(height: 1)
             row("Project", symbol: "folder") {
                 Picker("Project", selection: $draft.projectID) {
-                    ForEach(projects) { Text($0.name).tag($0.id) }
+                    ForEach(source.projects) { Text($0.name).tag($0.id) }
                 }
                 .choice()
                 Spacer(minLength: 0)
             }
-            if Agents.offered.count > 1 {
+            if !source.agents.isEmpty {
                 Self.hairline.frame(height: 1)
                 row("Agent", symbol: "sparkles") {
                     Picker("Agent", selection: $draft.agent) {
-                        Text("The one new tabs use (\(Agents.standard.name))").tag(AgentID?.none)
-                        ForEach(Agents.offered, id: \.id) { Text($0.name).tag(AgentID?.some($0.id)) }
+                        Text("The one new tabs use (\(source.standardAgent))").tag(AgentID?.none)
+                        ForEach(source.agents) { Text($0.name).tag(AgentID?.some($0.id)) }
                     }
                     .choice()
                     Spacer(minLength: 0)
@@ -492,7 +600,7 @@ struct AutomationSheet: View {
             Self.hairline.frame(height: 1)
             row("If missed", symbol: "arrow.clockwise") {
                 Picker("If it misses its time", selection: $draft.catchesUp) {
-                    Text("Run when this Mac wakes").tag(true)
+                    Text(source.macName.map { "Run when \($0) wakes" } ?? "Run when this Mac wakes").tag(true)
                     Text("Skip that run").tag(false)
                 }
                 .choice()
@@ -551,26 +659,18 @@ struct AutomationSheet: View {
     }
 
     private func save() {
-        let name = draft.resolvedName
-        if automations.all.contains(where: { $0.id != draft.editing?.id && $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
-            error = "There's already an automation called “\(name)”. Give this one another name."
+        var automation = draft.editing ?? Automation(name: "", prompt: "", projectID: draft.projectID, schedule: draft.schedule)
+        automation.name = draft.resolvedName
+        automation.prompt = draft.prompt
+        automation.projectID = draft.projectID
+        automation.agent = draft.agent
+        automation.schedule = draft.schedule
+        automation.place = draft.place
+        automation.catchesUp = draft.catchesUp
+        automation.usageLimit = draft.usageLimit
+        if let problem = source.save(automation) {
+            error = problem
             return
-        }
-        let prompt = draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        if var changed = draft.editing {
-            changed.name = name
-            changed.prompt = prompt
-            changed.projectID = draft.projectID
-            changed.agent = draft.agent
-            changed.schedule = draft.schedule
-            changed.place = draft.place
-            changed.catchesUp = draft.catchesUp
-            changed.usageLimit = draft.usageLimit
-            automations.update(changed)
-        } else {
-            automations.add(Automation(name: name, prompt: prompt, projectID: draft.projectID, agent: draft.agent,
-                                       schedule: draft.schedule, place: draft.place, catchesUp: draft.catchesUp,
-                                       usageLimit: draft.usageLimit))
         }
         dismiss()
     }

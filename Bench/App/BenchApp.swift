@@ -330,6 +330,7 @@ struct BenchApp: App {
             guard let store, let terminals, let companion, let message = NotifyRequest.trimmed(message) else { return }
             _ = Self.notify(NotifyRequest(title: title, message: message), store: store, terminals: terminals, companion: companion)
         }
+        companion.server.automations = automations
         automations.begin()
         _automations = State(initialValue: automations)
         runner.automations = automations

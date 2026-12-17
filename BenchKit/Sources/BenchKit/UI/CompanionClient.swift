@@ -108,6 +108,8 @@ public final class CompanionClient {
     public private(set) var theme: TerminalColors?
     /// The Claude plan's limits, from Macs with the planUsage feature.
     public private(set) var planUsage: PlanUsage?
+    /// The Mac's automations, from Macs with the automations feature.
+    public private(set) var automations: AutomationList?
     /// Token use and API-price costs, from Macs with the usage feature.
     public private(set) var usage: CompanionUsage?
     /// The version of Workbench on the Mac, when it says.
@@ -385,6 +387,7 @@ public final class CompanionClient {
         macHasTailscale = false
         theme = nil
         planUsage = nil
+        automations = nil
         usage = nil
         macAppVersion = nil
         fileTrees = [:]
@@ -834,6 +837,39 @@ public final class CompanionClient {
         send(.closeSession(projectID: projectID, sessionID: sessionID))
     }
 
+    // MARK: Automations
+
+    /// Whether the Mac has automations to show and change from here.
+    public var canAutomate: Bool { macFeatures.contains(CompanionFeature.automations) }
+
+    public func setAutomationPaused(_ paused: Bool, id: UUID) {
+        guard status == .connected, canAutomate else { return }
+        // Shown at once, and put right by the Mac's next list.
+        if let index = automations?.automations.firstIndex(where: { $0.id == id }) {
+            automations?.automations[index].isPaused = paused
+            automations?.automations[index].pausedReason = nil
+        }
+        send(.setAutomationPaused(id: id, paused: paused))
+    }
+
+    public func runAutomation(_ id: UUID) {
+        guard status == .connected, canAutomate else { return }
+        lastProblem = nil
+        send(.runAutomation(id: id))
+    }
+
+    public func saveAutomation(_ automation: Automation) {
+        guard status == .connected, canAutomate else { return }
+        lastProblem = nil
+        send(.saveAutomation(automation))
+    }
+
+    public func removeAutomation(_ id: UUID) {
+        guard status == .connected, canAutomate else { return }
+        automations?.automations.removeAll { $0.id == id }
+        send(.removeAutomation(id: id))
+    }
+
     /// Cleans up (after a merge) or discards an agent's worktree on the
     /// Mac: the folder is removed and the local branch is deleted.
     public func removeAgent(projectID: UUID, discard: Bool) {
@@ -1175,6 +1211,8 @@ public final class CompanionClient {
             theme = colors
         case .planUsage(let usage):
             planUsage = usage
+        case .automations(let list):
+            if automations != list { automations = list }
         case .usage(let usage):
             self.usage = usage
         case .morningSummary:

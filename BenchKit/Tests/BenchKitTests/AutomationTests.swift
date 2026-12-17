@@ -154,4 +154,43 @@ struct AutomationTests {
         #expect(back.usageLimit == nil)
         #expect(back == greedy)
     }
+
+    // MARK: For other devices
+
+    @Test func otherDevicesGetTheLatestRunsOfEach() {
+        let one = nightly, two = nightly
+        let start = date(2026, 12, 1, 2)
+        // Newest first, as they're kept.
+        let runs = (0..<14).reversed().flatMap { day -> [AutomationRun] in
+            let due = start.addingTimeInterval(Double(day) * 86400)
+            return [AutomationRun(automationID: one.id, due: due, started: due, state: .finished)]
+                + (day < 3 ? [AutomationRun(automationID: two.id, due: due, started: due, state: .finished)] : [])
+        }
+        let list = AutomationList.trimmed(automations: [one, two], runs: runs)
+        #expect(list.runs(of: one.id).count == AutomationList.runsEach)
+        #expect(list.runs(of: one.id).first?.due == start.addingTimeInterval(13 * 86400))
+        #expect(list.runs(of: two.id).count == 3)
+    }
+
+    @Test func automationMessagesSurviveTheTrip() throws {
+        // Dates cross in whole seconds.
+        let due = date(2026, 12, 17, 2)
+        var paused = Automation(name: "Sweep", prompt: "Sweep up", projectID: UUID(), schedule: AutomationSchedule(every: .day, hour: 2),
+                                created: due)
+        paused.isPaused = true
+        paused.usageLimit = nil
+        let list = AutomationList(automations: [paused], runs: [AutomationRun(automationID: paused.id, due: due, started: due, note: "Done.")])
+        let sent = try CompanionCoding.encoder.encode(ServerMessage.automations(list))
+        guard case .automations(let got) = try CompanionCoding.decoder.decode(ServerMessage.self, from: sent) else {
+            Issue.record("Not an automations message")
+            return
+        }
+        #expect(got == list)
+        let asked = try CompanionCoding.encoder.encode(ClientMessage.setAutomationPaused(id: paused.id, paused: false))
+        guard case .setAutomationPaused(let id, let isPaused) = try CompanionCoding.decoder.decode(ClientMessage.self, from: asked) else {
+            Issue.record("Not a pause message")
+            return
+        }
+        #expect(id == paused.id && !isPaused)
+    }
 }

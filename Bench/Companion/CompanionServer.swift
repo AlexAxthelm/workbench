@@ -55,6 +55,9 @@ final class CompanionServer {
     var latestSnapshot: ProjectsSnapshot? { lastSnapshot }
     @ObservationIgnored private var lastIcons: [UUID: Data] = [:]
     @ObservationIgnored let snapshots: CompanionSnapshots
+    /// This Mac's automations, for paired devices to see and change.
+    @ObservationIgnored weak var automations: Automations?
+    @ObservationIgnored private var lastAutomations: AutomationList?
     @ObservationIgnored let token: () -> String
     // Results are kept, and only go to clients that asked for them.
     @ObservationIgnored let transcripts = TranscriptStreamer(options: .init(keepsResults: true, keepsQueue: true, keepsNotices: true, keepsTurnTimes: true))
@@ -202,12 +205,16 @@ final class CompanionServer {
         return nil
     }
 
+    private func automationList() -> AutomationList? {
+        automations.map { AutomationList.trimmed(automations: $0.all, runs: $0.runs) }
+    }
+
     /// What this Mac offers beyond the protocol version.
     static let features = [CompanionFeature.alerts, CompanionFeature.turnTimes, CompanionFeature.results, CompanionFeature.interrupt, CompanionFeature.theme, CompanionFeature.queue, CompanionFeature.editQueue, CompanionFeature.agents, CompanionFeature.sendNow, CompanionFeature.placement, CompanionFeature.projectMenu, CompanionFeature.planUsage, CompanionFeature.artifacts, CompanionFeature.day, CompanionFeature.slashCommands,
                            CompanionFeature.notificationPrefs, CompanionFeature.usage,
                            CompanionFeature.imagePreviews, CompanionFeature.paging, CompanionFeature.sendTasks,
                            CompanionFeature.branchControls, CompanionFeature.agentLifecycle, CompanionFeature.shortcuts, CompanionFeature.dashboard,
-                           CompanionFeature.codeReview, CompanionFeature.keepalive, CompanionFeature.offlineQueue,
+                           CompanionFeature.codeReview, CompanionFeature.keepalive, CompanionFeature.offlineQueue, CompanionFeature.automations,
                            CompanionFeature.localNetwork, CompanionFeature.sideQuestions, CompanionFeature.editFiles, CompanionFeature.addProject,
                            CompanionFeature.relay]
 
@@ -594,6 +601,9 @@ final class CompanionServer {
             if client.features.contains(CompanionFeature.planUsage) {
                 send(.planUsage(PlanUsageMonitor.shared.usage), to: client)
             }
+            if client.features.contains(CompanionFeature.automations), let list = automationList() {
+                send(.automations(list), to: client)
+            }
             if client.features.contains(CompanionFeature.usage) {
                 send(.usage(UsageLedger.shared.companionUsage()), to: client)
                 refreshUsage(force: true)
@@ -917,6 +927,30 @@ final class CompanionServer {
         case .closeSession(let projectID, let sessionID):
             guard client.isAuthorized, client.features.contains(CompanionFeature.agentLifecycle) else { return }
             if snapshots.closeSession(projectID: projectID, sessionID: sessionID) { tick() }
+        case .automations:
+            guard client.isAuthorized, client.features.contains(CompanionFeature.automations), let list = automationList() else { return }
+            send(.automations(list), to: client)
+        case .setAutomationPaused(let id, let paused):
+            guard client.isAuthorized, client.features.contains(CompanionFeature.automations) else { return }
+            automations?.setPaused(paused, id: id)
+            tick()
+        case .runAutomation(let id):
+            guard client.isAuthorized, client.features.contains(CompanionFeature.automations), let automations else { return }
+            Task { [weak self, weak client] in
+                let run = await automations.runNow(id)
+                if run?.state != .running, let client {
+                    self?.send(.problem(run?.note ?? "That automation isn't on this Mac any more."), to: client)
+                }
+                self?.tick()
+            }
+        case .saveAutomation(let automation):
+            guard client.isAuthorized, client.features.contains(CompanionFeature.automations), let automations else { return }
+            if let problem = automations.save(automation) { send(.problem(problem), to: client) }
+            tick()
+        case .removeAutomation(let id):
+            guard client.isAuthorized, client.features.contains(CompanionFeature.automations) else { return }
+            automations?.remove(id)
+            tick()
         case .removeAgent(let projectID, let discard):
             guard client.isAuthorized, client.features.contains(CompanionFeature.agentLifecycle) else { return }
             Task { [weak self, weak client] in
@@ -1239,6 +1273,15 @@ final class CompanionServer {
             lastTheme = theme
             for client in clients.values where client.features.contains(CompanionFeature.theme) {
                 send(.theme(theme), to: client)
+            }
+        }
+        let automationList = automationList()
+        if automationList != lastAutomations {
+            lastAutomations = automationList
+            if let automationList {
+                for client in clients.values where client.features.contains(CompanionFeature.automations) {
+                    send(.automations(automationList), to: client)
+                }
             }
         }
         let usage = PlanUsageMonitor.shared.usage

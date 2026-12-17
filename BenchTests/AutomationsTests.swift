@@ -229,6 +229,38 @@ struct AutomationsTests {
         #expect(cleared?.projectID == nil)
         #expect(cleared?.note == "Nothing to do.")
     }
+
+    // MARK: Saving, from the sheet or another device
+
+    @Test func savingChecksTheNameAndKeepsWhatThisMacKnows() async {
+        let (automations, _, _) = automations()
+        let sweep = hourly()
+        #expect(automations.save(sweep, now: created) == nil)
+        #expect(automations.save(hourly("sweep"), now: created)?.contains("already an automation") == true)
+        var blank = hourly("Other")
+        blank.prompt = "  "
+        #expect(automations.save(blank, now: created) != nil)
+        #expect(automations.all.count == 1)
+        // Another device sends it back with its own idea of the dates.
+        await automations.tick(now: created.addingTimeInterval(3600))
+        var edited = sweep
+        edited.prompt = "Sweep twice"
+        edited.lastHandled = .distantPast
+        edited.created = .distantPast
+        #expect(automations.save(edited, now: created.addingTimeInterval(3700)) == nil)
+        let saved = automations.automation(sweep.id)
+        #expect(saved?.prompt == "Sweep twice")
+        #expect(saved?.created == created)
+        #expect(saved?.lastHandled == created.addingTimeInterval(3600))
+    }
+
+    @Test func aBlankNameIsTakenFromThePromptOnSaving() {
+        let (automations, _, _) = automations()
+        var unnamed = hourly("")
+        unnamed.prompt = "Summarize the open pull requests and what needs me."
+        #expect(automations.save(unnamed, now: created) == nil)
+        #expect(automations.all.first?.name == "Summarize the open pull requests")
+    }
 }
 
 /// The New Automation sheet: what's picked becomes a schedule, and an

@@ -78,6 +78,10 @@ public enum CompanionFeature {
     /// look through its folders to pick one (`ClientMessage.browseFolder`
     /// and `addProject`).
     public static let addProject = "addProject"
+    /// Automations: the prompts the Mac sends to a new agent on a schedule
+    /// and how their runs went (`ServerMessage.automations`), with pausing,
+    /// running, saving and removing them from here.
+    public static let automations = "automations"
 }
 
 /// A terminal theme's two main colors, which the rest of a theme is built
@@ -910,6 +914,17 @@ public enum ClientMessage: Codable, Sendable {
     /// A step of a preview's tunnel stream (see `TunnelMux`). Only to a
     /// Mac that offers the previews feature.
     case tunnel(TunnelFrame)
+    /// The Mac's automations, sent again. It sends them by itself after
+    /// `features` and whenever they change, so this is only for a refresh.
+    /// Needs the automations feature, as do the four below.
+    case automations
+    /// Pause an automation, or set it going again.
+    case setAutomationPaused(id: UUID, paused: Bool)
+    /// Run an automation now, whatever its schedule says.
+    case runAutomation(id: UUID)
+    /// Add an automation, or replace the one with the same id.
+    case saveAutomation(Automation)
+    case removeAutomation(id: UUID)
 }
 
 /// Mac to phone.
@@ -1005,6 +1020,9 @@ public enum ServerMessage: Codable, Sendable {
     /// A step of a preview's tunnel stream (see `TunnelMux`). Only to
     /// clients that asked for the previews feature.
     case tunnel(TunnelFrame)
+    /// The Mac's automations and their latest runs, to clients with the
+    /// automations feature: after `features`, and whenever they change.
+    case automations(AutomationList)
 }
 
 /// A past conversation, as Bench's Past Sessions popover lists it.

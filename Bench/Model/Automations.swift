@@ -119,6 +119,32 @@ final class Automations {
         write()
     }
 
+    /// Adds an automation, or replaces the one with its id, as the sheet
+    /// here and other devices do. Returns what's wrong with it, if anything.
+    @discardableResult
+    func save(_ automation: Automation, now: Date = .now) -> String? {
+        var automation = automation
+        automation.name = automation.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        automation.prompt = automation.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        if automation.prompt.isEmpty { return "Say what the automation should do." }
+        if automation.name.isEmpty { automation.name = Automation.suggestedName(from: automation.prompt) }
+        if all.contains(where: { $0.id != automation.id && $0.name.caseInsensitiveCompare(automation.name) == .orderedSame }) {
+            return "There's already an automation called “\(automation.name)”. Give this one another name."
+        }
+        if let existing = self.automation(automation.id) {
+            // When it was made, and what it has already run, are this Mac's to say.
+            automation.created = existing.created
+            automation.lastHandled = existing.lastHandled
+            if automation.isPaused != existing.isPaused || !automation.isPaused { automation.pausedReason = nil }
+            update(automation, now: now)
+        } else {
+            automation.created = now
+            automation.pausedReason = nil
+            add(automation, now: now)
+        }
+        return nil
+    }
+
     /// Pauses one, or starts it again. Coming back counts from now: what
     /// was due while it was paused stays missed.
     func setPaused(_ paused: Bool, id: UUID, now: Date = .now) {
