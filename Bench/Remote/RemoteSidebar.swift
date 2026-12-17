@@ -699,8 +699,9 @@ private struct RemoteReorderDelegate: DropDelegate {
 
 #if DEBUG
 /// For screenshots: BENCH_OPEN_REMOTE=<project name> opens that project on
-/// the first Mac that has it; BENCH_OPEN_REMOTE_TAB=shell, =diff or =claude
-/// opens a shell there, its first changed file, or a new Claude tab;
+/// the first Mac that has it; BENCH_OPEN_REMOTE_TAB=shell, =diff, =claude or
+/// =automations opens a shell there, its first changed file, a new Claude
+/// tab, or that Mac's Automations page;
 /// BENCH_REMOTE_SAY=<text> then sends that to the project's first session
 /// once it can take a message. BENCH_SHOW_ADD_MAC=1 opens the pairing sheet.
 struct RemoteScreenshotHooks: View {
@@ -727,6 +728,8 @@ struct RemoteScreenshotHooks: View {
             switch ProcessInfo.processInfo.environment["BENCH_OPEN_REMOTE_TAB"] {
             case "shell":
                 _ = macs.shell(host: mac.host, project: project)
+            case "automations":
+                store.showsAutomations = true
             case "claude":
                 client.newClaudeTab(projectID: project.id, prompt: nil)
             case "diff":
