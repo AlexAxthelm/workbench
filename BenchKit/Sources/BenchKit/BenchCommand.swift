@@ -53,7 +53,7 @@ public struct BenchCommand: Equatable, Sendable {
     /// Other words for a command, so a near miss still works.
     public static let aliases = ["list": "projects", "agents": "status", "ps": "status", "tell": "send", "message": "send",
                                  "interrupt": "stop", "cleanup": "remove", "history": "sessions", "preview": "open",
-                                 "select": "show", "focus": "show", "limits": "usage", "--help": "help", "-h": "help"]
+                                 "select": "show", "focus": "show", "automations": "schedule", "automation": "schedule", "cron": "schedule", "limits": "usage", "--help": "help", "-h": "help"]
 
     /// Every command, in the order help lists them.
     public static let all: [BenchCommand] = [
@@ -127,6 +127,25 @@ public struct BenchCommand: Equatable, Sendable {
                      when: "the user asks to pick a past session back up",
                      notes: ["Session ids come from `bench sessions`."],
                      valueOptions: ["project"]),
+
+        BenchCommand("schedule", "--every <when> [--at <time>] [--name <name>] [--in-folder] [--with <agent>] <prompt>  |  list | run <name> | pause <name> | resume <name> | remove <name>",
+                     summary: "Automations: have Workbench send a prompt to a new agent on a schedule, and see how the runs went.",
+                     when: "the user asks for something to be done regularly, like every morning or every Monday, or asks about their automations",
+                     notes: ["Make one only when the user asks for it. It keeps starting agents until it's paused or removed.",
+                             "`--every` is hour, day, weekday, a day of the week like monday, or a day of the month like 1st (up to the 28th).",
+                             "`--at` is the time on this Mac's clock, like 7:00, 7:30pm or 18:00. For `--every hour` it's the minute, like :30.",
+                             "Each run is an agent on a new branch and worktree, the same as `bench agent`. `--in-folder` runs it in a new tab in the project's own folder instead, for jobs that only read and report.",
+                             "The agent knows nothing of this conversation, so the prompt has to carry everything it needs each time.",
+                             "With no prompt argument the prompt is read from standard input.",
+                             "`--name` is what it's called in the list and in the other forms of this command. Without one it's named from the prompt.",
+                             "Nothing wakes a sleeping Mac. A time missed while it slept, or while Workbench was closed, runs once when it's back.",
+                             "`list` shows each automation with its next time and its last run. `run` starts one now and leaves its schedule alone."],
+                     examples: ["bench schedule --every weekday --at 7:00 --name \"Morning summary\" --in-folder \"Summarize the open pull requests and what needs me.\"",
+                                "bench schedule --every monday --at 3:00 \"Update the dependencies, run the tests, and open a pull request if they pass.\"",
+                                "bench schedule list",
+                                "bench schedule run \"Morning summary\"",
+                                "bench schedule pause \"Morning summary\""],
+                     valueOptions: ["every", "at", "name", "with", "project"], flags: ["in-folder", "json"]),
 
         // Showing things
         BenchCommand("open", "<file> | <url> | --diff [<file>] | --review [<commit>]",

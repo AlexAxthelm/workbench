@@ -33,6 +33,8 @@ final class BenchCommandRunner {
     var discardFeedback: ((_ folder: String) -> (ok: Bool, message: String))?
     /// The paired iPhones' names, or nil when the companion is off.
     var phones: (() -> [String]?)?
+    /// `bench schedule`.
+    var automations: Automations?
 
     init(store: AppStore, terminals: TerminalManager, snapshots: CompanionSnapshots) {
         self.store = store
@@ -93,6 +95,7 @@ final class BenchCommandRunner {
         case "remove": try await remove(call)
         case "sessions": try await sessions(call)
         case "resume": try await resume(call)
+        case "schedule": try await schedule(call)
         case "open": try await open(call)
         case "run": try run(call)
         case "shortcuts": try shortcuts(call)
@@ -830,6 +833,135 @@ final class BenchCommandRunner {
         let result = notify(NotifyRequest(tabID: call.request.tabID, target: target, title: title, message: trimmed))
         guard result.ok else { throw Self.fail(result.message) }
         return result.message
+    }
+
+    // MARK: Automations
+
+    /// `bench schedule`: a new automation when `--every` is given, else
+    /// one of list, run, pause, resume and remove.
+    private func schedule(_ call: Call) async throws -> String {
+        guard let automations else { throw Self.fail("Workbench isn't ready for automations yet.") }
+        if let every = call.arguments.values["every"] {
+            return try newAutomation(call, every: every, in: automations)
+        }
+        let words = call.arguments.positional
+        guard let verb = words.first?.lowercased(), ["list", "run", "pause", "resume", "remove"].contains(verb) else {
+            throw call.usage(words.isEmpty ? nil : "To make an automation, say how often with --every.")
+        }
+        if verb == "list" { return list(automations, call) }
+        guard words.count > 1 else { throw call.usage("Name the automation.") }
+        let automation = try find(words.dropFirst().joined(separator: " "), in: automations)
+        switch verb {
+        case "run":
+            guard let run = await automations.runNow(automation.id) else { throw Self.fail("“\(automation.name)” is no longer there.") }
+            if run.state == .failed { throw Self.fail("“\(automation.name)” didn't start: \(run.note ?? "no reason given").") }
+            let place = run.branch.map { "on \($0). It's called “\($0)” in `bench status`, `bench read` and `bench wait`" } ?? "in a new tab in its project"
+            return "Started “\(automation.name)” \(place)."
+        case "pause":
+            automations.setPaused(true, id: automation.id)
+            return "Paused “\(automation.name)”. `bench schedule resume` starts it again."
+        case "resume":
+            automations.setPaused(false, id: automation.id)
+            let next = automations.automation(automation.id)?.nextRun().map { " Next: \(Self.when($0))." } ?? ""
+            return "“\(automation.name)” is on again.\(next)"
+        default:
+            automations.remove(automation.id)
+            return "Removed “\(automation.name)” and its history. Agents it started are still there."
+        }
+    }
+
+    private func newAutomation(_ call: Call, every: String, in automations: Automations) throws -> String {
+        let schedule: AutomationSchedule
+        do {
+            schedule = try AutomationSchedule.parse(every: every, at: call.arguments.values["at"])
+        } catch let problem as AutomationSchedule.Problem {
+            throw call.usage(problem.message)
+        }
+        let prompt = try text(call, missing: "Say what the agent should do each time.")
+        // An agent's own automation belongs to its project, as its agents do.
+        let project = try project(root(of: home(call)))
+        var agent: (any AgentProvider)?
+        if let named = call.arguments.values["with"] {
+            guard let found = Agents.offered(named: named) else {
+                let names = Agents.offered.map { $0.id.rawValue }.joined(separator: " or ")
+                throw call.usage("Workbench has no agent called “\(named)”. Give --with \(names).")
+            }
+            agent = found
+        }
+        let name = call.arguments.values["name"]?.trimmingCharacters(in: .whitespaces).nilIfEmpty ?? Automation.suggestedName(from: prompt)
+        guard !automations.all.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+            throw Self.fail("There's already an automation called “\(name)”. Give this one another --name, or remove that one first.")
+        }
+        let automation = Automation(name: name, prompt: prompt, projectID: project.id, agent: agent?.id, schedule: schedule,
+                                    place: call.arguments.has("in-folder") ? .folder : .branch)
+        automations.add(automation)
+        let next = automations.automation(automation.id)?.nextRun().map { " First run: \(Self.when($0))." } ?? ""
+        let place = automation.place == .folder ? "in a new tab in \(project.name)'s folder" : "on a new branch of \(project.name)"
+        return "Made the automation “\(name)”: \(schedule.summary().lowercasedFirst), \(place).\(next)\n"
+            + "`bench schedule list` shows how its runs went, and `bench schedule run \"\(name)\"` tries it now."
+    }
+
+    /// The automation a name means: its whole name, else the only one
+    /// whose name starts with it or holds it.
+    private func find(_ name: String, in automations: Automations) throws -> Automation {
+        let all = automations.all
+        if let exact = all.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { return exact }
+        let close = all.filter { $0.name.range(of: name, options: .caseInsensitive) != nil }
+        if close.count == 1 { return close[0] }
+        let names = (close.isEmpty ? all : close).map { "“\($0.name)”" }.joined(separator: ", ")
+        if all.isEmpty { throw Self.fail("There are no automations yet.") }
+        throw Self.fail(close.isEmpty ? "No automation is called “\(name)”. There's \(names)." : "“\(name)” could be \(names). Give the whole name.")
+    }
+
+    private func list(_ automations: Automations, _ call: Call) -> String {
+        let entries = automations.all.map { automation -> [String: Any] in
+            var entry: [String: Any] = ["name": automation.name, "schedule": automation.schedule.summary(), "prompt": automation.prompt,
+                                        "project": store.project(automation.projectID)?.name ?? "a project that's gone",
+                                        "runsIn": automation.place == .folder ? "the project folder" : "a new branch",
+                                        "paused": automation.isPaused]
+            if let agent = automation.agent { entry["agent"] = agent.rawValue }
+            if let next = automation.nextRun() { entry["next"] = Self.stamp(next) }
+            if let run = automations.lastRun(of: automation.id) {
+                var last: [String: Any] = ["state": run.needsYou ? "waiting for the user" : run.state.rawValue, "started": Self.stamp(run.started) ?? ""]
+                if let branch = run.branch { last["agent"] = branch }
+                if let note = run.note { last["note"] = note }
+                if let late = run.lateBy { last["lateBy"] = PlanLimit.shortDuration(late) }
+                entry["lastRun"] = last
+            }
+            return entry
+        }
+        if call.wantsJSON { return json(entries) }
+        guard !entries.isEmpty else { return "No automations yet. `bench help schedule` says how to make one." }
+        return entries.map { entry in
+            var lines = ["\(entry["name"] ?? ""): \(entry["schedule"] ?? "") in \(entry["project"] ?? ""), in \(entry["runsIn"] ?? "")"]
+            if entry["paused"] as? Bool == true {
+                lines.append("  Paused.")
+            } else if let next = (entry["next"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) {
+                lines.append("  Next: \(Self.when(next)).")
+            }
+            if let last = entry["lastRun"] as? [String: Any] {
+                var line = "  Last run: \(last["state"] ?? "")"
+                if let started = (last["started"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) { line += ", \(Self.when(started))" }
+                if let late = last["lateBy"] { line += " (\(late) late)" }
+                if let agent = last["agent"] { line += ", as the agent “\(agent)”" }
+                lines.append(line + ".")
+                if let note = last["note"] as? String { lines.append("  " + note.replacingOccurrences(of: "\n", with: "\n  ")) }
+            } else {
+                lines.append("  It hasn't run yet.")
+            }
+            return lines.joined(separator: "\n")
+        }.joined(separator: "\n")
+    }
+
+    /// "today at 7:00 AM", "Monday at 3:00 AM", "Jan 4 at 7:00 AM".
+    private static func when(_ date: Date) -> String {
+        let calendar = Calendar.current
+        let time = date.formatted(date: .omitted, time: .shortened)
+        if calendar.isDateInToday(date) { return "today at \(time)" }
+        if calendar.isDateInTomorrow(date) { return "tomorrow at \(time)" }
+        if calendar.isDateInYesterday(date) { return "yesterday at \(time)" }
+        if abs(date.timeIntervalSinceNow) < 6 * 86400 { return "\(date.formatted(.dateTime.weekday(.wide))) at \(time)" }
+        return "\(date.formatted(.dateTime.month(.abbreviated).day())) at \(time)"
     }
 
     // MARK: Where things stand

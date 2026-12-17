@@ -32,6 +32,7 @@ struct BenchApp: App {
     @State private var offlineQueue: OfflineQueue
     @State private var remoteMacs: RemoteMacs
     @State private var whatsNew = WhatsNew()
+    @State private var automations: Automations
 
     init() {
         // Before anything reads its files or settings: an import staged in
@@ -305,6 +306,18 @@ struct BenchApp: App {
             guard let companion, companion.isEnabled else { return nil }
             return companion.push.devices.map(\.name)
         }
+        let automations = Automations()
+        automations.start = { [weak store, weak terminals] automation, due in
+            guard let store, let terminals else { throw Automations.Problem(message: "Workbench isn't ready.") }
+            return try await AutomationRunner.start(automation, due: due, store: store, terminals: terminals)
+        }
+        automations.look = { [weak store, weak terminals] run in
+            guard let store, let terminals else { return .working }
+            return AutomationRunner.sight(of: run, store: store, terminals: terminals)
+        }
+        automations.begin()
+        _automations = State(initialValue: automations)
+        runner.automations = automations
         let requests = ProjectRequests(runner: runner)
         _requests = State(initialValue: requests)
         AppDelegate.terminals = terminals
@@ -374,7 +387,7 @@ struct BenchApp: App {
                           reviewComments: reviewComments, previews: previews, pullRequests: pullRequests,
                           deployments: deployments, cleaner: cleaner, remoteMacs: remoteMacs, updater: updater,
                           whatsNew: whatsNew, shortcuts: shortcuts, claudeActions: claudeActions, companion: companion,
-                          feedbackAgent: feedbackAgent, offlineQueue: offlineQueue)
+                          feedbackAgent: feedbackAgent, offlineQueue: offlineQueue, automations: automations)
     }
 
     var body: some Scene {
@@ -847,6 +860,7 @@ struct SharedEnvironment: ViewModifier {
     let companion: Companion
     let feedbackAgent: FeedbackAgent
     let offlineQueue: OfflineQueue
+    let automations: Automations
 
     func body(content: Content) -> some View {
         content
@@ -870,6 +884,7 @@ struct SharedEnvironment: ViewModifier {
             .environment(companion)
             .environment(feedbackAgent)
             .environment(offlineQueue)
+            .environment(automations)
             .environment(\.companionPalette, .mac)
             // Text that doesn't name a font, and the labels of SwiftUI's
             // own controls, in the interface font rather than the system's.

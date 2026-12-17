@@ -99,6 +99,21 @@ nothing to commit, Push when everything's pushed, and Open PR turns into a
 link once the branch has a pull request. The messages are yours to edit, and
 you can add your own, in Settings under Shortcuts.
 
+## Automations
+
+An automation is a prompt Workbench sends to a new agent on a schedule: every
+hour, every day, on weekdays, once a week or once a month. Each run is an
+ordinary agent on its own branch, or a new tab in the project's folder for
+jobs that only read and report, so you can open it, reply to it and review
+what it changed like any other.
+
+```sh
+bench schedule --every monday --at 3:00 "Update the dependencies, run the tests, and open a pull request if they pass."
+```
+
+Or just ask Claude to "do this every Monday morning". Workbench doesn't wake
+a sleeping Mac, so a time missed while it slept runs once when it wakes.
+
 ## Editing files
 
 A file tab is a small editor: click in the text and type, then press ⌘S.
@@ -145,6 +160,11 @@ bench stop fix/login                  # interrupt an agent
 bench remove fix/login                # remove a finished agent and its worktree
 bench sessions                        # this project's past conversations
 bench resume 3f2a                     # pick one back up in a new tab
+
+# Automations
+bench schedule --every weekday --at 7:00 "Summarize the open pull requests"
+bench schedule list                   # your automations, and how the last runs went
+bench schedule run "Summarize"        # run one now (also pause, resume, remove)
 
 # Showing things
 bench open Sources/Login.swift        # a file in a tab

@@ -84,4 +84,6 @@ enum AgentLauncher {
 
 extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
+    /// "Weekdays at 7:00" as "weekdays at 7:00", for the middle of a sentence.
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }
