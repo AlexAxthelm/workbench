@@ -132,6 +132,9 @@ struct SidebarView: View {
         return VStack(spacing: 0) {
             OverviewRow()
                 .padding(.horizontal, 10)
+                .padding(.bottom, 2)
+            AutomationsRow()
+                .padding(.horizontal, 10)
                 .padding(.bottom, 6)
             // An overlay, so nothing above asks the scroll view how wide it
             // would like to be: the window does on every change, to work out

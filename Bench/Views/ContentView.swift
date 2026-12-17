@@ -290,9 +290,12 @@ struct ContentView: View {
                     openWindow(id: "feedback")
                 }
                 // BENCH_OPEN_SECTION=<a Settings section> opens it at launch,
-                // and BENCH_OPEN_SECTION=usage or overview opens that page.
+                // and BENCH_OPEN_SECTION=usage, overview or automations opens that page.
                 if ProcessInfo.processInfo.environment["BENCH_OPEN_SECTION"] == "usage" {
                     store.showsUsage = true
+                }
+                if ProcessInfo.processInfo.environment["BENCH_OPEN_SECTION"] == "automations" {
+                    store.showsAutomations = true
                 }
                 if ProcessInfo.processInfo.environment["BENCH_OPEN_SECTION"] == "overview" {
                     store.showsOverview = true
@@ -382,6 +385,14 @@ struct ContentView: View {
                 .background(TerminalTheme.shared.canvas)
                 .ignoresSafeArea(.container, edges: .top)
                 .transition(.opacity)
+            } else if store.showsAutomations {
+                VStack(spacing: 0) {
+                    PlainMainBand()
+                    AutomationsView()
+                }
+                .background(TerminalTheme.shared.canvas)
+                .ignoresSafeArea(.container, edges: .top)
+                .transition(.opacity)
             } else if store.showsUsage {
                 VStack(spacing: 0) {
                     PlainMainBand()
@@ -430,7 +441,7 @@ struct ContentView: View {
         // The chats you were last in, kept whole (see KeptChats). They
         // sit over the project, so they fade with it when a page opens.
         .overlay { ChatDeck().opacity(page == 0 ? 1 : 0) }
-        // A page (Overview, Tickets, Usage, Settings) fades in and out.
+        // A page (Overview, Automations, Usage, Settings) fades in and out.
         // Projects cut, as before: a terminal is no thing to cross-fade.
         .animation(.easeOut(duration: 0.15), value: page)
     }
@@ -439,6 +450,7 @@ struct ContentView: View {
     /// whichever section is open, so moving between sections doesn't fade.
     private var page: Int {
         if store.showsOverview { return 1 }
+        if store.showsAutomations { return 2 }
         if store.showsUsage { return 3 }
         if store.settingsSection != nil { return 4 }
         return 0

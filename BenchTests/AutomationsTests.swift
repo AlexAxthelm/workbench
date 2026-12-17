@@ -141,3 +141,60 @@ struct AutomationsTests {
         try? FileManager.default.removeItem(at: file)
     }
 }
+
+/// The New Automation sheet: what's picked becomes a schedule, and an
+/// automation opened for editing comes back as it was.
+@MainActor
+struct AutomationDraftTests {
+    @Test func whatIsPickedBecomesASchedule() {
+        var draft = AutomationDraft(projectID: UUID())
+        #expect(draft.schedule == AutomationSchedule(every: .weekday, hour: 7))
+        draft.often = .week
+        draft.weekday = 6
+        draft.hour = 18
+        #expect(draft.schedule == AutomationSchedule(every: .week(weekday: 6), hour: 18))
+        draft.often = .month
+        draft.monthDay = 15
+        #expect(draft.schedule == AutomationSchedule(every: .month(day: 15), hour: 18))
+        draft.often = .hour
+        draft.minute = 30
+        #expect(draft.schedule == AutomationSchedule(every: .hour, minute: 30))
+    }
+
+    @Test func editingStartsFromWhatWasSaved() {
+        for schedule in [AutomationSchedule(every: .hour, minute: 15), AutomationSchedule(every: .day, hour: 9, minute: 30),
+                         AutomationSchedule(every: .weekday, hour: 7), AutomationSchedule(every: .week(weekday: 2), hour: 3),
+                         AutomationSchedule(every: .month(day: 22), hour: 12)] {
+            let saved = Automation(name: "Sweep", prompt: "Sweep up", projectID: UUID(), agent: AgentID(rawValue: "codex"),
+                                   schedule: schedule, place: .folder)
+            let draft = AutomationDraft(saved)
+            #expect(draft.schedule == schedule)
+            #expect(draft.place == .folder)
+            #expect(draft.agent == saved.agent)
+            #expect(draft.resolvedName == "Sweep")
+        }
+    }
+
+    @Test func aBlankNameComesFromThePrompt() {
+        var draft = AutomationDraft(projectID: UUID())
+        draft.prompt = "Summarize the open pull requests and what needs me."
+        draft.name = "  "
+        #expect(draft.resolvedName == "Summarize the open pull requests")
+    }
+
+    @Test func saysHowARunWent() {
+        let due = Date(timeIntervalSince1970: 1_800_000_000)
+        var run = AutomationRun(automationID: UUID(), due: due, started: due.addingTimeInterval(10))
+        #expect(AutomationWords.outcome(of: run) == "Running now")
+        run.needsYou = true
+        #expect(AutomationWords.outcome(of: run) == "Needs you")
+        run.state = .finished
+        run.note = "Opened #58.\nAll tests pass."
+        #expect(AutomationWords.outcome(of: run) == "Opened #58.")
+        run.state = .failed
+        run.note = "Its project is no longer in Workbench."
+        #expect(AutomationWords.outcome(of: run) == "Didn't start. Its project is no longer in Workbench.")
+        let late = AutomationRun(automationID: UUID(), due: due, started: due.addingTimeInterval(72 * 60), state: .finished, note: "Done.")
+        #expect(AutomationWords.outcome(of: late).hasPrefix("Ran 1h 12m late. Done."))
+    }
+}

@@ -111,7 +111,9 @@ what it changed like any other.
 bench schedule --every monday --at 3:00 "Update the dependencies, run the tests, and open a pull request if they pass."
 ```
 
-Or just ask Claude to "do this every Monday morning". Workbench doesn't wake
+They live on the Automations page, under the Overview in the sidebar: make
+one with **New Automation**, pause it with its switch, and click it to see how
+each run went. Or just ask Claude to "do this every Monday morning". Workbench doesn't wake
 a sleeping Mac, so a time missed while it slept runs once when it wakes.
 
 ## Editing files

@@ -862,7 +862,7 @@ final class BenchCommandRunner {
             return "Paused “\(automation.name)”. `bench schedule resume` starts it again."
         case "resume":
             automations.setPaused(false, id: automation.id)
-            let next = automations.automation(automation.id)?.nextRun().map { " Next: \(Self.when($0))." } ?? ""
+            let next = automations.automation(automation.id)?.nextRun().map { " Next: \(Automations.when($0))." } ?? ""
             return "“\(automation.name)” is on again.\(next)"
         default:
             automations.remove(automation.id)
@@ -895,7 +895,7 @@ final class BenchCommandRunner {
         let automation = Automation(name: name, prompt: prompt, projectID: project.id, agent: agent?.id, schedule: schedule,
                                     place: call.arguments.has("in-folder") ? .folder : .branch)
         automations.add(automation)
-        let next = automations.automation(automation.id)?.nextRun().map { " First run: \(Self.when($0))." } ?? ""
+        let next = automations.automation(automation.id)?.nextRun().map { " First run: \(Automations.when($0))." } ?? ""
         let place = automation.place == .folder ? "in a new tab in \(project.name)'s folder" : "on a new branch of \(project.name)"
         return "Made the automation “\(name)”: \(schedule.summary().lowercasedFirst), \(place).\(next)\n"
             + "`bench schedule list` shows how its runs went, and `bench schedule run \"\(name)\"` tries it now."
@@ -937,11 +937,11 @@ final class BenchCommandRunner {
             if entry["paused"] as? Bool == true {
                 lines.append("  Paused.")
             } else if let next = (entry["next"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) {
-                lines.append("  Next: \(Self.when(next)).")
+                lines.append("  Next: \(Automations.when(next)).")
             }
             if let last = entry["lastRun"] as? [String: Any] {
                 var line = "  Last run: \(last["state"] ?? "")"
-                if let started = (last["started"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) { line += ", \(Self.when(started))" }
+                if let started = (last["started"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) { line += ", \(Automations.when(started))" }
                 if let late = last["lateBy"] { line += " (\(late) late)" }
                 if let agent = last["agent"] { line += ", as the agent “\(agent)”" }
                 lines.append(line + ".")
@@ -951,17 +951,6 @@ final class BenchCommandRunner {
             }
             return lines.joined(separator: "\n")
         }.joined(separator: "\n")
-    }
-
-    /// "today at 7:00 AM", "Monday at 3:00 AM", "Jan 4 at 7:00 AM".
-    private static func when(_ date: Date) -> String {
-        let calendar = Calendar.current
-        let time = date.formatted(date: .omitted, time: .shortened)
-        if calendar.isDateInToday(date) { return "today at \(time)" }
-        if calendar.isDateInTomorrow(date) { return "tomorrow at \(time)" }
-        if calendar.isDateInYesterday(date) { return "yesterday at \(time)" }
-        if abs(date.timeIntervalSinceNow) < 6 * 86400 { return "\(date.formatted(.dateTime.weekday(.wide))) at \(time)" }
-        return "\(date.formatted(.dateTime.month(.abbreviated).day())) at \(time)"
     }
 
     // MARK: Where things stand

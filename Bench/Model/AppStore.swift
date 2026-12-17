@@ -24,6 +24,7 @@ final class AppStore {
             // Picking a project (click, ⌘1–9, a notification) leaves the Overview.
             showsOverview = false
             showsUsage = false
+            showsAutomations = false
             settingsSection = nil
             selectedRemote = nil
             sidebarHost = nil
@@ -48,6 +49,7 @@ final class AppStore {
             if selectedRemote != nil {
                 showsOverview = false
                 showsUsage = false
+                showsAutomations = false
                 settingsSection = nil
             }
         }
@@ -126,6 +128,7 @@ final class AppStore {
             if showsOverview {
                 settingsSection = nil
                 showsUsage = false
+                showsAutomations = false
             }
         }
     }
@@ -154,6 +157,7 @@ final class AppStore {
             if settingsSection != nil {
                 showsOverview = false
                 showsUsage = false
+                showsAutomations = false
             }
         }
     }
@@ -182,12 +186,25 @@ final class AppStore {
             if showsUsage {
                 showsOverview = false
                 settingsSection = nil
+                showsAutomations = false
             }
         }
     }
-    /// True while a page that isn't a project (Overview, Usage or
-    /// Settings) is showing.
-    var showsPage: Bool { showsOverview || showsUsage || settingsSection != nil }
+    /// True while Automations fills the main area: the prompts Workbench
+    /// sends on a schedule, and how their runs went. A page of its own,
+    /// beside the Overview in the sidebar.
+    var showsAutomations = false {
+        didSet {
+            if showsAutomations {
+                showsOverview = false
+                showsUsage = false
+                settingsSection = nil
+            }
+        }
+    }
+    /// True while a page that isn't a project (Overview, Automations,
+    /// Usage or Settings) is showing.
+    var showsPage: Bool { showsOverview || showsAutomations || showsUsage || settingsSection != nil }
     /// True while the selected project's Past Sessions popover is open.
     var showsHistory = false
     /// The file a review tab was last asked to scroll to. Not saved.
@@ -1310,6 +1327,7 @@ final class AppStore {
     private func openPageTab(_ kind: TabKind, in projectID: UUID) {
         showsOverview = false
         showsUsage = false
+        showsAutomations = false
         settingsSection = nil
         selectedProjectID = projectID
         update(projectID) { project in

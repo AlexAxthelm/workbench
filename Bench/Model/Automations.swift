@@ -218,6 +218,17 @@ final class Automations {
         return trimmed.count > 400 ? String(trimmed.prefix(400)) + "…" : trimmed
     }
 
+    /// "today at 7:00 AM", "Monday at 3:00 AM", "Jan 4 at 7:00 AM".
+    static func when(_ date: Date, now: Date = .now) -> String {
+        let calendar = Calendar.current
+        let time = date.formatted(date: .omitted, time: .shortened)
+        if calendar.isDate(date, inSameDayAs: now) { return "today at \(time)" }
+        if let next = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: next) { return "tomorrow at \(time)" }
+        if let last = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: last) { return "yesterday at \(time)" }
+        if abs(date.timeIntervalSince(now)) < 6 * 86400 { return "\(date.formatted(.dateTime.weekday(.wide))) at \(time)" }
+        return "\(date.formatted(.dateTime.month(.abbreviated).day())) at \(time)"
+    }
+
     /// Starts looking at the clock. The first look waits a few seconds,
     /// so tabs from before a restart are back before anything is judged.
     func begin() {

@@ -551,20 +551,39 @@ private struct StateLabel: View {
 struct OverviewRow: View {
     @Environment(AppStore.self) private var store
     @Environment(TerminalManager.self) private var terminals
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var isHovering = false
-    @State private var isPressed = false
 
     var body: some View {
         let items = OverviewView.items(store: store, terminals: terminals)
         let waiting = items.filter { $0.activity == .waiting }.count
         let working = items.filter { $0.activity == .working || $0.activity == .remoteWorking }.count
-        let selected = store.showsOverview
+        SidebarPageRow(title: "Overview", symbol: "square.grid.2x2", isSelected: store.showsOverview,
+                       waiting: waiting, working: working, help: "Every agent session at a glance") {
+            store.showOverview(from: .sidebar)
+        }
+    }
+}
+
+/// A row above the projects that opens a page of its own: the Overview,
+/// or Automations. It counts what's waiting for you, or else what's working.
+struct SidebarPageRow: View {
+    let title: String
+    let symbol: String
+    let isSelected: Bool
+    var waiting = 0
+    var working = 0
+    let help: String
+    let action: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovering = false
+    @State private var isPressed = false
+
+    var body: some View {
+        let selected = isSelected
         HStack(spacing: 10) {
-            Image(benchSymbol: "square.grid.2x2")
+            Image(benchSymbol: symbol)
                 .font(.ui(size: 14, weight: .medium))
                 .frame(width: 28, height: 28)
-            Text("Overview")
+            Text(title)
                 .font(.ui(size: 13, weight: selected ? .semibold : .medium))
             Spacer(minLength: 0)
             if waiting > 0 {
@@ -609,12 +628,12 @@ struct OverviewRow: View {
         // here as it fades out there.
         .animation(.easeOut(duration: 0.15), value: selected)
         .contentShape(Rectangle())
-        .onTapGesture { store.showOverview(from: .sidebar) }
+        .onTapGesture(perform: action)
         .onPressing { isPressed = $0 }
         .onHover { isHovering = $0 }
         .animation(Theme.Motion.hover, value: isHovering)
         .pressAnimation(isPressed)
-        .help("Every agent session at a glance")
+        .help(help)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }

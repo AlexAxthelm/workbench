@@ -69,6 +69,10 @@ struct AppActions {
             store.showsOverview = false
             return
         }
+        if store.showsAutomations {
+            store.showsAutomations = false
+            return
+        }
         if store.showsUsage {
             store.showsUsage = false
             return
@@ -347,9 +351,12 @@ struct AppActions {
 
     func showUsage() { store.showsUsage = true }
 
+    func showAutomations() { store.showsAutomations = true }
+
     func showPastSessions() {
         store.showsOverview = false
         store.showsUsage = false
+        store.showsAutomations = false
         store.showsHistory = true
     }
 
@@ -423,6 +430,8 @@ struct AppActions {
                                         shortcut: "⌘O", keywords: ["open", "folder"]) { ProjectPicker.present(store: store) })
         actions.append(CommandBarAction(id: "overview", title: "Overview", symbol: "square.grid.2x2",
                                         keywords: ["sessions", "dashboard"]) { showOverview(from: .commandBar) })
+        actions.append(CommandBarAction(id: "automations", title: "Automations", symbol: "clock",
+                                        keywords: ["schedule", "recurring", "cron", "every"]) { showAutomations() })
         if LiveActivitySetting.isAvailable {
             let isOn = LiveActivitySetting.isOn
             actions.append(CommandBarAction(id: "live-activity", title: isOn ? "Hide Live Activity" : "Show Live Activity",

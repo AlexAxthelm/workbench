@@ -715,6 +715,7 @@ struct BenchCommands: Commands {
             Divider()
             Button("Overview") { actions.showOverview(from: .menu) }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
+            Button("Automations") { actions.showAutomations() }
             Button("Usage and Costs") { actions.showUsage() }
                 .keyboardShortcut("u", modifiers: [.command, .shift])
             Button("Next Session Needing You") { actions.jumpToNextNeedingYou() }
