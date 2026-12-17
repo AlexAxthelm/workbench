@@ -76,6 +76,61 @@ struct AutomationTests {
         #expect(automation.nextRun(calendar: calendar) == nil)
     }
 
+    // MARK: The last day
+
+    @Test func runsThroughItsLastDayAndNoFurther() {
+        // Thursday, December 17, 2026.
+        var automation = Automation(name: "Summary", prompt: "Summarize", projectID: UUID(),
+                                    schedule: AutomationSchedule(every: .day, hour: 7),
+                                    lastDay: CalendarDay(year: 2026, month: 12, day: 18), created: date(2026, 12, 17, 9))
+        #expect(automation.nextRun(calendar: calendar) == date(2026, 12, 18, 7))
+        // Slept through it: still due the next morning, like any missed run.
+        #expect(automation.due(at: date(2026, 12, 19, 1), calendar: calendar) == date(2026, 12, 18, 7))
+        automation.lastHandled = date(2026, 12, 18, 7)
+        #expect(automation.nextRun(calendar: calendar) == nil)
+        #expect(automation.due(at: date(2026, 12, 25), calendar: calendar) == nil)
+        #expect(!automation.isPastLastDay(at: date(2026, 12, 18, 23, 59), calendar: calendar))
+        #expect(automation.isPastLastDay(at: date(2026, 12, 19), calendar: calendar))
+    }
+
+    @Test func startingAgainDropsALastDayThatIsOver() {
+        var automation = Automation(name: "Summary", prompt: "Summarize", projectID: UUID(), schedule: AutomationSchedule(every: .day, hour: 7),
+                                    lastDay: CalendarDay(year: 2026, month: 12, day: 18), isPaused: true, created: date(2026, 12, 1))
+        #expect(!automation.hasEnded(at: date(2026, 12, 18, 12), calendar: calendar))
+        var early = automation
+        early.setPaused(false, now: date(2026, 12, 17, 9), calendar: calendar)
+        #expect(early.lastDay == automation.lastDay)
+        #expect(automation.hasEnded(at: date(2026, 12, 20), calendar: calendar))
+        automation.setPaused(false, now: date(2026, 12, 20, 9), calendar: calendar)
+        #expect(automation.lastDay == nil)
+        #expect(automation.nextRun(calendar: calendar) == date(2026, 12, 21, 7))
+    }
+
+    @Test func aDayIsWrittenAsADayAndNothingElseIsRead() throws {
+        let day = try #require(CalendarDay("2026-12-31"))
+        #expect(day == CalendarDay(year: 2026, month: 12, day: 31))
+        #expect(String(decoding: try JSONEncoder().encode([day]), as: UTF8.self) == #"["2026-12-31"]"#)
+        #expect(try JSONDecoder().decode([CalendarDay].self, from: Data(#"["2026-12-31"]"#.utf8)) == [day])
+        #expect(CalendarDay("2027-01-01")! > day)
+        for wrong in ["2026-02-30", "2026-13-01", "12-31", "12/31/2026", "26-12-31", "tomorrow", ""] {
+            #expect(CalendarDay(wrong) == nil)
+        }
+    }
+
+    @Test func saysWhenItEnds() {
+        let now = Date.now
+        func day(_ days: Int) -> CalendarDay { CalendarDay(now.addingTimeInterval(Double(days) * 86400)) }
+        var automation = Automation(name: "Summary", prompt: "Summarize", projectID: UUID(), schedule: AutomationSchedule(every: .day, hour: 7),
+                                    lastDay: day(20), created: now)
+        let ends = AutomationWording.day(day(20))
+        #expect(AutomationWording.next(for: automation, hasRun: true, now: now).hasSuffix(". Ends after \(ends)"))
+        automation.isPaused = true
+        #expect(AutomationWording.next(for: automation, hasRun: true, now: now) == "Paused")
+        automation.lastDay = day(-3)
+        #expect(AutomationWording.next(for: automation, hasRun: true, now: now) == "Ended \(AutomationWording.day(day(-3)))")
+        #expect(AutomationWording.day(day(0), now: now) == "today")
+    }
+
     @Test func saysItsScheduleInWords() {
         let us = Locale(identifier: "en_US")
         #expect(AutomationSchedule(every: .hour, minute: 5).summary(calendar: calendar, locale: us) == "Every hour at :05")
@@ -146,6 +201,7 @@ struct AutomationTests {
         let old = #"{"id":"4E0B1A50-6E57-4C1E-9D0A-2B0C6C1F3A11","name":"Sweep","prompt":"Sweep up","projectID":"8A6F0C2D-93B1-4E0E-8C35-0D7A6B7E4C22","schedule":{"every":{"day":{}},"hour":2,"minute":0},"place":"folder","isPaused":false,"created":0,"lastHandled":0}"#
         let read = try JSONDecoder().decode(Automation.self, from: Data(old.utf8))
         #expect(read.catchesUp)
+        #expect(read.lastDay == nil)
         #expect(read.usageLimit == Automation.standardUsageLimit)
         var greedy = read
         greedy.usageLimit = nil
@@ -179,6 +235,7 @@ struct AutomationTests {
                                 created: due)
         paused.isPaused = true
         paused.usageLimit = nil
+        paused.lastDay = CalendarDay(year: 2026, month: 12, day: 31)
         let list = AutomationList(automations: [paused], runs: [AutomationRun(automationID: paused.id, due: due, started: due, note: "Done.")])
         let sent = try CompanionCoding.encoder.encode(ServerMessage.automations(list))
         guard case .automations(let got) = try CompanionCoding.decoder.decode(ServerMessage.self, from: sent) else {

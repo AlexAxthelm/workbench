@@ -154,6 +154,70 @@ public struct AutomationSchedule: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// A day on the calendar with no time or time zone, so the last day of an
+/// automation on another Mac is the day that was picked, wherever that Mac
+/// is. Saved as "2026-12-31".
+public struct CalendarDay: Codable, Comparable, Hashable, Sendable {
+    public var year: Int
+    public var month: Int
+    public var day: Int
+
+    public init(year: Int, month: Int, day: Int) {
+        self.year = year
+        self.month = month
+        self.day = day
+    }
+
+    /// The day `date` falls on.
+    public init(_ date: Date, calendar: Calendar = .current) {
+        let parts = Self.gregorian(calendar).dateComponents([.year, .month, .day], from: date)
+        self.init(year: parts.year ?? 2026, month: parts.month ?? 1, day: parts.day ?? 1)
+    }
+
+    /// A day written as "2026-12-31", or nil when it isn't one.
+    public init?(_ text: String) {
+        let parts = text.trimmingCharacters(in: .whitespaces).split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].count == 4, parts.allSatisfy({ $0.allSatisfy(\.isNumber) }),
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]) else { return nil }
+        self.init(year: year, month: month, day: day)
+        // February 30 would otherwise roll over into March.
+        guard CalendarDay(start()) == self else { return nil }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let text = try container.decode(String.self)
+        guard let day = CalendarDay(text) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "\(text) isn't a day")
+        }
+        self = day
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(text)
+    }
+
+    /// "2026-12-31".
+    public var text: String { String(format: "%04d-%02d-%02d", year, month, day) }
+
+    /// When the day begins.
+    public func start(calendar: Calendar = .current) -> Date {
+        Self.gregorian(calendar).date(from: DateComponents(year: year, month: month, day: day)) ?? .distantPast
+    }
+
+    public static func < (a: CalendarDay, b: CalendarDay) -> Bool {
+        (a.year, a.month, a.day) < (b.year, b.month, b.day)
+    }
+
+    /// The same clock, counting years as the text form does.
+    private static func gregorian(_ calendar: Calendar) -> Calendar {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian
+    }
+}
+
 /// A prompt Workbench sends to an agent on a schedule.
 public struct Automation: Codable, Equatable, Identifiable, Sendable {
     /// Where a run does its work.
@@ -179,6 +243,10 @@ public struct Automation: Codable, Equatable, Identifiable, Sendable {
     public var agent: AgentID?
     public var schedule: AutomationSchedule
     public var place: Place
+    /// The last day it runs. Once that day is over it's switched off, and
+    /// kept, so it can be started again with a new one. Nil runs until
+    /// it's paused.
+    public var lastDay: CalendarDay?
     public var isPaused: Bool
     /// Why Workbench paused it by itself, like failing three times running.
     /// Nil when you paused it, or it isn't paused.
@@ -196,7 +264,7 @@ public struct Automation: Codable, Equatable, Identifiable, Sendable {
     public var lastHandled: Date
 
     public init(id: UUID = UUID(), name: String, prompt: String, projectID: UUID, agent: AgentID? = nil,
-                schedule: AutomationSchedule, place: Place = .branch, isPaused: Bool = false, catchesUp: Bool = true,
+                schedule: AutomationSchedule, place: Place = .branch, lastDay: CalendarDay? = nil, isPaused: Bool = false, catchesUp: Bool = true,
                 usageLimit: Int? = Automation.standardUsageLimit, created: Date = .now) {
         self.id = id
         self.name = name
@@ -205,6 +273,7 @@ public struct Automation: Codable, Equatable, Identifiable, Sendable {
         self.agent = agent
         self.schedule = schedule
         self.place = place
+        self.lastDay = lastDay
         self.isPaused = isPaused
         self.catchesUp = catchesUp
         self.usageLimit = usageLimit
@@ -221,6 +290,7 @@ public struct Automation: Codable, Equatable, Identifiable, Sendable {
         agent = try c.decodeIfPresent(AgentID.self, forKey: .agent)
         schedule = try c.decode(AutomationSchedule.self, forKey: .schedule)
         place = try c.decodeIfPresent(Place.self, forKey: .place) ?? .branch
+        lastDay = try c.decodeIfPresent(CalendarDay.self, forKey: .lastDay)
         isPaused = try c.decodeIfPresent(Bool.self, forKey: .isPaused) ?? false
         pausedReason = try c.decodeIfPresent(String.self, forKey: .pausedReason)
         catchesUp = try c.decodeIfPresent(Bool.self, forKey: .catchesUp) ?? true
@@ -239,6 +309,7 @@ public struct Automation: Codable, Equatable, Identifiable, Sendable {
         try c.encodeIfPresent(agent, forKey: .agent)
         try c.encode(schedule, forKey: .schedule)
         try c.encode(place, forKey: .place)
+        try c.encodeIfPresent(lastDay, forKey: .lastDay)
         try c.encode(isPaused, forKey: .isPaused)
         try c.encodeIfPresent(pausedReason, forKey: .pausedReason)
         try c.encode(catchesUp, forKey: .catchesUp)
@@ -249,7 +320,7 @@ public struct Automation: Codable, Equatable, Identifiable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, prompt, projectID, agent, schedule, place, isPaused, pausedReason, catchesUp, usageLimit, created, lastHandled
+        case id, name, prompt, projectID, agent, schedule, place, lastDay, isPaused, pausedReason, catchesUp, usageLimit, created, lastHandled
     }
 
     // MARK: Whether a due run should start
@@ -288,9 +359,35 @@ public struct Automation: Codable, Equatable, Identifiable, Sendable {
         return .run
     }
 
-    /// When it next runs, or nil while it's paused.
+    /// When it next runs, or nil while it's paused or when its last day
+    /// has no more runs in it.
     public func nextRun(calendar: Calendar = .current) -> Date? {
-        isPaused ? nil : schedule.next(after: lastHandled, calendar: calendar)
+        guard !isPaused, let next = schedule.next(after: lastHandled, calendar: calendar) else { return nil }
+        if let lastDay, CalendarDay(next, calendar: calendar) > lastDay { return nil }
+        return next
+    }
+
+    /// Whether its last day is over.
+    public func isPastLastDay(at now: Date = .now, calendar: Calendar = .current) -> Bool {
+        lastDay.map { CalendarDay(now, calendar: calendar) > $0 } ?? false
+    }
+
+    /// Whether it's off and its last day is over, so starting it again
+    /// takes a new last day, or none.
+    public func hasEnded(at now: Date = .now, calendar: Calendar = .current) -> Bool {
+        isPaused && isPastLastDay(at: now, calendar: calendar)
+    }
+
+    /// Pauses it, or starts it again. Coming back counts from now: what
+    /// was due while it was paused stays missed. A last day that's over
+    /// goes, or it would stop again at once.
+    public mutating func setPaused(_ paused: Bool, now: Date = .now, calendar: Calendar = .current) {
+        guard isPaused != paused else { return }
+        isPaused = paused
+        pausedReason = nil
+        guard !paused else { return }
+        lastHandled = now
+        if isPastLastDay(at: now, calendar: calendar) { lastDay = nil }
     }
 
     /// The time it should have run by `now` and hasn't, if there is one.
@@ -434,10 +531,22 @@ public enum AutomationWording {
     /// When it runs next, or why it won't: the small line under a row.
     public static func next(for automation: Automation, hasRun: Bool, now: Date = .now) -> String {
         if let reason = automation.pausedReason { return reason + " Turn it back on once it's fixed." }
-        if automation.isPaused { return "Paused" }
-        guard let date = automation.nextRun() else { return "" }
+        let ends = automation.lastDay.map { day($0, now: now) }
+        if automation.isPaused {
+            if let ends, automation.hasEnded(at: now) { return "Ended \(ends)" }
+            return "Paused"
+        }
+        guard let date = automation.nextRun() else { return ends.map { "No more runs. Ends after \($0)" } ?? "" }
         // Due already: the next look at the clock starts it.
         if date <= now { return "Starting soon" }
-        return (hasRun ? "Next run " : "First run ") + when(date, now: now)
+        return (hasRun ? "Next run " : "First run ") + when(date, now: now) + (ends.map { ". Ends after \($0)" } ?? "")
+    }
+
+    /// "today", "Jan 17", or "Jan 17, 2028" when it's most of a year away.
+    public static func day(_ day: CalendarDay, now: Date = .now, calendar: Calendar = .current) -> String {
+        if day == CalendarDay(now, calendar: calendar) { return "today" }
+        let date = day.start(calendar: calendar)
+        let style = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        return date.formatted(abs(date.timeIntervalSince(now)) < 300 * 86400 ? style : style.year())
     }
 }

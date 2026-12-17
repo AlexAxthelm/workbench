@@ -230,6 +230,53 @@ struct AutomationsTests {
         #expect(cleared?.note == "Nothing to do.")
     }
 
+    // MARK: The last day
+
+    @Test func switchesItselfOffOnceItsLastDayIsOver() async {
+        let (automations, started, _) = automations()
+        var sweep = hourly()
+        sweep.lastDay = CalendarDay(created)
+        automations.add(sweep, now: created)
+        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: created))!
+        await automations.tick(now: midnight.addingTimeInterval(-60))
+        #expect(automations.automation(sweep.id)?.isPaused == false)
+        let runs = started().count
+        await automations.tick(now: midnight.addingTimeInterval(2 * 3600))
+        #expect(started().count == runs)
+        // Off, with its last day and history kept, and still off later.
+        let ended = automations.automation(sweep.id)
+        #expect(ended?.hasEnded(at: midnight) == true)
+        #expect(ended?.lastDay == sweep.lastDay)
+        #expect(ended?.pausedReason == nil)
+        #expect(Automations(file: file).automation(sweep.id)?.isPaused == true)
+        await automations.tick(now: midnight.addingTimeInterval(9 * 3600))
+        #expect(started().count == runs)
+    }
+
+    @Test func anEndedOneStartsAgainWithANewLastDay() async {
+        let (automations, started, _) = automations()
+        var sweep = hourly()
+        sweep.lastDay = CalendarDay(created)
+        automations.add(sweep, now: created)
+        let later = created.addingTimeInterval(10 * 86400)
+        await automations.tick(now: later)
+        var again = automations.automation(sweep.id)!
+        #expect(again.isPaused)
+        // Its prompt can change while it's off, but it can't come back on a day that's gone.
+        again.prompt = "Sweep twice"
+        #expect(automations.save(again, now: later) == nil)
+        again.isPaused = false
+        #expect(automations.save(again, now: later)?.contains("already passed") == true)
+        again.lastDay = CalendarDay(later.addingTimeInterval(7 * 86400))
+        #expect(automations.save(again, now: later) == nil)
+        // What was due while it was off stays missed.
+        let before = started().count
+        await automations.tick(now: later.addingTimeInterval(1))
+        #expect(started().count == before)
+        await automations.tick(now: later.addingTimeInterval(3600))
+        #expect(started().count == before + 1)
+    }
+
     // MARK: Saving, from the sheet or another device
 
     @Test func savingChecksTheNameAndKeepsWhatThisMacKnows() async {

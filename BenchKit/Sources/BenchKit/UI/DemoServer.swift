@@ -145,7 +145,7 @@ public final class DemoServer {
         case .automations:
             output(.automations(automations))
         case .setAutomationPaused(let id, let paused):
-            changeAutomation(id) { $0.isPaused = paused }
+            changeAutomation(id) { $0.setPaused(paused) }
         case .runAutomation(let id):
             guard let automation = automations.automations.first(where: { $0.id == id }) else { break }
             let now = Date()
@@ -194,9 +194,10 @@ public final class DemoServer {
         let flaky = Automation(id: id(3), name: "Flaky test hunt",
                                prompt: "Run the test suite 5 times and report any test that fails only sometimes.",
                                projectID: website, schedule: AutomationSchedule(every: .week(weekday: 6), hour: 18), place: .folder,
-                               created: created)
+                               lastDay: CalendarDay(now.addingTimeInterval(30 * 86400)), created: created)
         let lint = Automation(id: id(4), name: "Nightly lint sweep", prompt: "Fix lint warnings and open a pull request.",
-                              projectID: recipes, schedule: AutomationSchedule(every: .day, hour: 2), isPaused: true, created: created)
+                              projectID: recipes, schedule: AutomationSchedule(every: .day, hour: 2),
+                              lastDay: CalendarDay(now.addingTimeInterval(-4 * 86400)), isPaused: true, created: created)
         func run(_ automation: Automation, _ due: Date, _ note: String, late: TimeInterval = 12) -> AutomationRun {
             AutomationRun(automationID: automation.id, due: due, started: due.addingTimeInterval(late), state: .finished,
                           projectID: automation.projectID, note: note, ended: due.addingTimeInterval(late + 240))

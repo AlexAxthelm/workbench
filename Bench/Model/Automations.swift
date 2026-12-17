@@ -114,7 +114,8 @@ final class Automations {
     func update(_ automation: Automation, now: Date = .now) {
         guard let index = all.firstIndex(where: { $0.id == automation.id }) else { return }
         var automation = automation
-        if automation.schedule != all[index].schedule { automation.lastHandled = now }
+        // So does one that's being turned back on.
+        if automation.schedule != all[index].schedule || (all[index].isPaused && !automation.isPaused) { automation.lastHandled = now }
         all[index] = automation
         write()
     }
@@ -131,6 +132,9 @@ final class Automations {
         if all.contains(where: { $0.id != automation.id && $0.name.caseInsensitiveCompare(automation.name) == .orderedSame }) {
             return "There's already an automation called “\(automation.name)”. Give this one another name."
         }
+        if !automation.isPaused, automation.isPastLastDay(at: now) {
+            return "That end date has already passed. Pick today or later."
+        }
         if let existing = self.automation(automation.id) {
             // When it was made, and what it has already run, are this Mac's to say.
             automation.created = existing.created
@@ -145,13 +149,10 @@ final class Automations {
         return nil
     }
 
-    /// Pauses one, or starts it again. Coming back counts from now: what
-    /// was due while it was paused stays missed.
+    /// Pauses one, or starts it again (`Automation.setPaused`).
     func setPaused(_ paused: Bool, id: UUID, now: Date = .now) {
         guard let index = all.firstIndex(where: { $0.id == id }), all[index].isPaused != paused else { return }
-        all[index].isPaused = paused
-        all[index].pausedReason = nil
-        if !paused { all[index].lastHandled = now }
+        all[index].setPaused(paused, now: now)
         write()
     }
 
@@ -165,7 +166,7 @@ final class Automations {
     // MARK: Running
 
     /// Looks at the clock: settles the runs whose agents have stopped,
-    /// then starts whatever is due.
+    /// then starts whatever is due, then ends what's past its last day.
     func tick(now: Date = .now) async {
         guard !isTicking else { return }
         isTicking = true
@@ -184,6 +185,16 @@ final class Automations {
                 record(AutomationRun(automationID: automation.id, due: due, started: now, state: .skipped, note: why, ended: now))
             }
         }
+        endFinished(now: now)
+    }
+
+    /// Switches off the ones whose last day is over. They stay in the
+    /// list, to start again with a new one.
+    private func endFinished(now: Date) {
+        let over = all.indices.filter { !all[$0].isPaused && all[$0].isPastLastDay(at: now) }
+        guard !over.isEmpty else { return }
+        for index in over { all[index].setPaused(true, now: now) }
+        write()
     }
 
     /// Runs one now, whatever its schedule says, and leaves the schedule

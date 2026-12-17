@@ -869,8 +869,7 @@ public final class CompanionClient {
         guard status == .connected, canAutomate else { return }
         // Shown at once, and put right by the Mac's next list.
         if let index = automations?.automations.firstIndex(where: { $0.id == id }) {
-            automations?.automations[index].isPaused = paused
-            automations?.automations[index].pausedReason = nil
+            automations?.automations[index].setPaused(paused)
         }
         send(.setAutomationPaused(id: id, paused: paused))
     }
