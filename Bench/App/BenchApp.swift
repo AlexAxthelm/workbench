@@ -21,7 +21,7 @@ struct BenchApp: App {
     @State private var icons: ProjectIcons
     @State private var ports: PortScanner
     @State private var reviewComments = ReviewComments()
-    @State private var previews = PreviewPages()
+    @State private var previews: PreviewPages
     @State private var pullRequests: PullRequests
     @State private var deployments: Deployments
     @State private var cleaner: WorktreeCleaner
@@ -334,6 +334,9 @@ struct BenchApp: App {
         automations.begin()
         _automations = State(initialValue: automations)
         runner.automations = automations
+        let previews = PreviewPages()
+        _previews = State(initialValue: previews)
+        runner.pages = PageControl(store: store, previews: previews)
         let requests = ProjectRequests(runner: runner)
         _requests = State(initialValue: requests)
         AppDelegate.terminals = terminals

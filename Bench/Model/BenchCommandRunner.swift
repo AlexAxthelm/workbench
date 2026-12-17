@@ -35,6 +35,8 @@ final class BenchCommandRunner {
     var phones: (() -> [String]?)?
     /// `bench schedule`.
     var automations: Automations?
+    /// Looks at browser tabs for `bench page`.
+    var pages: PageControl?
 
     init(store: AppStore, terminals: TerminalManager, snapshots: CompanionSnapshots) {
         self.store = store
@@ -97,6 +99,7 @@ final class BenchCommandRunner {
         case "resume": try await resume(call)
         case "schedule": try await schedule(call)
         case "open": try await open(call)
+        case "page": try await page(call)
         case "run": try run(call)
         case "shortcuts": try shortcuts(call)
         case "ports": try ports(call)
@@ -834,6 +837,28 @@ final class BenchCommandRunner {
         let result = notify(NotifyRequest(tabID: call.request.tabID, target: target, title: title, message: trimmed))
         guard result.ok else { throw Self.fail(result.message) }
         return result.message
+    }
+
+    // MARK: Pages
+
+    /// `bench page`: a picture of a browser tab's page, or its text.
+    private func page(_ call: Call) async throws -> String {
+        guard let pages else { throw Self.fail("Workbench isn't ready to look at pages yet.") }
+        let project = try project(home(call))
+        guard let verb = call.arguments.positional.first?.lowercased(), ["shot", "read"].contains(verb) else {
+            throw call.usage("Say `shot` for a picture of the page or `read` for its text.")
+        }
+        do {
+            let tab = try pages.tab(in: project, named: call.arguments.values["tab"])
+            switch verb {
+            case "shot": return try await pages.shot(tab, full: call.arguments.has("full"))
+            default: return try await pages.read(tab, all: call.arguments.has("all"))
+            }
+        } catch let problem as PageControl.Problem {
+            throw Self.fail(problem.message)
+        } catch {
+            throw Self.fail("Workbench couldn't look at that page: \(error.localizedDescription)")
+        }
     }
 
     // MARK: Automations
