@@ -343,6 +343,30 @@ struct AutomationDraftTests {
         }
     }
 
+    @Test func anEndedOneTurnsBackOnOnlyWithANewEndDate() {
+        let past = CalendarDay(Date.now.addingTimeInterval(-5 * 86400))
+        let saved = Automation(name: "Sweep", prompt: "Sweep up", projectID: UUID(), schedule: AutomationSchedule(every: .day, hour: 7),
+                               lastDay: past, isPaused: true)
+        // Changing something else leaves it off.
+        var draft = AutomationDraft(saved)
+        draft.prompt = "Sweep twice"
+        #expect(!draft.restarts)
+        #expect(draft.automation.isPaused)
+        #expect(draft.automation.lastDay == past)
+        // The switch opens it with a new date filled in.
+        let again = AutomationDraft(restarting: saved).automation
+        #expect(!again.isPaused)
+        #expect(again.lastDay == AutomationDraft.monthFromNow)
+        draft.lastDay = nil
+        #expect(draft.restarts)
+        // One you paused yourself stays paused, whatever its end date.
+        var paused = saved
+        paused.lastDay = nil
+        var other = AutomationDraft(paused)
+        other.lastDay = AutomationDraft.monthFromNow
+        #expect(other.automation.isPaused)
+    }
+
     @Test func aBlankNameComesFromThePrompt() {
         var draft = AutomationDraft(projectID: UUID())
         draft.prompt = "Summarize the open pull requests and what needs me."

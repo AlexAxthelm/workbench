@@ -216,6 +216,16 @@ struct AutomationsView: View {
         draft = AutomationDraft(projectID: home)
     }
 
+    /// The switch. One that ended needs a new end date to come back, so
+    /// turning it on opens it with one filled in.
+    private func turn(_ on: Bool, _ automation: Automation, in automations: AutomationsSource) {
+        if on, automation.hasEnded() {
+            draft = AutomationDraft(restarting: automation)
+        } else {
+            automations.setPaused(!on, automation.id)
+        }
+    }
+
     // MARK: A row
 
     private func row(_ automation: Automation, in automations: AutomationsSource) -> some View {
@@ -253,11 +263,12 @@ struct AutomationsView: View {
                 .fixedSize()
                 .accessibilityLabel("More for \(automation.name)")
                 Toggle("On", isOn: Binding(get: { !automation.isPaused },
-                                           set: { automations.setPaused(!$0, automation.id) }))
+                                           set: { turn($0, automation, in: automations) }))
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .labelsHidden()
-                    .help(automation.isPaused ? "Paused. Turn on to run on schedule again." : "Runs on schedule. Turn off to pause.")
+                    .help(automation.hasEnded() ? "Ended. Turn on to pick a new end date."
+                          : automation.isPaused ? "Paused. Turn on to run on schedule again." : "Runs on schedule. Turn off to pause.")
                     .accessibilityLabel("\(automation.name) runs on schedule")
             }
             .padding(14)
@@ -325,20 +336,12 @@ private struct AutomationStatusLine: View {
                         .font(.ui(size: Theme.TypeScale.meta))
                         .foregroundStyle(Theme.Status.failed)
                 } else {
-                    Text(next)
+                    Text(AutomationWording.next(for: automation, hasRun: run != nil))
                         .font(.ui(size: Theme.TypeScale.meta))
                         .foregroundStyle(.tertiary)
                 }
             }
         }
-    }
-
-    private var next: String {
-        if automation.isPaused { return "Paused" }
-        guard let date = automation.nextRun() else { return "" }
-        // Due already: the next look at the clock starts it.
-        if date <= .now { return "Starting soon" }
-        return (run == nil ? "First run " : "Next run ") + Automations.when(date)
     }
 }
 
@@ -383,6 +386,8 @@ struct AutomationDraft: Identifiable {
     var monthDay = 1
     var hour = 7
     var minute = 0
+    /// The last day it runs, or nil to keep going.
+    var lastDay: CalendarDay?
     var place = Automation.Place.branch
     var catchesUp = true
     var usageLimit: Int? = Automation.standardUsageLimit
@@ -398,6 +403,7 @@ struct AutomationDraft: Identifiable {
         projectID = automation.projectID
         agent = automation.agent
         place = automation.place
+        lastDay = automation.lastDay
         catchesUp = automation.catchesUp
         usageLimit = automation.usageLimit
         hour = automation.schedule.hour
@@ -413,6 +419,39 @@ struct AutomationDraft: Identifiable {
             often = .month
             monthDay = day
         }
+    }
+
+    /// One that ended, opened to start it again for another month.
+    init(restarting automation: Automation) {
+        self.init(automation)
+        lastDay = Self.monthFromNow
+    }
+
+    /// Where a new end date starts out.
+    static var monthFromNow: CalendarDay {
+        CalendarDay(Calendar.current.date(byAdding: .month, value: 1, to: .now) ?? .now)
+    }
+
+    /// Whether saving turns it back on: it had ended, and now has an end
+    /// date still to come, or none.
+    var restarts: Bool {
+        editing?.hasEnded() == true && lastDay.map { $0 >= CalendarDay(.now) } ?? true
+    }
+
+    /// What saving would make of it.
+    var automation: Automation {
+        var automation = editing ?? Automation(name: "", prompt: "", projectID: projectID, schedule: schedule)
+        automation.name = resolvedName
+        automation.prompt = prompt
+        automation.projectID = projectID
+        automation.agent = agent
+        automation.schedule = schedule
+        automation.lastDay = lastDay
+        automation.place = place
+        automation.catchesUp = catchesUp
+        automation.usageLimit = usageLimit
+        if restarts { automation.setPaused(false) }
+        return automation
     }
 
     var schedule: AutomationSchedule {
@@ -469,7 +508,7 @@ struct AutomationSheet: View {
                 Button("Cancel") { dismiss() }
                     .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
-                Button(draft.editing == nil ? "Add Automation" : "Save") { save() }
+                Button(draft.editing == nil ? "Add Automation" : draft.restarts ? "Save and Turn On" : "Save") { save() }
                     .buttonStyle(.prominent)
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -477,12 +516,15 @@ struct AutomationSheet: View {
         }
         .animation(Theme.Motion.state, value: error)
         .animation(Theme.Motion.state, value: draft.often)
+        .animation(Theme.Motion.state, value: draft.lastDay == nil)
         .sheetFrame(.regular)
         .onAppear { promptFocused = draft.editing == nil }
     }
 
     private var firstRun: String {
+        if draft.editing?.hasEnded() == true, !draft.restarts { return "Ended. Pick a new end date to turn it back on." }
         guard let next = draft.schedule.next(after: .now) else { return "" }
+        if let lastDay = draft.lastDay, CalendarDay(next) > lastDay { return "It ends before its next run" }
         return (draft.editing == nil ? "First run " : "Next run ") + Automations.when(next)
     }
 
@@ -581,6 +623,22 @@ struct AutomationSheet: View {
                 Spacer(minLength: 0)
             }
             Self.hairline.frame(height: 1)
+            row("Ends", symbol: "calendar") {
+                Picker("Ends", selection: hasLastDay) {
+                    Text("Never").tag(false)
+                    Text("After").tag(true)
+                }
+                .choice()
+                if let lastDay = draft.lastDay {
+                    DatePicker("Last day", selection: lastDate, in: min(lastDay, CalendarDay(.now)).start()..., displayedComponents: .date)
+                        .labelsHidden()
+                        .controlSize(.small)
+                        .fixedSize()
+                        .help("The last day it runs. After that it turns off, and you can start it again with a new date.")
+                }
+                Spacer(minLength: 0)
+            }
+            Self.hairline.frame(height: 1)
             row("Works in", symbol: "arrow.triangle.branch") {
                 Picker("Works in", selection: $draft.place) {
                     ForEach(Automation.Place.allCases, id: \.self) { Text($0.name).tag($0) }
@@ -633,6 +691,15 @@ struct AutomationSheet: View {
         }
     }
 
+    private var hasLastDay: Binding<Bool> {
+        Binding { draft.lastDay != nil } set: { draft.lastDay = $0 ? draft.lastDay ?? AutomationDraft.monthFromNow : nil }
+    }
+
+    /// The last day as a date, which is what the date field edits.
+    private var lastDate: Binding<Date> {
+        Binding { (draft.lastDay ?? AutomationDraft.monthFromNow).start() } set: { draft.lastDay = CalendarDay($0) }
+    }
+
     private func row<Value: View>(_ label: String, symbol: String, @ViewBuilder value: () -> Value) -> some View {
         HStack(spacing: 8) {
             Image(benchSymbol: symbol)
@@ -650,16 +717,7 @@ struct AutomationSheet: View {
     }
 
     private func save() {
-        var automation = draft.editing ?? Automation(name: "", prompt: "", projectID: draft.projectID, schedule: draft.schedule)
-        automation.name = draft.resolvedName
-        automation.prompt = draft.prompt
-        automation.projectID = draft.projectID
-        automation.agent = draft.agent
-        automation.schedule = draft.schedule
-        automation.place = draft.place
-        automation.catchesUp = draft.catchesUp
-        automation.usageLimit = draft.usageLimit
-        if let problem = source.save(automation) {
+        if let problem = source.save(draft.automation) {
             error = problem
             return
         }
