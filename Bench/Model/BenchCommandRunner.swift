@@ -290,7 +290,8 @@ final class BenchCommandRunner {
         if let named = call.arguments.values["branch"]?.nilIfEmpty ?? ticket?.issue.branchName {
             branch = named
         } else {
-            branch = await Worktrees.unusedBranch(issue?.branch ?? Worktrees.suggestBranch(from: prompt), repo: parent.url)
+            let suggested = if let issue { issue.branch } else { await BranchNamer.suggest(from: prompt, agent: agent?.id ?? Agents.backgroundAgent) }
+            branch = await Worktrees.unusedBranch(suggested, repo: parent.url)
         }
         var base = (call.arguments.values["base"] ?? call.arguments.values["from"])?.nilIfEmpty
         if base == nil { base = await AgentLauncher.preferredBase(repo: parent.url) }
