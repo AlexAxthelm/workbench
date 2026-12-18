@@ -153,6 +153,13 @@ enum AgentSessions {
         resumableSession(at: sessionsFolder.appendingPathComponent("\(tabID.uuidString).json")) != nil
     }
 
+    /// The session a tab's agent is in now, if it has said.
+    static func sessionID(tabID: UUID) -> String? {
+        guard let id = record(at: sessionsFolder.appendingPathComponent("\(tabID.uuidString).json"))?["session_id"] as? String,
+              !id.isEmpty else { return nil }
+        return id
+    }
+
     /// The session recorded for this tab, if its conversation is still on disk.
     private static func resumableSession(at file: URL) -> String? {
         guard let info = record(at: file),

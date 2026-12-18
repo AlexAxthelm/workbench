@@ -227,6 +227,7 @@ bench schedule run "Summarize"        # run one now (also pause, resume, remove)
 bench open Sources/Login.swift        # a file in a tab
 bench open --diff Sources/Login.swift # its changes (--review for the whole branch)
 bench open localhost:3000             # a page in a browser tab
+bench artifact new "Settings mockup" # a page an agent writes, in a tab that updates as it saves
 bench run npm run dev                 # a command in a shell tab you can see and stop
 bench run --shortcut Build            # one of your shortcuts
 bench shortcuts                       # your shortcuts, and which are running

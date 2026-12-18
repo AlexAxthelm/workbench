@@ -52,7 +52,7 @@ public struct BenchCommand: Equatable, Sendable {
 
     /// Other words for a command, so a near miss still works.
     public static let aliases = ["list": "projects", "agents": "status", "ps": "status", "tell": "send", "message": "send",
-                                 "interrupt": "stop", "cleanup": "remove", "history": "sessions", "preview": "open",
+                                 "interrupt": "stop", "cleanup": "remove", "history": "sessions", "preview": "open", "artifacts": "artifact", "mockup": "artifact",
                                  "select": "show", "focus": "show", "automations": "schedule", "automation": "schedule", "cron": "schedule", "limits": "usage", "--help": "help", "-h": "help"]
 
     /// Every command, in the order help lists them.
@@ -163,6 +163,15 @@ public struct BenchCommand: Equatable, Sendable {
                      examples: ["bench open Sources/App/Login.swift", "bench open http://localhost:3000",
                                 "bench open --diff Sources/App/Login.swift", "bench open --review"],
                      valueOptions: ["project"], flags: ["diff", "review"]),
+        BenchCommand("artifact", "new <title> | open <name> | guide",
+                     summary: "Make a page to look at, like a mockup, explainer, plan or report: one HTML file shown in a tab that updates as you edit it.",
+                     when: "the user asks for a mockup, prototype, diagram, explainer, report, plan or anything else they'll want to look at rather than read in the chat",
+                     notes: ["`new` makes `.bench/artifacts/<name>.html` in this project from a starter page, opens it in a tab, and prints its path and the rules for a good page. Then write the page into that file with your own edit tools.",
+                             "The tab reloads each time the file is saved, so keep editing the same file when the user asks for changes.",
+                             "`open` shows one again, by its name or path. `guide` prints the rules again.",
+                             "Git ignores the folder (through `.git/info/exclude`), so pages stay out of commits. Move one out of the folder to keep it in the repo."],
+                     examples: ["bench artifact new \"Settings screen redesign\"", "bench artifact open settings-screen-redesign", "bench artifact guide"],
+                     valueOptions: ["project"]),
         BenchCommand("page", "shot [--full] | read [--all] | console [--all] | click <number or name> | type <number or name> <text> [--enter] | wait <text> | go <address>  [--tab <name>]",
                      summary: "Look at the page in one of this project's browser tabs, and click and type in it.",
                      when: "you changed a web page and want to check it works, the user asks how a page looks or what's on it, or something on a page isn't working",

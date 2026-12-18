@@ -100,6 +100,7 @@ final class BenchCommandRunner {
         case "schedule": try await schedule(call)
         case "open": try await open(call)
         case "page": try await page(call)
+        case "artifact": try artifact(call)
         case "run": try run(call)
         case "shortcuts": try shortcuts(call)
         case "ports": try ports(call)
@@ -840,6 +841,82 @@ final class BenchCommandRunner {
         let result = notify(NotifyRequest(tabID: call.request.tabID, target: target, title: title, message: trimmed))
         guard result.ok else { throw Self.fail(result.message) }
         return result.message
+    }
+
+    // MARK: Artifacts
+
+    /// `bench artifact`: a page an agent makes on this Mac, shown in a tab.
+    private func artifact(_ call: Call) throws -> String {
+        let project = try project(home(call))
+        let words = call.arguments.positional
+        guard let verb = words.first?.lowercased(), ["new", "open", "guide"].contains(verb) else {
+            throw call.usage("Say what to do: new, open or guide.")
+        }
+        let folder = project.url.appendingPathComponent(LocalArtifacts.folder)
+        switch verb {
+        case "guide":
+            return LocalArtifacts.guide
+        case "new":
+            guard let title = call.arguments.text(from: 1)?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else {
+                throw call.usage("Give the page a title, like `bench artifact new \"Settings redesign\"`.")
+            }
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            } catch {
+                throw Self.fail("Couldn't make \(folder.path): \(error.localizedDescription)")
+            }
+            LocalArtifacts.ignoreInGit(project: project.url)
+            let file = LocalArtifacts.unusedFile(for: title, in: folder)
+            let tab = call.request.tabID.flatMap { id in store.projects.lazy.flatMap(\.tabs).first { $0.id == id } }
+            let agent = tab.flatMap { $0.kind == .agent ? ($0.agent ?? .standard) : nil }
+            let info = LocalArtifacts.Info(title: title, agent: agent?.rawValue,
+                                           session: call.request.tabID.flatMap(AgentSessions.sessionID(tabID:)), created: .now)
+            do {
+                try LocalArtifacts.template(info).write(to: file, atomically: true, encoding: .utf8)
+            } catch {
+                throw Self.fail("Couldn't write \(file.path): \(error.localizedDescription)")
+            }
+            store.openPreview(file, in: project.id)
+            return """
+                Made \(LocalArtifacts.folder)/\(file.lastPathComponent) and opened it in a tab in \(label(project)).
+                Full path: \(file.path)
+
+                It holds a starter page. Write the real page into that file with your own edit tools; \
+                the tab reloads each time you save.
+
+                \(LocalArtifacts.guide)
+                """
+        default:
+            guard let name = call.arguments.text(from: 1)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+                throw call.usage("Say which one, by its name or path.")
+            }
+            let file = try artifactFile(named: name, in: folder, project: project, from: call.request.folder)
+            store.openPreview(file, in: project.id)
+            return "Opened \(file.lastPathComponent) in a tab in \(label(project))."
+        }
+    }
+
+    /// An artifact by path, by file name with or without `.html`, or by
+    /// part of its name when only one matches.
+    private func artifactFile(named name: String, in folder: URL, project: Project, from asked: String?) throws -> URL {
+        let expanded = (name as NSString).expandingTildeInPath
+        let base = URL(fileURLWithPath: asked ?? project.path)
+        let direct = expanded.hasPrefix("/") ? URL(fileURLWithPath: expanded) : base.appendingPathComponent(expanded)
+        if WebLinks.isLocalPage(direct), FileManager.default.fileExists(atPath: direct.path) { return direct.standardizedFileURL }
+        let pages = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .filter(WebLinks.isLocalPage)
+            .sorted { $0.deletingPathExtension().lastPathComponent < $1.deletingPathExtension().lastPathComponent }
+        let wanted = LocalArtifacts.slug((name as NSString).lastPathComponent.replacingOccurrences(of: ".html", with: ""))
+        if let exact = pages.first(where: { $0.deletingPathExtension().lastPathComponent == wanted }) { return exact }
+        let partial = pages.filter { $0.lastPathComponent.contains(wanted) }
+        if partial.count == 1 { return partial[0] }
+        let names = pages.map { $0.deletingPathExtension().lastPathComponent }
+        if partial.count > 1 {
+            throw Self.fail("More than one artifact matches “\(name)”: \(partial.map { $0.deletingPathExtension().lastPathComponent }.joined(separator: ", ")).")
+        }
+        throw Self.fail(names.isEmpty
+                        ? "\(label(project)) has no artifacts yet. Make one with `bench artifact new <title>`."
+                        : "No artifact called “\(name)”. Here: \(names.joined(separator: ", ")).")
     }
 
     // MARK: Pages
