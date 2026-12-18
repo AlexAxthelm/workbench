@@ -17,6 +17,10 @@ Workbench runs Google's Antigravity CLI (`agy`, which runs Gemini) in the same t
 
 Starting, resuming and past sessions (with conversation titles and `-i` / worktree sessions). Working, waiting and done states (including keeping the tab working while async subagents or background tasks run). The chat with commands, file changes, single and multi-edit diffs, compaction boundaries, user-facing plan artifacts, and images. Allow and deny for commands, file edits, and new file creations. The folder trust prompt as a card. Its multiple-choice questions (`ask_question`) as cards, answered from the chat or the phone. Live subagent progress in the right sidebar, chat bar, and inline cards. Models, effort, and accurate 1M context windows. Permission modes (and `usageIndicators` compatibility). Compact and Clear from the chat's menu, plus Antigravity-specific slash commands and `/status`. Recaps and task splitting through `agy -p` when Antigravity is your default agent. Agents on a branch, and `bench agent --with antigravity`. Token totals in spend. Plan limits from `agy usage` in the sidebar's rings while an Antigravity tab is in front.
 
+## Artifacts
+
+Antigravity has no artifacts of its own, so its bench note tells it to make pages with `bench artifact new` when you ask for a mockup, explainer, report or plan. The page is an HTML file in `.bench/artifacts/` that opens in a Workbench tab, reloads each time Antigravity saves it, and shows in the Artifacts tab marked "by Antigravity". The note reaches it through the plugin's SessionStart hook, so it needs the Workbench plugin installed.
+
 ## What doesn't yet
 
 - Side questions (`/btw`). `agy -p "/btw ..."` isn't supported in print mode, and `/btw` only works in its terminal.

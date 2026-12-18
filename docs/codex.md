@@ -14,6 +14,12 @@ Workbench runs OpenAI's Codex in the same tabs it runs Claude Code in, with the 
 
 Starting, resuming and past sessions. Working, waiting and done states. The chat with commands, file changes and diffs. Allow and deny for commands. The folder trust and hook review prompts as cards. Model and effort switching (for the session only). Compact and Clear. Side questions. Recaps and task splitting through `codex exec` when Codex is your default agent. Agents on a branch, and `bench agent --with codex`. Token totals in spend. Plan limits in the sidebar's rings while a Codex tab is in front.
 
+## Artifacts
+
+Codex has no artifacts of its own, so its bench note tells it to make pages with `bench artifact new` when you ask for a mockup, explainer, report or plan. The page is an HTML file in `.bench/artifacts/` that opens in a Workbench tab, reloads each time Codex saves it, and shows in the Artifacts tab marked "by Codex".
+
+In the default `workspace-write` sandbox, `bench` itself needs your approval, since it hands requests to Workbench through a folder outside the project. That's true of every `bench` command. Codex asks to run it outside the sandbox, and the chat shows that as a card. Writing the page afterward needs no approval, because the file is inside the project.
+
 ## What doesn't yet
 
 - Codex's own multiple-choice questions and plans: answer those in the terminal.

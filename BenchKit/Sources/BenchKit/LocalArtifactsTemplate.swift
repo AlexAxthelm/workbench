@@ -85,9 +85,10 @@ extension LocalArtifacts {
         th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
         th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--surface-2); }
         tr:last-child td { border-bottom: 0; }
-        /* A phone for app mockups: put a screen's content inside .screen. */
-        .device { width: 300px; max-width: 100%; aspect-ratio: 9 / 19.5; border-radius: 44px; padding: 10px; background: #111; box-shadow: 0 0 0 1px var(--border), var(--shadow); margin: 16px auto; }
-        .device .screen { height: 100%; border-radius: 34px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
+        /* A phone for app mockups: put a screen's content inside .screen.
+           It starts phone-shaped and grows with a long screen, so nothing is cut off. */
+        .device { width: 300px; max-width: 100%; border-radius: 44px; padding: 10px; background: #111; box-shadow: 0 0 0 1px var(--border), var(--shadow); margin: 16px auto; }
+        .device .screen { min-height: 610px; border-radius: 34px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
         .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
         @media (max-width: 600px) { main { padding-top: 32px; } }
         </style>
@@ -143,7 +144,8 @@ extension LocalArtifacts {
 
         1. Pick the shape before writing:
            - Mockup: the real screen, at real size, with the app's real names, copy and data. \
-        Use the .device frame for phone screens. Show 2 or 3 states side by side when the question is about a flow.
+        Use the .device frame for phone screens; it grows to fit, so show the whole screen rather than scrolling inside it. \
+        Show 2 or 3 states side by side when the question is about a flow.
            - Explainer: start with the one-sentence answer, then a diagram (inline SVG) or numbered steps, then detail.
            - Report or dashboard: the headline numbers first as cards, then a table or chart. Label units.
            - Plan or comparison: a table people can scan, a clear recommendation, and the open questions.
@@ -156,7 +158,9 @@ extension LocalArtifacts {
         6. Keep it focused: one page answers one ask. Cut sections that don't serve it.
         7. Look at it before you say it's done: `bench page shot --tab <file name>` saves a picture you can read. \
         Fix what looks wrong, then look again.
-        8. Tell the user it's open in a tab and what to look at. Don't paste the HTML into the chat.
-        9. When they ask for changes, edit the same file. Make a new artifact only for a different thing.
+        8. An artifact isn't part of the code: don't commit it, make a branch for it, or build it somewhere else and \
+        copy it in. Write it straight into the file `bench artifact new` made.
+        9. Tell the user it's open in a tab and what to look at. Don't paste the HTML into the chat.
+        10. When they ask for changes, edit the same file. Make a new artifact only for a different thing.
         """
 }

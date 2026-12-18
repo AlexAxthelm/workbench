@@ -376,7 +376,8 @@ public struct BenchCommand: Equatable, Sendable {
         explainer, report, plan or comparison, make it as an artifact: run `bench artifact new "<title>"`. It \
         makes an HTML file in the project, opens it in a tab, and prints the rules for a good page. Write the \
         page into that file, and keep editing the same file when the user asks for changes: the tab updates \
-        each time you save. Don't paste the page into the chat.
+        each time you save. Don't paste the page into the chat. If your sandbox stops `bench` from running, ask \
+        to run it outside the sandbox instead of making the page some other way.
         """
 
     /// Changes whenever the commands do, so a session can tell that the
