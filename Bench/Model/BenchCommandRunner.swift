@@ -890,8 +890,8 @@ final class BenchCommandRunner {
                 Made \(LocalArtifacts.folder)/\(file.lastPathComponent) and opened it in a tab in \(label(project)).
                 Full path: \(file.path)
 
-                It holds a starter page. Write the real page into that file with your own edit tools; \
-                the tab reloads each time you save.
+                It shows a placeholder until you write the real page into that file with your own edit \
+                tools. The tab reloads each time you save.
 
                 \(LocalArtifacts.guide)
                 """

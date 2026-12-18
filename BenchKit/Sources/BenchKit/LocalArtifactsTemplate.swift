@@ -1,10 +1,11 @@
 import Foundation
 
 extension LocalArtifacts {
-    /// A new page: complete and good-looking before the agent touches it,
-    /// so the result is decent even when only part of it gets rewritten.
-    /// Light and dark come from the same tokens, so a page can't end up
-    /// with dark text on a dark background.
+    /// A new page: a quiet placeholder that says the page is coming, shown
+    /// until the agent writes the real one. Its head already holds the
+    /// tokens and building blocks (cards, table, callout, phone frame) for
+    /// the agent to build on. Light and dark come from the same tokens, so
+    /// a page can't end up with dark text on a dark background.
     public static func template(_ info: Info) -> String {
         let title = escape(info.title)
         return """
@@ -17,8 +18,10 @@ extension LocalArtifacts {
         \(info.metaTag)
         <!--
           Made with `bench artifact new`. Run `bench artifact guide` for the rules.
-          Replace the sample content in <main> with the real thing. Keep the
-          tokens and base styles, and delete the sample blocks you don't use.
+          Replace the placeholder in <body> with the real page. Keep the tokens
+          and base styles below, and use the classes they define: .eyebrow,
+          .lede, .grid, .card, .stat, .pill, .callout, .table-wrap, .device
+          and .screen, .row.
         -->
         <style>
         :root {
@@ -91,42 +94,21 @@ extension LocalArtifacts {
         .device .screen { min-height: 610px; border-radius: 34px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
         .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
         @media (max-width: 600px) { main { padding-top: 32px; } }
+        /* The placeholder shown until the page is written. */
+        .placeholder { min-height: 100vh; display: grid; place-content: center; text-align: center; padding: 24px 16px; gap: 6px; }
+        .placeholder h1 { font-size: 20px; margin: 0; }
+        .placeholder p { color: var(--muted); margin: 0; }
+        .placeholder .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin: 0 auto 10px; animation: pulse 1.4s ease-in-out infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+        @media (prefers-reduced-motion: reduce) { .placeholder .dot { animation: none; opacity: 0.6; } }
         </style>
         </head>
         <body>
-        <main>
-          <header>
-            <div class="eyebrow">Mockup</div>
-            <h1>\(title)</h1>
-            <p class="lede">One or two sentences on what this page shows and why it matters. Lead with the point.</p>
-          </header>
-
-          <h2>Sample cards</h2>
-          <div class="grid">
-            <div class="card"><div class="stat">42</div><p>A number that matters</p></div>
-            <div class="card"><h3>A short title</h3><p>A line of detail that explains it.</p></div>
-            <div class="card"><span class="pill">Status</span><p style="margin-top:8px">Something with a state.</p></div>
-          </div>
-
-          <div class="callout">A callout for the one thing a reader must not miss.</div>
-
-          <h2>Sample table</h2>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Item</th><th>Owner</th><th>Status</th></tr></thead>
-              <tbody>
-                <tr><td>First item</td><td>Someone</td><td><span class="pill">In progress</span></td></tr>
-                <tr><td>Second item</td><td>Someone else</td><td><span class="pill">Done</span></td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <h2>Sample phone screen</h2>
-          <div class="device"><div class="screen">
-            <div style="padding:52px 16px 12px"><h3 style="font-size:22px">Screen title</h3></div>
-            <div style="padding:0 16px"><div class="card"><p>Real content from the app goes here.</p></div></div>
-          </div></div>
-        </main>
+        <div class="placeholder">
+          <div class="dot"></div>
+          <h1>\(title)</h1>
+          <p>Your artifact will show up here once it's ready.</p>
+        </div>
         </body>
         </html>
 
@@ -150,7 +132,9 @@ extension LocalArtifacts {
            - Report or dashboard: the headline numbers first as cards, then a table or chart. Label units.
            - Plan or comparison: a table people can scan, a clear recommendation, and the open questions.
         2. Use real content from this project. Read the code, docs or data first. Never lorem ipsum or "Item 1".
-        3. Keep the template's tokens (--bg, --text, --accent and the rest) and base styles. \
+        3. The file starts as a placeholder. Replace everything in <body> with the real page, \
+        but keep the <head>: its tokens (--bg, --text, --accent and the rest) and base styles, and the classes \
+        listed in its comment (cards, grid, table, callout, phone frame). Wrap the page in <main>. \
         Use the tokens for every color so light and dark mode both work. Never hard-code a dark text color.
         4. One file: CSS and JS inline. Scripts only from cdnjs.cloudflare.com, cdn.jsdelivr.net or unpkg.com, \
         with an exact version. No build step. Images as inline SVG or data: URIs.

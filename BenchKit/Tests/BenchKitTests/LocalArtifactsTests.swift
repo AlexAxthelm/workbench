@@ -44,6 +44,19 @@ struct LocalArtifactsTests {
         #expect(!page.contains("<script src"))
     }
 
+    @Test func aNewPageIsAPlaceholderWithTheBuildingBlocksReady() {
+        let page = LocalArtifacts.template(LocalArtifacts.Info(title: "Settings mockup"))
+        let body = page.components(separatedBy: "<body>").last ?? ""
+        #expect(body.contains("Your artifact will show up here once it's ready."))
+        #expect(body.contains("Settings mockup"))
+        #expect(!body.contains("Sample"))
+        #expect(!body.contains("42"))
+        // What the agent builds with is still in the head.
+        for name in [".card", ".grid", ".table-wrap", ".callout", ".device", "--accent"] {
+            #expect(page.contains(name), "\(name)")
+        }
+    }
+
     @Test func gitIgnoresTheFolderOnce() {
         let added = LocalArtifacts.excluding("# git ls-files --others\n*.swp\n")
         #expect(added == "# git ls-files --others\n*.swp\n# Pages agents make in Workbench\n/.bench/artifacts/\n")

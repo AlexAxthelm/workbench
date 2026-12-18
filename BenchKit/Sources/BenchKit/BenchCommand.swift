@@ -166,7 +166,7 @@ public struct BenchCommand: Equatable, Sendable {
         BenchCommand("artifact", "new <title> | open <name> | list | guide",
                      summary: "Make a page to look at, like a mockup, explainer, plan or report: one HTML file shown in a tab that updates as you edit it.",
                      when: "the user asks for a mockup, prototype, diagram, explainer, report, plan or anything else they'll want to look at rather than read in the chat",
-                     notes: ["`new` makes `.bench/artifacts/<name>.html` in this project from a starter page, opens it in a tab, and prints its path and the rules for a good page. Then write the page into that file with your own edit tools.",
+                     notes: ["`new` makes `.bench/artifacts/<name>.html` in this project, shows it in a tab with a placeholder until you write the page, and prints its path and the rules for a good page. Then write the page into that file with your own edit tools.",
                              "The tab reloads each time the file is saved, so keep editing the same file when the user asks for changes.",
                              "`open` shows one again, by its name or path. `list` prints this project's artifacts, newest first: pages made here and the ones Claude published. `guide` prints the rules again.",
                              "Git ignores the folder (through `.git/info/exclude`), so pages stay out of commits. Move one out of the folder to keep it in the repo."],
