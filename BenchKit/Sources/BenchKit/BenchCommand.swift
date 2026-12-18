@@ -158,6 +158,7 @@ public struct BenchCommand: Equatable, Sendable {
                      when: "the user asks to see a file, a diff, the changes on a branch, or a page such as a dev server",
                      notes: ["It brings that project to the front, so use it when asked to show something, not on your own.",
                              "A URL opens in Workbench's own preview tab, not the browser.",
+                             "An HTML file named by path opens as its source. To see it as a page, give its `file://` address. The page reloads by itself when the file changes.",
                              "`--diff` with no file opens the review of everything changed on the branch."],
                      examples: ["bench open Sources/App/Login.swift", "bench open http://localhost:3000",
                                 "bench open --diff Sources/App/Login.swift", "bench open --review"],

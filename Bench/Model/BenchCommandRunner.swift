@@ -750,8 +750,11 @@ final class BenchCommandRunner {
     }
 
     /// "http://localhost:3000" from that, from "localhost:3000", or from ":3000".
+    /// A "file://" address to an HTML file opens as a page too; a plain
+    /// path opens the file itself.
     private static func webAddress(_ text: String) -> URL? {
         if text.hasPrefix("http://") || text.hasPrefix("https://") { return URL(string: text) }
+        if text.hasPrefix("file://"), let url = URL(string: text), WebLinks.isLocalPage(url) { return url }
         if text.hasPrefix(":"), Int(text.dropFirst()) != nil { return URL(string: "http://localhost\(text)") }
         if text.hasPrefix("localhost") || text.hasPrefix("127.0.0.1") { return URL(string: "http://\(text)") }
         return nil

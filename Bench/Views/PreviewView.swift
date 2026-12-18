@@ -16,6 +16,10 @@ final class PreviewPages {
 
     private var pages: [UUID: WebPage] = [:]
     private var zooms: [UUID: Double] = [:]
+    /// For tabs on an HTML file on this Mac: the file as the page has it,
+    /// so the tab can reload when the file changes, even while it was out
+    /// of sight.
+    @ObservationIgnored private var edits: [UUID: LocalPageEdits] = [:]
     @ObservationIgnored private var consoles: [UUID: PageConsole] = [:]
     /// Which agent is clicking and typing in each tab, for the tab's bar.
     let driving = PageDriving()
@@ -67,7 +71,32 @@ final class PreviewPages {
             driving.forget(id)
             permissions.forget(id)
             zooms[id] = nil
+            edits[id] = nil
         }
+    }
+
+    // MARK: Local pages
+
+    /// A tab started loading a page: when it's an HTML file on this Mac,
+    /// the file as it is now is what the page will show.
+    func noteLoading(_ tabID: UUID, url: URL?) {
+        guard let file = LocalPageEdits.file(for: url) else {
+            edits[tabID] = nil
+            return
+        }
+        if edits[tabID]?.file == file {
+            edits[tabID]?.load(FileStamp(file))
+        } else {
+            edits[tabID] = LocalPageEdits(file: file, loaded: FileStamp(file))
+        }
+    }
+
+    /// One look at a tab's file. True when the page should reload now.
+    func lookForEdits(_ tabID: UUID, file: URL) -> Bool {
+        var tracked = edits[tabID].flatMap { $0.file == file ? $0 : nil } ?? LocalPageEdits(file: file, loaded: FileStamp(file))
+        let reload = tracked.look(FileStamp(file))
+        edits[tabID] = tracked
+        return reload
     }
 
     // MARK: Zoom
@@ -210,10 +239,47 @@ struct PreviewView: View {
         }
         .onChange(of: page.title) { noteWhereThePageIs() }
         .onChange(of: page.isLoading) { _, loading in
+            if loading { previews.noteLoading(tabID, url: page.url) }
             // Going anywhere else, by a link or Back, leaves a failure behind.
             if loading, destination == nil { failure = nil }
             if !loading, previews.zoom(of: tabID) != 1 { previews.applyZoom(tabID) }
         }
+        // A page an agent is writing updates as the file changes.
+        .task(id: LocalPageEdits.file(for: page.url)) {
+            guard let file = LocalPageEdits.file(for: page.url) else { return }
+            await followEdits(to: file)
+        }
+    }
+
+    // MARK: Live reload
+
+    /// How often an HTML file on this Mac is looked at while its tab is
+    /// on screen. A change shows after two looks.
+    static let editLookInterval: Duration = .milliseconds(250)
+
+    /// Reloads the page each time its file changes and then holds still,
+    /// for as long as the tab is on screen and on that file.
+    private func followEdits(to file: URL) async {
+        while !Task.isCancelled {
+            await Attention.shared.untilOnScreen()
+            if !page.isLoading, failure == nil, previews.lookForEdits(tabID, file: file) {
+                await reloadKeepingPlace()
+            }
+            try? await Task.sleep(for: Self.editLookInterval)
+        }
+    }
+
+    /// Reloads the page and scrolls back to where it was, so watching a
+    /// long page being written doesn't mean finding your place again.
+    private func reloadKeepingPlace() async {
+        let place = (try? await page.callJavaScript("return [window.scrollX, window.scrollY]")) as? [Double]
+        do {
+            for try await _ in page.reload() {}
+        } catch {
+            return
+        }
+        guard let place, place.count == 2, place != [0, 0] else { return }
+        _ = try? await page.callJavaScript("window.scrollTo(x, y)", arguments: ["x": place[0], "y": place[1]])
     }
 
     // MARK: Page
