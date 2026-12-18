@@ -16,6 +16,12 @@ hooks.PermissionRequest=[{hooks=[{type="command",command="if [ -n \"$BENCH_STATE
 PostToolUse
 hooks.PostToolUse=[{hooks=[{type="command",command="if [ -n \"$BENCH_STATE_FILE\" ]; then e=$(cat); q=\"$BENCH_STATE_FILE.question.json\"; if [ \"$(cat \"$BENCH_STATE_FILE\" 2>/dev/null)\" = waiting ] && [ -f \"$q\" ]; then c=$(sed -nE 's/.*\"tool_input\":\\{\"command\":(\"([^\"\\\\]|\\\\.)*\").*/\\1/p' \"$q\" | head -n 1); case \"$e\" in *\"\\\"command\\\":$c\"*) ;; *) exit 0 ;; esac; fi; printf 'working' > \"$BENCH_STATE_FILE.$$.tmp\" && mv -f \"$BENCH_STATE_FILE.$$.tmp\" \"$BENCH_STATE_FILE\"; fi"}]}]
 
+PreCompact
+hooks.PreCompact=[{hooks=[{type="command",command="if [ -n \"$BENCH_STATE_FILE\" ]; then cat > \"$BENCH_STATE_FILE.compact.$$.tmp\" && mv -f \"$BENCH_STATE_FILE.compact.$$.tmp\" \"$BENCH_STATE_FILE.compact.json\"; fi"}]}]
+
+PostCompact
+hooks.PostCompact=[{hooks=[{type="command",command="if [ -n \"$BENCH_STATE_FILE\" ]; then cat > \"$BENCH_STATE_FILE.compacted.$$.tmp\" && mv -f \"$BENCH_STATE_FILE.compacted.$$.tmp\" \"$BENCH_STATE_FILE.compacted.json\"; fi"}]}]
+
 Stop
 hooks.Stop=[{hooks=[{type="command",command="if [ -n \"$BENCH_STATE_FILE\" ]; then printf 'done' > \"$BENCH_STATE_FILE.$$.tmp\" && mv -f \"$BENCH_STATE_FILE.$$.tmp\" \"$BENCH_STATE_FILE\"; fi"},{type="command",command="if [ -n \"$BENCH_STATE_FILE\" ]; then cat > \"$BENCH_STATE_FILE.stop.$$.tmp\" && mv -f \"$BENCH_STATE_FILE.stop.$$.tmp\" \"$BENCH_STATE_FILE.stop.json\"; fi"}]}]
 

@@ -82,6 +82,10 @@ struct CodexProvider: AgentProvider {
         // Codex is asking to run something it isn't allowed to yet.
         ("PermissionRequest", [Hook.writeState(.waiting), Hook.saveEvent("question")]),
         ("PostToolUse", [Hook.workingAfterTool]),
+        // A /compact doesn't reach Stop, so these show it compacting and
+        // read the smaller context as soon as it's done.
+        ("PreCompact", [Hook.saveEvent("compact")]),
+        ("PostCompact", [Hook.saveEvent("compacted")]),
         ("Stop", [Hook.writeState(.done), Hook.saveEvent("stop")]),
         // You stopped it, so it's your turn again.
         ("Interrupt", [Hook.writeState(.done)]),
