@@ -164,6 +164,14 @@ nonisolated struct AntigravityTranscripts: AgentTranscripts {
             case "GENERIC":
                 // A step you turned down, or stopped: the turn ends there.
                 if AntigravityTranscriptFormat.wasDenied(step) { stats.interruptedAt = time }
+            case "CHECKPOINT":
+                // A compaction. Its input is the old context; what's left is
+                // the cached instructions plus the summary it wrote, which
+                // the next reply will confirm.
+                guard stats.seen.insert("step-\(index)").inserted else { continue }
+                func tokens(_ key: String) -> Int { (step[key] as? NSNumber)?.intValue ?? 0 }
+                let after = tokens("cache_read_tokens") + tokens("output_tokens")
+                if after > 0 { stats.usage.contextTokens = after }
             default:
                 break
             }
