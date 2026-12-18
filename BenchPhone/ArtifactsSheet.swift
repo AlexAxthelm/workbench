@@ -1,7 +1,7 @@
 import BenchKit
 import SwiftUI
 
-/// The pages Claude published for a project, newest first, in a sheet.
+/// The pages made for a project, newest first, in a sheet.
 struct ArtifactsSheet: View {
     let links: [ArtifactLink]?
     @Environment(\.dismiss) private var dismiss
@@ -19,7 +19,8 @@ struct ArtifactsSheet: View {
 }
 
 /// The pages themselves, for the sheet and the iPad's inspector. Tapping
-/// one opens it in the Claude app if it's installed, or Safari.
+/// one opens it in the Claude app if it's installed, or Safari. A page an
+/// agent made as a file on the Mac is listed, but opens only there.
 struct ArtifactsList: View {
     let links: [ArtifactLink]?
     @Environment(\.openURL) private var openURL
@@ -29,7 +30,7 @@ struct ArtifactsList: View {
             if let links {
                 if links.isEmpty {
                     EmptyStateScaffold(title: "No Artifacts Yet",
-                                       message: "Pages Claude publishes for this project, like dashboards and mockups, show up here.") {
+                                       message: "Pages your agents make for this project, like dashboards and mockups, show up here.") {
                         ArtifactsEmptyIllustration(appeared: $0)
                     }
                 } else {
@@ -51,7 +52,7 @@ struct ArtifactsList: View {
 
     private func row(_ link: ArtifactLink) -> some View {
         Button {
-            if let url = URL(string: link.url) { openURL(url) }
+            if !link.isLocal, let url = URL(string: link.url) { openURL(url) }
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(benchSymbol: link.symbol)
@@ -67,6 +68,11 @@ struct ArtifactsList: View {
                     Text(when(link))
                         .font(.footnote)
                         .foregroundStyle(PhoneTheme.inkMuted)
+                    if link.isLocal {
+                        Text("Open it on your Mac")
+                            .font(.caption)
+                            .foregroundStyle(PhoneTheme.inkMuted.opacity(0.8))
+                    }
                     if let session = link.sessionTitle {
                         Text("From “\(session)”")
                             .font(.caption)
@@ -75,16 +81,21 @@ struct ArtifactsList: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Image(benchSymbol: "arrow.up.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PhoneTheme.inkMuted)
-                    .padding(.top, 4)
+                if !link.isLocal {
+                    Image(benchSymbol: "arrow.up.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(PhoneTheme.inkMuted)
+                        .padding(.top, 4)
+                }
             }
         }
+        .disabled(link.isLocal)
         .listRowBackground(PhoneTheme.surface)
         .contextMenu {
-            Button("Copy Link", benchSymbol: "doc.on.doc") { UIPasteboard.general.string = link.url }
-            if let url = URL(string: link.url) { ShareLink(item: url) }
+            if !link.isLocal {
+                Button("Copy Link", benchSymbol: "doc.on.doc") { UIPasteboard.general.string = link.url }
+                if let url = URL(string: link.url) { ShareLink(item: url) }
+            }
         }
     }
 
@@ -93,6 +104,7 @@ struct ArtifactsList: View {
             ? link.updated.formatted(.relative(presentation: .named))
             : link.updated.formatted(.dateTime.month(.abbreviated).day().hour().minute())
         if let version = link.version, version > 1 { return "\(time) · version \(version)" }
+        if let agent = link.agentName { return "\(time) · by \(agent)" }
         return time
     }
 }

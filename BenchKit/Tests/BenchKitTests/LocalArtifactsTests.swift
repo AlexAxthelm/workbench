@@ -73,4 +73,32 @@ struct LocalArtifactsTests {
         let text = try String(contentsOf: expected, encoding: .utf8)
         #expect(text.components(separatedBy: LocalArtifacts.excludeLine).count == 2)
     }
+
+    @Test func aProjectsPagesAreListedNewestFirst() throws {
+        let project = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: project) }
+        #expect(LocalArtifacts.links(inProject: project).isEmpty)
+        let folder = project.appendingPathComponent(LocalArtifacts.folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let older = folder.appendingPathComponent("sync-explainer.html")
+        try LocalArtifacts.template(.init(title: "How sync works", agent: "codex", session: "s1")).write(to: older, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -600)], ofItemAtPath: older.path)
+        let newer = folder.appendingPathComponent("hand-made.html")
+        try "<p>no head</p>".write(to: newer, atomically: true, encoding: .utf8)
+        try "not a page".write(to: folder.appendingPathComponent("notes.txt"), atomically: true, encoding: .utf8)
+
+        let links = LocalArtifacts.links(inProject: project) { $0 == "codex" ? "Codex" : nil }
+        #expect(links.map(\.title) == ["Hand made", "How sync works"])
+        #expect(links.filter(\.isLocal).count == 2)
+        #expect(links[1].agentName == "Codex")
+        #expect(links[1].sessionID == "s1")
+        #expect(links[0].agentName == nil)
+    }
+
+    @Test func oldLinksWithoutAnAgentStillDecode() throws {
+        let json = #"{"url":"https://claude.ai/artifact/abc","title":"T","updated":0}"#
+        let link = try JSONDecoder().decode(ArtifactLink.self, from: Data(json.utf8))
+        #expect(link.agentName == nil)
+        #expect(!link.isLocal)
+    }
 }

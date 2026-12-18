@@ -122,8 +122,8 @@ struct InspectorBand<Picker: View>: View {
     }
 }
 
-/// The pages Claude published for a project, newest first, split into
-/// today and earlier. Click one to open it where you chose artifacts
+/// The pages made for a project, newest first, split into today and
+/// earlier: Claude's published ones and the files agents made here. Click one to open it where you chose artifacts
 /// should open; pointing at one offers both places by name. Local servers
 /// running in the project's tabs are listed above the pages.
 struct ArtifactsPanel: View {
@@ -143,7 +143,7 @@ struct ArtifactsPanel: View {
         } else if let links {
             if links.isEmpty {
                 EmptyStateScaffold(title: "No Artifacts Yet",
-                                   message: "Pages Claude publishes for this project, like dashboards and mockups, show up here. So do local servers running in its tabs.",
+                                   message: "Pages your agents make for this project, like dashboards and mockups, show up here. So do local servers running in its tabs.",
                                    size: .compact) {
                     ArtifactsEmptyIllustration(appeared: $0)
                 }
@@ -313,9 +313,13 @@ private struct ArtifactRow: View {
         return store.selectedProject?.tabs.first { $0.kind == .preview && ($0.pageURL ?? $0.previewURL) == url }
     }
 
+    /// A file on another Mac can't open from here.
+    private var opens: Bool { opensInTabs || !link.isLocal }
+
     /// Where a click on the row goes, in words.
     private var clickHelp: String {
         if openTab != nil { return "Go to this page's tab" }
+        if link.isLocal { return opensInTabs ? "Open in a Workbench tab" : "This page is a file on that Mac, so it opens there" }
         guard opensInTabs else { return "Open in your browser" }
         switch ArtifactLinkTarget(rawValue: target) {
         case .workbench: return "Open in a Workbench tab"
@@ -365,12 +369,20 @@ private struct ArtifactRow: View {
             .inspectorRow(isSelected: openTab != nil, isHovering: isHovering)
         }
         .buttonStyle(.pressable)
-        .onHover { isHovering = $0 }
+        .disabled(!opens)
+        .onHover { isHovering = $0 && opens }
         .help(clickHelp)
         .contextMenu {
-            if opensInTabs { Button("Open in Workbench Tab", action: openInTab) }
-            Button("Open in Browser", action: openInBrowser)
-            Button("Copy Link", action: copy)
+            if opens {
+                if opensInTabs { Button("Open in Workbench Tab", action: openInTab) }
+                Button("Open in Browser", action: openInBrowser)
+                if link.isLocal {
+                    Button("Show in Finder", action: showInFinder)
+                    Button("Copy Path", action: copy)
+                } else {
+                    Button("Copy Link", action: copy)
+                }
+            }
         }
     }
 
@@ -398,8 +410,13 @@ private struct ArtifactRow: View {
             Button(browser, action: openInBrowser)
                 .help("Open in your browser")
             separator
-            Button(copyTitle, action: copy)
-                .help("Copy this page's link")
+            if link.isLocal {
+                Button("Finder", action: showInFinder)
+                    .help("Show the file in Finder")
+            } else {
+                Button(copyTitle, action: copy)
+                    .help("Copy this page's link")
+            }
         }
         .lineLimit(1)
         .fixedSize()
@@ -414,13 +431,15 @@ private struct ArtifactRow: View {
             ? link.updated.formatted(.relative(presentation: .named))
             : link.updated.formatted(.dateTime.month(.abbreviated).day().hour().minute())
         if let version = link.version, version > 1 { return "\(time) · version \(version)" }
+        if let agent = link.agentName { return "\(time) · by \(agent)" }
         return time
     }
 
     /// The row itself: the page's tab if it has one, or else wherever you
     /// chose artifacts should open.
     private func open() {
-        if openTab != nil {
+        // A page on this Mac opens in a tab, where it updates as it's written.
+        if openTab != nil || link.isLocal {
             openInTab()
         } else if let url = URL(string: link.url) {
             openURL(url)
@@ -436,6 +455,14 @@ private struct ArtifactRow: View {
     }
 
     private func copy() {
-        Toasts.shared.copy(link.url, saying: "Link copied", symbol: "link")
+        if link.isLocal, let url = URL(string: link.url) {
+            Toasts.shared.copy(url.path, saying: "Path copied", symbol: "doc.on.doc")
+        } else {
+            Toasts.shared.copy(link.url, saying: "Link copied", symbol: "link")
+        }
+    }
+
+    private func showInFinder() {
+        if let url = URL(string: link.url) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
     }
 }

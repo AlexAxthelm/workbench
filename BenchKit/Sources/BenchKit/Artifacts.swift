@@ -1,7 +1,8 @@
 import Foundation
 
-/// A web page Claude published to claude.ai, like a dashboard, a mockup,
-/// or a write-up.
+/// A page made for a project, like a dashboard, a mockup, or a write-up:
+/// one Claude published to claude.ai, or an HTML file an agent made on
+/// the Mac with `bench artifact new`, whose `url` is a `file://` address.
 public struct ArtifactLink: Codable, Sendable, Hashable, Identifiable {
     public var id: String { url }
     public var url: String
@@ -15,9 +16,11 @@ public struct ArtifactLink: Codable, Sendable, Hashable, Identifiable {
     /// The conversation that published it, and that conversation's title.
     public var sessionID: String?
     public var sessionTitle: String?
+    /// The agent that made a page on the Mac, by name, like "Codex".
+    public var agentName: String?
 
     public init(url: String, title: String, updated: Date, version: Int? = nil, icon: String? = nil,
-                sessionID: String? = nil, sessionTitle: String? = nil) {
+                sessionID: String? = nil, sessionTitle: String? = nil, agentName: String? = nil) {
         self.url = url
         self.title = title
         self.updated = updated
@@ -25,7 +28,12 @@ public struct ArtifactLink: Codable, Sendable, Hashable, Identifiable {
         self.icon = icon
         self.sessionID = sessionID
         self.sessionTitle = sessionTitle
+        self.agentName = agentName
     }
+
+    /// A file on the Mac that made it, not a page on the web. It only
+    /// opens on that Mac.
+    public var isLocal: Bool { url.hasPrefix("file://") }
 
     /// An SF Symbol for its icon word.
     public var symbol: String { ArtifactPublish.symbol(for: icon) }

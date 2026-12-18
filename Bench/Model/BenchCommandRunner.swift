@@ -100,7 +100,7 @@ final class BenchCommandRunner {
         case "schedule": try await schedule(call)
         case "open": try await open(call)
         case "page": try await page(call)
-        case "artifact": try artifact(call)
+        case "artifact": try await artifact(call)
         case "run": try run(call)
         case "shortcuts": try shortcuts(call)
         case "ports": try ports(call)
@@ -846,16 +846,25 @@ final class BenchCommandRunner {
     // MARK: Artifacts
 
     /// `bench artifact`: a page an agent makes on this Mac, shown in a tab.
-    private func artifact(_ call: Call) throws -> String {
+    private func artifact(_ call: Call) async throws -> String {
         let project = try project(home(call))
         let words = call.arguments.positional
-        guard let verb = words.first?.lowercased(), ["new", "open", "guide"].contains(verb) else {
-            throw call.usage("Say what to do: new, open or guide.")
+        guard let verb = words.first?.lowercased(), ["new", "open", "list", "guide"].contains(verb) else {
+            throw call.usage("Say what to do: new, open, list or guide.")
         }
         let folder = project.url.appendingPathComponent(LocalArtifacts.folder)
         switch verb {
         case "guide":
             return LocalArtifacts.guide
+        case "list":
+            let links = await ArtifactLibrary.shared.load(path: project.path)
+            guard !links.isEmpty else { return "\(label(project)) has no artifacts yet. Make one with `bench artifact new <title>`." }
+            return links.map { link in
+                let place = link.isLocal ? (URL(string: link.url)?.path ?? link.url) : link.url
+                let when = link.updated.formatted(.dateTime.year().month(.abbreviated).day().hour().minute())
+                let who = link.agentName.map { " · by \($0)" } ?? (link.isLocal ? "" : " · published by Claude")
+                return "\(link.title)\n  \(place)\n  \(when)\(who)"
+            }.joined(separator: "\n")
         case "new":
             guard let title = call.arguments.text(from: 1)?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else {
                 throw call.usage("Give the page a title, like `bench artifact new \"Settings redesign\"`.")

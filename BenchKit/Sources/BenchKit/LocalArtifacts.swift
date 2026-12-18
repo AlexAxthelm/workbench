@@ -130,6 +130,27 @@ public enum LocalArtifacts {
             .replacingOccurrences(of: "&amp;", with: "&")
     }
 
+    // MARK: Finding them
+
+    /// The pages in a project's artifacts folder, newest change first.
+    /// `agentName` turns an agent's id into the name to show.
+    public static func links(inProject folder: URL, agentName: (String) -> String? = { _ in nil }) -> [ArtifactLink] {
+        let pages = folder.appendingPathComponent(self.folder)
+        let files = (try? FileManager.default.contentsOfDirectory(at: pages, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        return files
+            .filter { ["html", "htm"].contains($0.pathExtension.lowercased()) }
+            .compactMap { file -> ArtifactLink? in
+                guard let handle = FileHandle(forReadingAtPath: file.path) else { return nil }
+                defer { try? handle.close() }
+                let head = (try? handle.read(upToCount: 16_384)).flatMap { String(decoding: $0, as: UTF8.self) } ?? ""
+                let info = Info(html: head, fallbackTitle: ArtifactPublish.name(fromPath: file.path) ?? file.lastPathComponent)
+                let modified = (try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date) ?? .distantPast
+                return ArtifactLink(url: file.standardizedFileURL.absoluteString, title: info.title, updated: modified,
+                                    sessionID: info.session, agentName: info.agent.flatMap(agentName))
+            }
+            .sorted { $0.updated > $1.updated }
+    }
+
     // MARK: Git
 
     /// The `info/exclude` file git reads for a project folder, shared by
