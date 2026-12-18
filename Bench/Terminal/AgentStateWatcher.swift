@@ -123,6 +123,8 @@ final class AgentStateWatcher {
     private var cache: [String: CachedFile] = [:]
     /// A read is coming: hooks write a few files per event, so they share one.
     private var readPending = false
+    /// Tabs to count as changed on the next read, though no file did.
+    private var rereads: Set<UUID> = []
 
     init(onChange: @escaping ([UUID: AgentDetails], Set<UUID>) -> Void) {
         self.onChange = onChange
@@ -186,7 +188,8 @@ final class AgentStateWatcher {
         let files = (try? FileManager.default.contentsOfDirectory(
             at: AgentSessions.stateFolder, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])) ?? []
         var all: [UUID: AgentDetails] = [:]
-        var changed: Set<UUID> = []
+        var changed = rereads
+        rereads = []
         var seen: Set<String> = []
         // After /clear the transcript changes, so use the newest file's path.
         var transcriptDates: [UUID: Date] = [:]
@@ -199,7 +202,8 @@ final class AgentStateWatcher {
             let modified = values?.contentModificationDate
             seen.insert(name)
             var cached = cache[name]
-            if cached == nil || cached?.modified != modified || cached?.size != values?.fileSize {
+            let fileChanged = cached == nil || cached?.modified != modified || cached?.size != values?.fileSize
+            if fileChanged {
                 cached = CachedFile(modified: modified, size: values?.fileSize)
                 if name.count == 36 {
                     cached?.text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
@@ -264,6 +268,14 @@ final class AgentStateWatcher {
                     details.compactAt = modified
                 case "compacted":
                     details.compactedAt = modified
+                    // The hook can beat the transcript's note of the new
+                    // size, so the transcript is read once more after it.
+                    if fileChanged {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                            self?.rereads.insert(id)
+                            self?.read()
+                        }
+                    }
                 case "start":
                     details.startModel = json["model"] as? String
                     details.startedAt = modified
