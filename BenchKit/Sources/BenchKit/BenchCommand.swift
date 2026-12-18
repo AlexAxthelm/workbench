@@ -349,7 +349,11 @@ public struct BenchCommand: Equatable, Sendable {
     /// running. It names only the commands that are costly to miss and
     /// points at `bench help` for the rest, so it rarely has to change and
     /// a long-running session's copy stays true.
-    public static var note: String {
+    public static var note: String { note(localArtifacts: false) }
+
+    /// The note, with a paragraph on `bench artifact` for an agent that
+    /// has no way of its own to make pages people look at.
+    public static func note(localArtifacts: Bool) -> String {
         let headline = all.filter(\.isHeadline).map { command in
             "`\(command.usage)`: \(command.summary) Use it when \(command.when)."
         }
@@ -363,8 +367,17 @@ public struct BenchCommand: Equatable, Sendable {
             app, so trust it over this note. If bench can't do what was asked, say so and don't substitute \
             something that only looks similar. The commands that matter most:
             \(headline.joined(separator: "\n"))
-            """
+            """ + (localArtifacts ? "\n\n" + artifactsNote : "")
     }
+
+    /// For agents without artifacts of their own: how to make one here.
+    public static let artifactsNote = """
+        When the user asks for something to look at rather than code, such as a mockup, prototype, diagram, \
+        explainer, report, plan or comparison, make it as an artifact: run `bench artifact new "<title>"`. It \
+        makes an HTML file in the project, opens it in a tab, and prints the rules for a good page. Write the \
+        page into that file, and keep editing the same file when the user asks for changes: the tab updates \
+        each time you save. Don't paste the page into the chat.
+        """
 
     /// Changes whenever the commands do, so a session can tell that the
     /// app around it has learned something since it started.

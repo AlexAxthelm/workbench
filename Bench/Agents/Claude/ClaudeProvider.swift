@@ -11,6 +11,8 @@ struct ClaudeProvider: AgentProvider {
     nonisolated init() {}
 
     let id = AgentID.claude
+    /// Claude's own Artifact tool publishes pages to claude.ai.
+    nonisolated var publishesArtifacts: Bool { true }
     let name = "Claude"
     let productName = "Claude Code"
     let symbol = "sparkle"

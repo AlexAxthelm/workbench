@@ -27,9 +27,9 @@ struct AntigravityProviderTests {
         var environment = started.environment
         // Host machine's own title command varies by user settings.
         environment["BENCH_USER_TITLE_COMMAND"] = nil
-        environment["BENCH_NOTE"] = environment["BENCH_NOTE"] == BenchCommand.note ? "<the bench note>" : "?"
+        environment["BENCH_NOTE"] = environment["BENCH_NOTE"] == BenchCommand.note(localArtifacts: true) ? "<the bench note>" : "?"
         environment["BENCH_COMMANDS"] = environment["BENCH_COMMANDS"] == BenchCommand.version ? "<the commands version>" : "?"
-        environment["BENCH_ANTIGRAVITY_START"] = environment["BENCH_ANTIGRAVITY_START"] == AntigravityPlugin.startOutput(note: BenchCommand.note)
+        environment["BENCH_ANTIGRAVITY_START"] = environment["BENCH_ANTIGRAVITY_START"] == AntigravityPlugin.startOutput(note: BenchCommand.note(localArtifacts: true))
             ? "<the bench note, as a system message>" : "?"
         let lines = environment.keys.sorted().map { "\($0)=\(plain(environment[$0]!))" }
         return "types: \(input)" + lines.joined(separator: "\n") + "\n"

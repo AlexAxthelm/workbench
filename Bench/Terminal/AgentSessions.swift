@@ -42,7 +42,9 @@ enum AgentSessions {
     /// What the agent is told about where it's running, so "start an agent
     /// on this" works without explaining the tool first. It's made from
     /// the table of commands, and points at `bench help` for the rest.
-    static var benchNote: String { BenchCommand.note }
+    static func benchNote(for provider: any AgentProvider) -> String {
+        BenchCommand.note(localArtifacts: !provider.publishesArtifacts)
+    }
 
     /// The command typed into a new agent tab's shell, and the environment
     /// it needs. A non-main account goes in through its own variable, typed
@@ -63,7 +65,7 @@ enum AgentSessions {
         // The note and the prompt go in through the environment, not typed
         // out (see `AgentLaunch.Start.prompt`).
         var environment = ["BENCH_SESSION_FILE": sessionFile.path, "BENCH_STATE_FILE": stateFile.path,
-                           "BENCH_NOTE": benchNote,
+                           "BENCH_NOTE": benchNote(for: provider),
                            // What the note described, for the hook that notices when it's out of date.
                            "BENCH_COMMANDS": BenchCommand.version]
         let start: AgentLaunch.Start

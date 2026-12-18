@@ -22,8 +22,8 @@ struct CodexLaunchGoldenTests {
         // Added only when Codex isn't installed.
         if let range = input.range(of: " || printf ") { input = String(input[..<range.lowerBound]) + "\n" }
         var environment = started.environment
-        environment["BENCH_NOTE"] = environment["BENCH_NOTE"] == BenchCommand.note ? "<the bench note>" : "?"
-        environment["BENCH_CODEX_NOTE"] = environment["BENCH_CODEX_NOTE"] == "developer_instructions=" + tomlQuote(BenchCommand.note)
+        environment["BENCH_NOTE"] = environment["BENCH_NOTE"] == BenchCommand.note(localArtifacts: true) ? "<the bench note>" : "?"
+        environment["BENCH_CODEX_NOTE"] = environment["BENCH_CODEX_NOTE"] == "developer_instructions=" + tomlQuote(BenchCommand.note(localArtifacts: true))
             ? "developer_instructions=<the bench note, quoted>" : "?"
         environment["BENCH_COMMANDS"] = environment["BENCH_COMMANDS"] == BenchCommand.version ? "<the commands version>" : "?"
         // The hook settings are the same every time, and checked on their own below.

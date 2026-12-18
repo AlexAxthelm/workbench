@@ -39,6 +39,11 @@ protocol AgentProvider: Sendable {
     /// background work never goes to it.
     nonisolated var isHidden: Bool { get }
 
+    /// True for an agent that can publish pages of its own, like Claude's
+    /// artifacts. Others are told about `bench artifact` in their note,
+    /// so they can make pages to look at too.
+    nonisolated var publishesArtifacts: Bool { get }
+
     /// Puts Workbench's hooks where the agent reads them, for an agent
     /// that can't be handed hooks for a single launch. Nil for one that can.
     nonisolated var hookInstaller: (any AgentHookInstaller)? { get }
@@ -89,6 +94,7 @@ struct AgentWording {
 
 extension AgentProvider {
     nonisolated var isHidden: Bool { false }
+    nonisolated var publishesArtifacts: Bool { false }
     nonisolated var managedCommandOptions: [String: String] { [:] }
     nonisolated var hookInstaller: (any AgentHookInstaller)? { nil }
     nonisolated func hookEvent(_ event: [String: Any]) -> [String: Any] { event }
