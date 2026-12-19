@@ -425,7 +425,7 @@ struct BenchApp: App {
     }
 
     var body: some Scene {
-        Window("Workbench", id: "main") {
+        Window("Workbench", id: MainWindow.id) {
             ContentView()
                 .showsPicturesOverWindow()
                 .showsToasts()
@@ -542,6 +542,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// terminals belong to TerminalManager, not the window, so they keep
     /// going; the Dock icon (or the menu bar icon, if it's on) brings the window back.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// A click on the Dock icon. With nothing on screen SwiftUI reopens the
+    /// main window by itself, but a smaller window left open (What's New,
+    /// Send Feedback) counts as something on screen, and then the click did
+    /// nothing. So the main window is reopened here whenever it's closed.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard hasVisibleWindows, !sender.isHidden, let open = MainWindow.open else { return true }
+        let main = sender.windows.first { $0.identifier?.rawValue == MainWindow.id }
+        // Minimized is left to the Dock, as in any other app.
+        if let main, main.isVisible || main.isMiniaturized { return true }
+        open()
+        return false
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // Unsaved edits in file tabs are asked about however the quit

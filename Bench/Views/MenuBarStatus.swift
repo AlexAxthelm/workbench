@@ -121,6 +121,8 @@ final class MenuBarItem: NSObject, NSPopoverDelegate {
 /// have the `openWindow` action and outlive the window.
 @MainActor
 enum MainWindow {
+    /// The main window's scene id, which is also its `NSWindow` identifier.
+    static let id = "main"
     static var open: (() -> Void)?
 }
 
