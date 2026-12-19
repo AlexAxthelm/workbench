@@ -200,6 +200,7 @@ public struct TranscriptTurnView: View {
                     .environment(\.markdownImages, message.images)
                     #if os(macOS)
                     .environment(\.replyProse, ReplyProse(id: turn.id, live: isLive))
+                    .modifier(ReplyGrowth(live: isLive))
                     #endif
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

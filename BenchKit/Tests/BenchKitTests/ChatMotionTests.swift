@@ -35,5 +35,16 @@ struct ChatMotionTests {
                                             period: 1.4), key: "pulse")
         #expect(sidebar.first?.preferredFrameRateRange.maximum == 30)
     }
+
+    @Test func followOnlyGlidesForSmallGrowthAtTheSameWidth() {
+        let old = CGSize(width: 320, height: 100)
+        let next = CGSize(width: 320, height: 120)
+        #expect(ReplyGrowth.shouldGlide(from: old, to: next))
+        #expect(!ReplyGrowth.shouldGlide(from: nil, to: old))
+        #expect(!ReplyGrowth.shouldGlide(from: old, to: nil))
+        #expect(!ReplyGrowth.shouldGlide(from: next, to: old))
+        #expect(!ReplyGrowth.shouldGlide(from: old, to: CGSize(width: 200, height: 120)))
+        #expect(!ReplyGrowth.shouldGlide(from: old, to: CGSize(width: 320, height: 900)))
+    }
 }
 #endif

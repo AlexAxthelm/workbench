@@ -20,6 +20,10 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
 
     @Environment(\.companionPalette) private var palette
     @Environment(\.chatTimingID) private var timingID
+    #if os(macOS)
+    @Environment(\.motionLevel) private var motionLevel
+    @State private var jumping = false
+    #endif
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var pinned = true
     /// True while your finger is on the list or it's coasting from a flick.
@@ -35,12 +39,17 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
     @State private var resyncTask: Task<Void, Never>?
 
     /// How close to the bottom still counts as at the bottom.
+    #if os(macOS)
+    private let slack: CGFloat = 4
+    #else
     private let slack: CGFloat = 40
+    #endif
 
     private struct Metrics: Equatable {
         var contentHeight: CGFloat
         var viewHeight: CGFloat
         var fromBottom: CGFloat
+        var offset: CGFloat
     }
 
     private final class Latest {
@@ -49,13 +58,22 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            #if os(macOS)
+            .environment(\.followsReply, pinned && !touching && motionLevel != .still)
+            #endif
             .environment(\.chatHistoryShift, ChatHistoryShift { delta in
                 // History above the screen changed height. The scroll view
                 // keeps its distance from the top, so what you were reading
                 // would move by that much: move with it. At the bottom,
                 // following the bottom already takes care of it.
                 guard !pinned, let metrics = latest.metrics else { return }
+                #if os(macOS)
+                // Use the actual origin. Deriving it from the heights
+                // omitted the space under the floating composer.
+                position.scrollTo(y: max(0, metrics.offset + delta))
+                #else
                 position.scrollTo(y: max(0, metrics.contentHeight - metrics.viewHeight - metrics.fromBottom + delta))
+                #endif
             })
             .contentMargins(.bottom, resyncMargin, for: .scrollContent)
             .scrollPosition($position)
@@ -65,7 +83,8 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
                 // under bars and the message box. On iPhone the container
                 // size leaves those out, so it can't be used for this.
                 Metrics(contentHeight: geo.contentSize.height, viewHeight: geo.containerSize.height,
-                        fromBottom: geo.contentSize.height + geo.contentInsets.bottom - geo.visibleRect.maxY)
+                        fromBottom: geo.contentSize.height + geo.contentInsets.bottom - geo.visibleRect.maxY,
+                        offset: geo.contentOffset.y + geo.contentInsets.top)
             } action: { old, new in
                 // Not laid out yet, as while the screen slides in.
                 guard new.viewHeight > 0, new.contentHeight > 0 else { return }
@@ -82,6 +101,11 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
                                         details: "content=\(Int(new.contentHeight)) view=\(Int(new.viewHeight))", once: true)
                     }
                 }
+                #if os(macOS)
+                // Don't interpret intermediate positions of Jump to latest
+                // as the reader leaving the bottom.
+                if jumping && !touching { return }
+                #endif
                 if new.contentHeight != old.contentHeight || new.viewHeight != old.viewHeight {
                     // The content or the view changed size, not you: keep
                     // following if you were following.
@@ -124,6 +148,13 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
             .onScrollPhaseChange { _, phase in
                 let now = phase == .tracking || phase == .interacting || phase == .decelerating
                 if now != touching { touching = now }
+                #if os(macOS)
+                if now {
+                    jumping = false
+                    resyncTask?.cancel()
+                    resyncMargin = 0
+                }
+                #endif
             }
             .onChange(of: sentKey) { _, _ in
                 // No animated scroll here. Already at the bottom, the new
@@ -136,38 +167,68 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
                 // At the bottom its margin changes would nudge the chat
                 // a point mid-animation, then again after it settled.
                 if pinned, !touching, latest.metrics?.fromBottom == 0 { return }
+                jumping = false
                 #endif
                 pinned = true
                 position.scrollTo(edge: .bottom)
                 resync()
             }
             .overlay(alignment: .bottom) {
-                if !pinned {
-                    Button {
-                        pinned = true
-                        withAnimation(.easeOut(duration: 0.2)) { position.scrollTo(edge: .bottom) }
-                    } label: {
-                        Image(benchSymbol: "arrow.down")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(palette.ink)
-                            .frame(width: 32, height: 32)
+                ZStack {
+                    if !pinned {
+                        Button {
                             #if os(macOS)
-                            // A plate on the Mac, like the message box it floats with.
-                            .plate(palette, in: Circle(), level: .mark)
+                            jumpToLatest()
                             #else
-                            .background(Circle().fill(palette.surface).shadow(color: .black.opacity(0.12), radius: 6, y: 2))
-                            .overlay(Circle().strokeBorder(palette.hairline))
+                            pinned = true
+                            withAnimation(.easeOut(duration: 0.2)) { position.scrollTo(edge: .bottom) }
                             #endif
-                            .contentShape(Circle())
+                        } label: {
+                            Image(benchSymbol: "arrow.down")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(palette.ink)
+                                .frame(width: 32, height: 32)
+                                #if os(macOS)
+                                // A plate on the Mac, like the message box it floats with.
+                                .plate(palette, in: Circle(), level: .mark)
+                                #else
+                                .background(Circle().fill(palette.surface).shadow(color: .black.opacity(0.12), radius: 6, y: 2))
+                                .overlay(Circle().strokeBorder(palette.hairline))
+                                #endif
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel("Jump to latest")
+                        .padding(.bottom, 10)
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
                     }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Jump to latest")
-                    .padding(.bottom, 10)
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
                 }
+                .animation(.snappy(duration: 0.2), value: pinned)
             }
-            .animation(.snappy(duration: 0.2), value: pinned)
     }
+
+    #if os(macOS)
+    private func jumpToLatest() {
+        pinned = true
+        guard let metrics = latest.metrics, motionLevel != .still,
+              metrics.fromBottom <= metrics.viewHeight * 1.5 else {
+            // Avoid mounting and measuring every chunk we pass through.
+            position.scrollTo(edge: .bottom)
+            resync()
+            return
+        }
+        jumping = true
+        withAnimation(ChatMotion.follow) {
+            position.scrollTo(edge: .bottom)
+        } completion: {
+            guard jumping else { return }
+            jumping = false
+            if !touching, pinned, let gap = latest.metrics?.fromBottom, gap > slack {
+                position.scrollTo(edge: .bottom)
+            }
+        }
+    }
+    #endif
 
     /// On the Mac, a long chat can open blank. The scroll view AppKit draws
     /// keeps the history's first height guess (tens of thousands of points too
@@ -185,11 +246,11 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
         resyncTask = Task { @MainActor in
             for delay in [150, 600] {
                 try? await Task.sleep(for: .milliseconds(delay))
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, pinned, !touching else { return }
                 resyncMargin = 1
                 try? await Task.sleep(for: .milliseconds(50))
                 resyncMargin = 0
-                if pinned { position.scrollTo(edge: .bottom) }
+                if !Task.isCancelled, pinned, !touching { position.scrollTo(edge: .bottom) }
             }
         }
         #endif
@@ -433,3 +494,38 @@ public extension Array where Element == TranscriptTurn {
         last { if case .user = $0.kind { true } else { false } }?.id
     }
 }
+
+#if os(macOS)
+extension EnvironmentValues {
+    @Entry var followsReply = false
+}
+
+extension ChatMotion {
+    static let follow = Animation.spring(duration: 0.22, bounce: 0)
+}
+
+/// A new row already glides into place. When more lines join the same
+/// reply, ease just the extra height so the bottom anchor follows along.
+/// Measure the real text at its final width throughout.
+struct ReplyGrowth: ViewModifier {
+    let live: Bool
+    @Environment(\.followsReply) private var follows
+    @State private var size: CGSize?
+
+    func body(content: Content) -> some View {
+        let active = live && follows
+        content
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGSize?.self) { active ? $0.size : nil } action: { measured in
+                let glide = Self.shouldGlide(from: size, to: measured)
+                withAnimation(glide ? ChatMotion.follow : nil) { size = measured }
+            }
+            .frame(height: active ? size?.height : nil, alignment: .top)
+    }
+
+    static func shouldGlide(from old: CGSize?, to new: CGSize?) -> Bool {
+        guard let old, let new, old.width == new.width else { return false }
+        return new.height > old.height && new.height - old.height <= 320
+    }
+}
+#endif
