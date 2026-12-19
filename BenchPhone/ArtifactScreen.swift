@@ -84,7 +84,9 @@ struct ArtifactPageView: View {
                 WebView(page)
                     .webViewMagnificationGestures(.enabled)
                     .webViewBackForwardNavigationGestures(.disabled)
-                    .clipped()
+                    // Down to the screen's edge, so the page's color doesn't
+                    // stop short of it. It can still scroll clear.
+                    .ignoresSafeArea(edges: .bottom)
             } else if let problem = content?.problem {
                 EmptyStateScaffold(title: "Can't open \(title)", message: problem, symbol: "doc.richtext")
             } else {

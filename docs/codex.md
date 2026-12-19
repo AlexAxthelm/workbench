@@ -16,7 +16,7 @@ Starting, resuming and past sessions. Working, waiting and done states. The chat
 
 ## Artifacts
 
-Codex has no artifacts of its own, so its bench note tells it to make pages with `bench artifact new` when you ask for a mockup, explainer, report or plan. The page is an HTML file in `.bench/artifacts/` that opens in a Workbench tab, reloads each time Codex saves it, and shows in the Artifacts tab marked "by Codex".
+Codex has no artifacts of its own, so its bench note tells it to make pages with `bench artifact new` when you ask for a mockup, explainer, report or plan. The page is an HTML file in `.bench/artifacts/` that opens in a Workbench tab, reloads each time Codex saves it, and shows in the Artifacts tab marked "by Codex". The iPhone app has the same tab, updates it on each save, and opens the page by itself when you're in the chat that made it.
 
 In the default `workspace-write` sandbox, `bench` itself needs your approval, since it hands requests to Workbench through a folder outside the project. That's true of every `bench` command. Codex asks to run it outside the sandbox, and the chat shows that as a card. Writing the page afterward needs no approval, because the file is inside the project.
 

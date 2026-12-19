@@ -469,8 +469,10 @@ public final class DemoServer {
     private static let demoArtifact = "file:///Users/demo/Code/website/.bench/artifacts/pricing-page-mockup.html"
     private static let demoArtifactPage: String = {
         let page = LocalArtifacts.template(.init(title: "Pricing page mockup", agent: "codex"))
-        let head = page.components(separatedBy: "<body>")[0]
+        // On its own line: the comment in the head mentions the tag too.
+        let head = page.components(separatedBy: "\n<body>")[0]
         return head + """
+
             <body><main>
             <p class="eyebrow">Mockup</p><h1>Pricing</h1>
             <p class="lede">Three plans, with Team picked out as the one most people want.</p>

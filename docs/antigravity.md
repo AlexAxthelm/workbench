@@ -19,7 +19,7 @@ Starting, resuming and past sessions (with conversation titles and `-i` / worktr
 
 ## Artifacts
 
-Antigravity has no artifacts of its own, so its bench note tells it to make pages with `bench artifact new` when you ask for a mockup, explainer, report or plan. The page is an HTML file in `.bench/artifacts/` that opens in a Workbench tab, reloads each time Antigravity saves it, and shows in the Artifacts tab marked "by Antigravity". The note reaches it through the plugin's SessionStart hook, so it needs the Workbench plugin installed.
+Antigravity has no artifacts of its own, so its bench note tells it to make pages with `bench artifact new` when you ask for a mockup, explainer, report or plan. The page is an HTML file in `.bench/artifacts/` that opens in a Workbench tab, reloads each time Antigravity saves it, and shows in the Artifacts tab marked "by Antigravity". The iPhone app has the same tab, updates it on each save, and opens the page by itself when you're in the chat that made it. The note reaches it through the plugin's SessionStart hook, so it needs the Workbench plugin installed.
 
 ## What doesn't yet
 
