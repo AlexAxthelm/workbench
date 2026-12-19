@@ -10,12 +10,12 @@ struct MoveSettingsGroup: View {
 
     var body: some View {
         SettingsGroup(title: "Move to Another Mac",
-                      footer: "Exports your setup to one file, in parts you choose. On the other Mac, import it and Workbench restarts with your setup. Claude sign-ins, the iPhone pairing, and your Ghostty font don't come along.") {
-            SettingsRow(title: "Export Settings", detail: "Save your setup to a file.") {
+                      footer: "Claude sign-ins, iPhone pairing and your Ghostty font stay on this Mac.") {
+            SettingsRow(title: "Export Settings", detail: "Choose which settings to save to a file.") {
                 Button("Export…") { showsExport = true }
             }
             VStack(alignment: .leading, spacing: 8) {
-                SettingsRow(title: "Import Settings", detail: "Replace parts of this Mac's setup with the ones in a file. What it replaces is backed up first.") {
+                SettingsRow(title: "Import Settings", detail: "Workbench backs up replaced settings and restarts.") {
                     Button("Import…", action: chooseFile)
                 }
                 // A line of its own, so a file that wouldn't open doesn't

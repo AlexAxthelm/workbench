@@ -43,10 +43,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
 
     /// The line under the page's title.
-    var subtitle: String {
+    var subtitle: String? {
         switch self {
-        case .general: "The editor your projects open in, where links open, what Workbench shares, and moving your setup to another Mac."
-        case .appearance: "Colors, fonts, and text size. The preview shows your choices as you make them."
+        case .general, .appearance: nil
         case .sidebar: "How your projects are sorted, and what the sidebar and the menu bar show while you work."
         case .notifications: "How Workbench gets your attention when an agent finishes or needs you, here and on your iPhone."
         case .claude: "Claude Code, Codex and Antigravity: which you use, how their tabs open, and how their work is kept going and tidied up."
@@ -301,17 +300,17 @@ struct SettingsPage: View {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(section.title)
-                            .font(.ui(size: 22, weight: .semibold))
-                        Text(section.subtitle)
-                            .font(.ui(size: 13))
-                            .foregroundStyle(.secondary)
+                            .font(.ui(size: 23, weight: .semibold))
+                        if let subtitle = section.subtitle {
+                            Text(subtitle)
+                                .font(.ui(size: 13))
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     content
                 }
                 .revealsSettingsGroups()
-                .padding(28)
-                .frame(maxWidth: 760, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .settingsColumn()
             }
             .background(TerminalTheme.shared.canvas)
             .navigationTitle("Settings")
@@ -357,6 +356,14 @@ private struct SettingsTargetFrame: PreferenceKey {
 }
 
 extension View {
+    func settingsColumn(top: CGFloat = 24) -> some View {
+        padding(.horizontal, 28)
+            .padding(.top, top)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity)
+    }
+
     /// Reports this view's place in the page while it's the one a search
     /// result asked for.
     func settingsTarget(_ isTarget: Bool) -> some View {
@@ -379,7 +386,20 @@ struct SettingsScroll<Content: View>: View {
     @Environment(AppStore.self) private var store
     @State private var highlight: String?
     @State private var position = ScrollPosition()
-    @State private var height: CGFloat = 0
+    @State private var heights = Heights()
+    @State private var targetFrame: CGRect?
+
+    private struct Heights: Equatable {
+        var viewport: CGFloat = 0
+        var content: CGFloat = 0
+    }
+
+    /// An opening Fold lays its children out at full size before the
+    /// scroll view can reach them. Follow its growing scroll range.
+    private var targetOffset: CGFloat? {
+        guard let targetFrame, heights.viewport > 0, heights.content > 0 else { return nil }
+        return max(0, min(targetFrame.midY - heights.viewport / 2, heights.content - heights.viewport))
+    }
 
     static var space: String { "settingsScroll" }
 
@@ -389,13 +409,16 @@ struct SettingsScroll<Content: View>: View {
                 .coordinateSpace(.named(Self.space))
         }
         .scrollPosition($position)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .onScrollGeometryChange(for: Heights.self) { geometry in
+            Heights(viewport: geometry.containerSize.height, content: geometry.contentSize.height)
+        } action: { _, value in
+            heights = value
+        }
         .environment(\.settingsHighlight, highlight)
-        // The marked row says where it is, in the page's own coordinates.
-        .onPreferenceChange(SettingsTargetFrame.self) { frame in
-            guard let frame else { return }
-            let top = max(0, frame.midY - height / 2)
-            withAnimation(Theme.Motion.layout) { position.scrollTo(y: top) }
+        .onPreferenceChange(SettingsTargetFrame.self) { targetFrame = $0 }
+        .onChange(of: targetOffset) { _, offset in
+            guard let offset else { return }
+            withAnimation(Theme.Motion.layout) { position.scrollTo(y: offset) }
         }
         .task(id: store.settingsTarget) {
             guard let target = store.settingsTarget else { return }
@@ -403,10 +426,6 @@ struct SettingsScroll<Content: View>: View {
                 store.settingsTarget = nil
                 return
             }
-            // The page may have only just been swapped in, or its Advanced
-            // section only just opened.
-            try? await Task.sleep(for: .milliseconds(target.isAdvanced ? 320 : 120))
-            guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.2)) { highlight = target.target }
             #if DEBUG
             if ProcessInfo.processInfo.environment["BENCH_SETTINGS_SEARCH_OPEN"] != nil {
@@ -464,11 +483,11 @@ struct SettingsGroup<Content: View>: View {
                     // rows a switch adds fade in under it, and the ones
                     // already there keep their state.
                     ForEach(rows) { row in
-                        if row.id != rows.first?.id { Divider().opacity(0.6) }
+                        if row.id != rows.first?.id { Divider().opacity(0.6).padding(.horizontal, 16) }
                         row
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 11)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 13)
                     }
                 }
             }
@@ -546,6 +565,33 @@ struct SettingsAdvanced<Content: View>: View {
     }
 }
 
+/// Keep a readable column for the label. On narrow pages the control
+/// moves below it without rebuilding the control or losing keyboard focus.
+private struct SettingsRowLayout: Layout {
+    private func measure(_ width: CGFloat, _ views: Subviews) -> (label: CGSize, control: CGSize, stacked: Bool) {
+        let control = views[1].sizeThatFits(.unspecified)
+        let remaining = width - control.width - 16
+        let stacked = remaining < 180
+        let label = views[0].sizeThatFits(.init(width: stacked ? width : remaining, height: nil))
+        return (label, control, stacked)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 704
+        let (label, control, stacked) = measure(width, subviews)
+        return CGSize(width: width, height: stacked ? label.height + 8 + control.height : max(label.height, control.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (label, control, stacked) = measure(bounds.width, subviews)
+        let y = stacked ? bounds.minY : bounds.midY - label.height / 2
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: y), proposal: .init(label))
+        let origin = stacked ? CGPoint(x: bounds.minX, y: bounds.maxY - control.height)
+                             : CGPoint(x: bounds.maxX - control.width, y: bounds.midY - control.height / 2)
+        subviews[1].place(at: origin, proposal: .init(control))
+    }
+}
+
 /// A row with a title, an optional explanation under it, and a control on
 /// the right.
 struct SettingsRow<Accessory: View>: View {
@@ -559,11 +605,11 @@ struct SettingsRow<Accessory: View>: View {
     @Environment(\.settingsHighlight) private var highlight
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
+        SettingsRowLayout() {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     Text(title)
-                        .font(.ui(size: 13))
+                        .font(.ui(size: 13, weight: .medium))
                     if let more {
                         SettingsInfoButton(title: title, text: more)
                     }
@@ -578,10 +624,9 @@ struct SettingsRow<Accessory: View>: View {
             // Only the words dim here. The control dims itself when it's
             // disabled, so fading the whole row faded it twice.
             .opacity(isEnabled ? 1 : 0.5)
-            Spacer(minLength: 12)
             // The explanation is read after the control's name, the way a
             // hint is, so VoiceOver users hear what the setting does.
-            accessory
+            VStack(alignment: .leading) { accessory }
                 .accessibilityHint(more ?? detail ?? "")
         }
         // One row per VoiceOver stop, with the title and control inside it.
@@ -655,10 +700,8 @@ private struct GeneralSettings: View {
     @AppStorage(Analytics.optedOutKey) private var analyticsOptedOut = false
 
     var body: some View {
-        SettingsGroup(title: "Editor") {
+        SettingsGroup(title: "Default apps") {
             EditorRow()
-        }
-        SettingsGroup(title: "Links") {
             WebLinksRow()
         }
         SettingsGroup(title: "Privacy") {
@@ -850,7 +893,7 @@ private struct EditorRow: View {
         let _ = (chosen, refresh)
         let current = Editors.current
         SettingsRow(title: "Open projects in",
-                    detail: "Where ⇧⌘E opens the project or worktree you're on. It's in a project's right-click menu too.",
+                    detail: "Use ⇧⌘E or right-click a project to open it.",
                     more: "It opens the folder the way code . does in a shell, without needing the editor's shell command installed. Pick Other App… for an editor that isn't listed.") {
             Picker("Open projects in", selection: Binding(
                 get: { current?.bundleID ?? "" },
@@ -872,7 +915,7 @@ private struct EditorRow: View {
                 Text("Other App…").tag(Self.otherTag)
             }
             .labelsHidden()
-            .fixedSize()
+            .frame(width: 180, alignment: .trailing)
         }
     }
 }
@@ -884,7 +927,7 @@ private struct WebLinksRow: View {
 
     var body: some View {
         SettingsRow(title: "Open web links in",
-                    detail: "Where links you click in chats, terminals, and files go.",
+                    detail: "Applies to chats, terminals and files.",
                     more: "A Workbench tab opens next to the one you're in. Links to apps, mail, and files still open in the app that handles them. Artifacts have their own setting under Agents, and when they open in a browser they use the one you pick here.") {
             Picker("Open web links in", selection: $chosen) {
                 Text(WebLinks.defaultBrowserName.map { "Default Browser (\($0))" } ?? "Default Browser")
@@ -898,7 +941,7 @@ private struct WebLinksRow: View {
                 }
             }
             .labelsHidden()
-            .fixedSize()
+            .frame(width: 180, alignment: .trailing)
         }
         .onAppear { browsers = WebLinks.installedBrowsers() }
     }

@@ -162,26 +162,33 @@ final class ChatTypography {
         return family
     }
 
-    /// Looked up once, and again whenever the menus are built, so a font
-    /// installed while Workbench is open can still be picked.
-    private static var availableFamilies = Set(NSFontManager.shared.availableFontFamilies)
+    /// Before the menus load, only the two saved choices need checking.
+    /// Avoid enumerating every font when the first chat or preview draws.
+    private static var availableFamilies: Set<String> = {
+        let chosen = [shared.textFamily, shared.codeFamily].compactMap { $0 }
+        return Set(chosen.filter { NSFontManager.shared.availableMembers(ofFontFamily: $0)?.isEmpty == false })
+    }()
 
-    /// Every family on this Mac, for the text font menu.
-    static func allFamilies() -> [String] {
-        let families = NSFontManager.shared.availableFontFamilies
-        availableFamilies = Set(families)
-        return families
-            .filter { !$0.hasPrefix(".") }
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    static func updateAvailableFamilies(_ catalog: FontCatalog) {
+        availableFamilies = Set(catalog.all)
     }
+}
 
-    /// The families whose letters are all the same width, for the code font menu.
-    static func monospacedFamilies() -> [String] {
-        allFamilies().filter { family in
-            guard let member = NSFontManager.shared.availableMembers(ofFontFamily: family)?.first,
-                  let name = member.first as? String,
-                  let font = NSFont(name: name, size: 12) else { return false }
-            return font.isFixedPitch
-        }
+/// Core Text matches font descriptors without opening a font from each
+/// family on the main thread. Keep the same order in both menus.
+nonisolated struct FontCatalog: Sendable {
+    let all: [String]
+    let monospaced: [String]
+
+    @concurrent static func load() async -> FontCatalog {
+        let names = CTFontManagerCopyAvailableFontFamilyNames() as? [String] ?? []
+        let all = names.filter { !$0.hasPrefix(".") }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let traits = [kCTFontSymbolicTrait: CTFontSymbolicTraits.traitMonoSpace.rawValue]
+        let descriptor = CTFontDescriptorCreateWithAttributes([kCTFontTraitsAttribute: traits] as CFDictionary)
+        let matches = CTFontDescriptorCreateMatchingFontDescriptors(descriptor, NSSet(object: kCTFontTraitsAttribute))
+        let faces = matches as? [CTFontDescriptor] ?? []
+        let monospaced = Set(faces.compactMap { CTFontDescriptorCopyAttribute($0, kCTFontFamilyNameAttribute) as? String })
+        return FontCatalog(all: all, monospaced: all.filter(monospaced.contains))
     }
 }
