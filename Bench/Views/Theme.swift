@@ -151,8 +151,10 @@ extension ButtonStyle where Self == BenchButtonStyle {
 /// the terminal theme makes them differ. This one picks its colors from the
 /// view's own light or dark setting.
 struct BenchSwitchStyle: ToggleStyle {
+    var showsCheckmark = false
+
     func makeBody(configuration: Configuration) -> some View {
-        BenchSwitch(configuration: configuration)
+        BenchSwitch(configuration: configuration, showsCheckmark: showsCheckmark)
     }
 }
 
@@ -160,6 +162,10 @@ struct BenchSwitchStyle: ToggleStyle {
 /// it can watch keyboard focus and draw the ring.
 private struct BenchSwitch: View {
     let configuration: ToggleStyleConfiguration
+    let showsCheckmark: Bool
+    @Environment(\.companionPalette) private var palette
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.labelsVisibility) private var labelsVisibility
@@ -177,16 +183,22 @@ private struct BenchSwitch: View {
                 if labelsVisibility != .hidden {
                     configuration.label
                 }
-                ZStack(alignment: isOn ? .trailing : .leading) {
-                    Capsule()
-                        .fill(isOn ? Color(white: dark ? 0.86 : 0.22) : Color.primary.opacity(dark ? 0.18 : 0.12))
-                    Capsule()
-                        .fill(isOn ? Color(white: dark ? 0.12 : 1) : Color(white: dark ? 0.78 : 1))
-                        .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
-                        .frame(width: 20, height: 14)
-                        .padding(2)
+                Group {
+                    if showsCheckmark {
+                        checkedTrack(isOn)
+                    } else {
+                        ZStack(alignment: isOn ? .trailing : .leading) {
+                            Capsule()
+                                .fill(isOn ? Color(white: dark ? 0.86 : 0.22) : Color.primary.opacity(dark ? 0.18 : 0.12))
+                            Capsule()
+                                .fill(isOn ? Color(white: dark ? 0.12 : 1) : Color(white: dark ? 0.78 : 1))
+                                .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+                                .frame(width: 20, height: 14)
+                                .padding(2)
+                        }
+                        .frame(width: 36, height: 18)
+                    }
                 }
-                .frame(width: 36, height: 18)
                 .overlay {
                     // The keyboard focus ring, in the system's color so it
                     // matches the one on the pickers and buttons nearby. The
@@ -198,7 +210,7 @@ private struct BenchSwitch: View {
                             .padding(-3.5)
                     }
                 }
-                .animation(.snappy(duration: 0.2), value: isOn)
+                .animation(reduceMotion ? nil : Theme.Motion.state, value: isOn)
             }
             .contentShape(Rectangle())
         }
@@ -207,15 +219,43 @@ private struct BenchSwitch: View {
         // on, and Space presses it. This only watches that focus.
         .focused($isFocused)
         .focusEffectDisabled()
-        .opacity(isEnabled ? 1 : 0.45)
+        .opacity(isEnabled ? 1 : (showsCheckmark ? 0.55 : 0.45))
         .accessibilityValue(isOn ? "On" : "Off")
         .accessibilityAddTraits(.isToggle)
+    }
+
+    /// A separate mark and a full thumb's travel distinguish the two
+    /// positions even with a monochrome theme or reduced color vision.
+    private func checkedTrack(_ isOn: Bool) -> some View {
+        let strong = contrast == .increased
+        let thumb = isOn ? palette.onAccent : Color.primary.opacity(strong ? 1 : 0.72)
+        let outline = isOn ? 0.08 : (strong ? 0.85 : 0.5)
+        return ZStack(alignment: isOn ? .trailing : .leading) {
+            Capsule()
+                .fill(isOn ? palette.accent : Color.primary.opacity(0.07))
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(outline)))
+                .overlay(alignment: .leading) {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(palette.onAccent)
+                        .padding(.leading, 6)
+                        .opacity(isOn ? 1 : 0)
+                        .accessibilityHidden(true)
+                }
+            Circle()
+                .fill(thumb)
+                .shadow(color: .black.opacity(0.16), radius: 1, y: 1)
+                .frame(width: 16, height: 16)
+                .padding(3)
+        }
+        .frame(width: 40, height: 22)
     }
 }
 
 extension ToggleStyle where Self == BenchSwitchStyle {
     /// A switch in Bench's own colors, legible in light and dark.
     static var benchSwitch: BenchSwitchStyle { BenchSwitchStyle() }
+    static var settingsSwitch: BenchSwitchStyle { BenchSwitchStyle(showsCheckmark: true) }
 }
 
 extension ChangeKind {

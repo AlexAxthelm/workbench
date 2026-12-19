@@ -269,8 +269,7 @@ private struct AgentAccountPicker: View {
                     Text(choice.name).tag(choice.id)
                 }
             }
-            .labelsHidden()
-            .fixedSize()
+            .settingsMenu("\(agent) account for \(project)", value: choices.first { $0.id == selection }?.name ?? "Main")
         }
     }
 }

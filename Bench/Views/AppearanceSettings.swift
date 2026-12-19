@@ -18,17 +18,15 @@ struct AppearanceSettingsPage: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text(section.title)
-                        .font(.ui(size: 23, weight: .semibold))
+                    SettingsTitle(section: section)
                     Spacer()
                     if TerminalTheme.shared.source == .builtIn {
-                        Picker("Preview", selection: Binding(get: { dark }, set: { previewDark = $0 })) {
-                            Label("Light", benchSymbol: "sun.max").tag(false)
-                            Label("Dark", benchSymbol: "moon").tag(true)
-                        }
-                        .pickerStyle(.segmented)
-                        .fixedSize()
-                        .accessibilityLabel("Preview and edit light or dark theme")
+                        Text("Preview")
+                            .font(.ui(size: 12, weight: .medium))
+                            .foregroundStyle(.primary.opacity(0.72))
+                        SettingsSegments(title: "Preview and edit theme",
+                                         selection: Binding(get: { dark }, set: { previewDark = $0 }),
+                                         options: [("Light", false), ("Dark", true)])
                     }
                 }
                 AppearancePreview(dark: dark)
@@ -44,8 +42,6 @@ struct AppearanceSettingsPage: View {
         .onChange(of: systemScheme) { previewDark = nil }
         .onChange(of: AppAppearance.shared.mode) { previewDark = nil }
         .revealsSettingsGroups()
-        .background(TerminalTheme.shared.canvas)
-        .navigationTitle("Settings")
     }
 }
 
@@ -58,12 +54,8 @@ private struct AppearanceSettings: View {
         @Bindable var appearance = AppAppearance.shared
         SettingsGroup(title: "Colors") {
             SettingsRow(title: "Appearance") {
-                Picker("Appearance", selection: $appearance.mode) {
-                    ForEach(AppAppearance.Mode.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                SettingsSegments(title: "Appearance", selection: $appearance.mode,
+                                 options: AppAppearance.Mode.allCases.map { ($0.title, $0) })
             }
             ThemeSettingsRows(theme: theme, dark: dark)
             SettingsRow(title: "Focused pane",
@@ -90,12 +82,8 @@ private struct MotionSettings: View {
         SettingsGroup(title: "Motion") {
             SettingsRow(title: "Animations", detail: detail,
                         more: "Calm and Still reduce how often your Mac redraws the window, saving energy while agents work.") {
-                Picker("Animations", selection: $level) {
-                    ForEach(MotionLevel.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                SettingsSegments(title: "Animations", selection: $level,
+                                 options: MotionLevel.allCases.map { ($0.title, $0) })
                 .disabled(systemReduceMotion)
             }
         }
@@ -153,9 +141,7 @@ private struct SoundPicker: View {
                 Divider()
                 Text(ChimeSound.none.title).tag(ChimeSound.none.id)
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .fixedSize()
+            .settingsMenu(kind.title, value: sound.title, width: 106)
             .onChange(of: soundID) { Chime.preview(sound) }
             Button {
                 Chime.preview(sound)
@@ -201,9 +187,7 @@ private struct ThemeSettingsRows: View {
             Picker("Theme", selection: $theme.source) {
                 ForEach(TerminalTheme.Source.allCases) { Text($0.title).tag($0) }
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .frame(width: 180, alignment: .trailing)
+            .settingsMenu("Theme", value: theme.source.title, width: 168)
         }
         if theme.source == .builtIn {
             ThemeGalleryRow(title: dark ? "Dark Mode" : "Light Mode",
@@ -288,8 +272,7 @@ private struct InterfaceTextSettings: View {
                 Picker("Text size", selection: $text.size) {
                     ForEach(InterfaceText.Size.allCases) { Text($0.title).tag($0) }
                 }
-                .labelsHidden()
-                .fixedSize()
+                .settingsMenu("Text size", value: text.size.title, width: 100)
             }
         }
     }
@@ -347,20 +330,21 @@ private struct FontFamilyPicker: View {
     let families: [String]?
 
     var body: some View {
+        let missing = selection.map { families?.contains($0) == false } ?? false
+        let current = (selection ?? systemName) + (missing ? " (not installed)" : "")
         Picker(title, selection: $selection) {
             Text(systemName).tag(String?.none)
             Divider()
             // A chosen font that's since been removed still shows, so the
             // menu doesn't look blank.
             if let selection, families?.contains(selection) != true {
-                Text(families == nil ? selection : "\(selection) (not installed)").tag(String?.some(selection))
+                Text(current).tag(String?.some(selection))
             }
             ForEach(families ?? [], id: \.self) { family in
                 Text(family).tag(String?.some(family))
             }
         }
-        .labelsHidden()
-        .frame(width: 180, alignment: .trailing)
+        .settingsMenu(title, value: current, width: 168)
     }
 }
 

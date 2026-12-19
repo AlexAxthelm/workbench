@@ -179,11 +179,9 @@ public struct BenchButtonStyle: ButtonStyle {
                 // light mode gets a white face, brighter at the top, with
                 // one even outline and a soft shadow around it.
                 ZStack {
-                    ZStack {
-                        shape.fill(.black).shadow(color: .black.opacity(0.09), radius: 1.5, y: 1)
-                        shape.fill(.black).blendMode(.destinationOut)
-                    }
-                    .compositingGroup()
+                    shape.fill(.black)
+                        .shadow(color: .black.opacity(0.09), radius: 1.5, y: 1)
+                        .clipShape(Outside(face: shape), style: FillStyle(eoFill: true))
                     shape.fill(LinearGradient(colors: [.white.opacity(hovering ? 1 : 0.9), .white.opacity(hovering ? 0.85 : 0.7)],
                                               startPoint: .top, endPoint: .bottom))
                     shape.strokeBorder(palette.ink.opacity(0.1), lineWidth: 0.75)
@@ -194,11 +192,9 @@ public struct BenchButtonStyle: ButtonStyle {
                     // Only the part of the shadow that falls outside the
                     // button: its fill is see-through, and a whole shadow
                     // would darken it from behind.
-                    ZStack {
-                        shape.fill(.black).shadow(color: .black.opacity(0.16), radius: 0.75, y: 1)
-                        shape.fill(.black).blendMode(.destinationOut)
-                    }
-                    .compositingGroup()
+                    shape.fill(.black)
+                        .shadow(color: .black.opacity(0.16), radius: 0.75, y: 1)
+                        .clipShape(Outside(face: shape), style: FillStyle(eoFill: true))
                     shape.fill(LinearGradient(colors: [ink.opacity(hovering ? 0.14 : 0.09), ink.opacity(hovering ? 0.09 : 0.04)],
                                               startPoint: .top, endPoint: .bottom))
                     shape.strokeBorder(palette.hairline)
@@ -207,6 +203,19 @@ public struct BenchButtonStyle: ButtonStyle {
                 shape.fill(palette.ink.opacity(hovering ? 0.06 : 0))
             case .destructive:
                 shape.fill(StatusColors.failed.color.opacity(hovering ? 0.2 : 0.13))
+            }
+        }
+
+        /// Clip the shadow to the area outside the button. Erasing its
+        /// middle with destinationOut can also erase the panel underneath
+        /// when AppKit flattens the view into a bitmap.
+        private struct Outside: Shape {
+            let face: RoundedRectangle
+
+            func path(in rect: CGRect) -> Path {
+                var path = Path(rect.insetBy(dx: -6, dy: -6))
+                path.addPath(face.path(in: rect))
+                return path
             }
         }
 

@@ -21,7 +21,7 @@ struct ShortcutRow: View {
             }
             Spacer()
             Button("Edit…", action: edit)
-                .buttonStyle(.borderless)
+                .buttonStyle(.secondary(.small))
         }
         .contentShape(Rectangle())
         .onTapGesture(count: 2, perform: edit)
@@ -112,7 +112,7 @@ struct ClaudeActionRow: View {
             }
             Spacer()
             Button("Edit…", action: edit)
-                .buttonStyle(.borderless)
+                .buttonStyle(.secondary(.small))
         }
         .contentShape(Rectangle())
         .onTapGesture(count: 2, perform: edit)

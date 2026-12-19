@@ -293,28 +293,24 @@ struct SettingsPage: View {
     let section: SettingsSection
 
     var body: some View {
-        if section == .appearance {
-            AppearanceSettingsPage(section: section)
-        } else {
-            SettingsScroll {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(section.title)
-                            .font(.ui(size: 23, weight: .semibold))
-                        if let subtitle = section.subtitle {
-                            Text(subtitle)
-                                .font(.ui(size: 13))
-                                .foregroundStyle(.secondary)
-                        }
+        let palette = CompanionPalette.settings(TerminalTheme.shared.companionColors)
+        Group {
+            if section == .appearance {
+                AppearanceSettingsPage(section: section)
+            } else {
+                SettingsScroll {
+                    VStack(alignment: .leading, spacing: 22) {
+                        SettingsTitle(section: section)
+                        content
                     }
-                    content
+                    .revealsSettingsGroups()
+                    .settingsColumn()
                 }
-                .revealsSettingsGroups()
-                .settingsColumn()
             }
-            .background(TerminalTheme.shared.canvas)
-            .navigationTitle("Settings")
         }
+        .environment(\.companionPalette, palette)
+        .background(palette.canvas)
+        .navigationTitle("Settings")
     }
 
     @ViewBuilder private var content: some View {
@@ -467,13 +463,19 @@ struct SettingsGroup<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.settingsHighlight) private var highlight
 
+    @Environment(\.companionPalette) private var palette
+    private let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+
     /// True while a search result is pointing at this group.
     private var isHighlighted: Bool { title != nil && highlight == title }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let title {
-                SectionHeader(title)
+                Text(title)
+                    .font(.ui(size: 14, weight: .semibold))
+                    .foregroundStyle(.primary.opacity(0.88))
+                    .accessibilityAddTraits(.isHeader)
                     .padding(.leading, 4)
                     .settingsTarget(isHighlighted)
             }
@@ -491,13 +493,15 @@ struct SettingsGroup<Content: View>: View {
                     }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(UsagePanel.fill))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .strokeBorder(isHighlighted ? Theme.accent.opacity(0.8) : Color.primary.opacity(0.07), lineWidth: isHighlighted ? 1.5 : 1))
+            .buttonStyle(.secondary)
+            .plate(palette, in: shape, level: .card)
+            .overlay {
+                if isHighlighted { shape.strokeBorder(palette.accent, lineWidth: 1.5) }
+            }
             if let footer {
                 Text(footer)
                     .font(.ui(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary.opacity(0.68))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
             }
@@ -609,7 +613,7 @@ struct SettingsRow<Accessory: View>: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     Text(title)
-                        .font(.ui(size: 13, weight: .medium))
+                        .font(.ui(size: 14, weight: .medium))
                     if let more {
                         SettingsInfoButton(title: title, text: more)
                     }
@@ -617,13 +621,13 @@ struct SettingsRow<Accessory: View>: View {
                 if let detail {
                     Text(detail)
                         .font(.ui(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary.opacity(0.72))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             // Only the words dim here. The control dims itself when it's
             // disabled, so fading the whole row faded it twice.
-            .opacity(isEnabled ? 1 : 0.5)
+            .opacity(isEnabled ? 1 : 0.65)
             // The explanation is read after the control's name, the way a
             // hint is, so VoiceOver users hear what the setting does.
             VStack(alignment: .leading) { accessory }
@@ -688,7 +692,7 @@ extension SettingsRow where Accessory == AnyView {
         // style's button doesn't inherit the hidden title as its spoken
         // name, so it's set as the label too.
         accessory = AnyView(Toggle(title, isOn: isOn)
-            .toggleStyle(.benchSwitch)
+            .toggleStyle(.settingsSwitch)
             .labelsHidden()
             .accessibilityLabel(title))
     }
@@ -736,13 +740,9 @@ private struct SidebarSettings: View {
             SettingsRow(title: "Group projects",
                         detail: "Sort projects by when you last used them, or into groups you name.",
                         more: "By Activity sorts the sidebar into Pinned, Active, Recent, and Inactive from when you last used each project. Custom Groups lets you make your own named groups, like a backend and its app together. Your iPhone shows the same groups.") {
-                Picker("Group projects", selection: Binding(get: { store.grouping }, set: { store.grouping = $0 })) {
-                    Text("By Activity").tag(SidebarGrouping.activity)
-                    Text("Custom Groups").tag(SidebarGrouping.custom)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                @Bindable var store = store
+                SettingsSegments(title: "Group projects", selection: $store.grouping,
+                                 options: [("By Activity", .activity), ("Custom Groups", .custom)])
             }
             if store.grouping == .activity {
                 SidebarTimesRows()
@@ -914,8 +914,7 @@ private struct EditorRow: View {
                 Divider()
                 Text("Other App…").tag(Self.otherTag)
             }
-            .labelsHidden()
-            .frame(width: 180, alignment: .trailing)
+            .settingsMenu("Open projects in", value: current?.name ?? "None", width: 168)
         }
     }
 }
@@ -929,8 +928,14 @@ private struct WebLinksRow: View {
         SettingsRow(title: "Open web links in",
                     detail: "Applies to chats, terminals and files.",
                     more: "A Workbench tab opens next to the one you're in. Links to apps, mail, and files still open in the app that handles them. Artifacts have their own setting under Agents, and when they open in a browser they use the one you pick here.") {
+            let defaultName = WebLinks.defaultBrowserName.map { "Default Browser (\($0))" } ?? "Default Browser"
+            let current = switch WebLinkTarget(rawValue: chosen) {
+            case .defaultBrowser: defaultName
+            case .workbench: "A Workbench Tab"
+            case .app(let id): browsers.first { $0.bundleID == id }?.name ?? "Missing Browser"
+            }
             Picker("Open web links in", selection: $chosen) {
-                Text(WebLinks.defaultBrowserName.map { "Default Browser (\($0))" } ?? "Default Browser")
+                Text(defaultName)
                     .tag(WebLinkTarget.defaultBrowser.rawValue)
                 Text("A Workbench Tab").tag(WebLinkTarget.workbench.rawValue)
                 if !browsers.isEmpty { Divider() }
@@ -940,8 +945,7 @@ private struct WebLinksRow: View {
                     Text("Missing Browser").tag(id)
                 }
             }
-            .labelsHidden()
-            .frame(width: 180, alignment: .trailing)
+            .settingsMenu("Open web links in", value: current, width: 168)
         }
         .onAppear { browsers = WebLinks.installedBrowsers() }
     }
@@ -960,8 +964,7 @@ private struct SidebarTimesRows: View {
                 set: { store.sidebarTimes = SidebarTimes(active: $0, inactiveAfter: store.sidebarTimes.inactiveAfter) })) {
                 ForEach(SidebarTimes.activeChoices, id: \.self) { Text(SidebarTimes.name($0)).tag($0) }
             }
-            .labelsHidden()
-            .fixedSize()
+            .settingsMenu("Keep projects in Active for", value: SidebarTimes.name(store.sidebarTimes.active), width: 100)
         }
         SettingsRow(title: "Move to Inactive after",
                     detail: "Projects you haven't used for this long move to Inactive. Until then, they wait under Recent.") {
@@ -972,8 +975,7 @@ private struct SidebarTimesRows: View {
                     Text(SidebarTimes.name($0)).tag($0)
                 }
             }
-            .labelsHidden()
-            .fixedSize()
+            .settingsMenu("Move to Inactive after", value: SidebarTimes.name(store.sidebarTimes.inactiveAfter), width: 100)
         }
         SettingsRow("Close tabs when a project goes Inactive",
                     detail: "Coming back to it shows the New Tab page and its recent sessions, instead of tabs from days ago. Tabs where an agent is still working stay open.",
@@ -1065,7 +1067,8 @@ private struct AgentSwitchRow: View {
                     more: "\(name) runs in the same tabs, with the same chat, cards and shortcuts. Workbench passes its hooks when it starts \(name) and never changes \(name)'s own settings. The first time, \(name) asks you to trust those hooks.") {
             Toggle("Use \(name)", isOn: $isOn)
                 .labelsHidden()
-                .toggleStyle(.switch)
+                .toggleStyle(.settingsSwitch)
+                .accessibilityLabel("Use \(name)")
                 .onChange(of: isOn) { _, on in
                     UserDefaults.standard.set(on, forKey: key)
                     changed()
@@ -1158,14 +1161,8 @@ private struct AgentChoiceSettings: View {
                 SettingsRow(title: "New tabs run",
                             detail: "The agent a new tab, a new agent on a branch, and Workbench's own recaps use.",
                             more: "You can still open a tab with another one from the New Tab menu. Tabs you already have keep the agent they started with.") {
-                    Picker("New tabs run", selection: $defaultAgent) {
-                        ForEach(Agents.offered, id: \.id) { agent in
-                            Text(agent.name).tag(agent.id.rawValue)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    SettingsSegments(title: "New tabs run", selection: $defaultAgent,
+                                     options: Agents.offered.map { ($0.name, $0.id.rawValue) })
                 }
             }
         }
@@ -1181,7 +1178,6 @@ private struct AgentStatusRow: View {
     let isOffered: Bool
     @AppStorage private var command: String
     @State private var isCommandOpen = false
-    @State private var isCommandHovering = false
     @Environment(AppStore.self) private var store
     @Environment(\.settingsHighlight) private var highlight
 
@@ -1269,20 +1265,9 @@ private struct AgentStatusRow: View {
                     .rotationEffect(.degrees(isCommandOpen ? 90 : 0))
                     .frame(width: 9)
                 Text("Command")
-                    .font(.ui(size: 12, weight: .medium))
-                    .foregroundStyle(isCommandOpen || hasCustomCommand ? Color.primary : Color.secondary)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
-                .fill(Color.primary.opacity(isCommandOpen || isCommandHovering ? 0.06 : 0.03)))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
-                .strokeBorder(Color.primary.opacity(isCommandOpen ? 0.14 : 0.07)))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.pressableChip)
-        .onHover { isCommandHovering = $0 }
-        .animation(Theme.Motion.hover, value: isCommandHovering)
+        .buttonStyle(.secondary(.small))
         .accessibilityLabel("\(provider.name) command")
         .accessibilityValue(isCommandOpen ? "Open" : (hasCustomCommand ? trimmedCommand : "Default"))
     }
@@ -1409,24 +1394,23 @@ private struct ClaudeSettings: View {
             SettingsRow(title: "Show new agent tabs as",
                         detail: "Chat shows the conversation with cards for questions and permissions.",
                         more: "Chat shows the conversation the way your phone does. Switch any tab with View > Show as Chat (⌥⌘T). The agent runs in the terminal either way.") {
-                Picker("Show new agent tabs as", selection: $newTabsShowChat) {
-                    Text("Terminal").tag(false)
-                    Text("Chat").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                SettingsSegments(title: "Show new agent tabs as", selection: $newTabsShowChat,
+                                 options: [("Terminal", false), ("Chat", true)])
             }
             SettingsRow(title: "Open artifacts",
                         detail: "Where links to pages Claude publishes go.",
                         more: "A Workbench tab opens next to the one you're in. To read it beside the chat, right-click the tab and choose Split With. The first time you sign in to claude.ai there, Workbench remembers it.") {
+                let current = switch ArtifactLinkTarget(rawValue: artifactTarget) {
+                case .workbench: "In a Workbench Tab"
+                case .browser: "In Your Browser"
+                case nil: "Ask Next Time"
+                }
                 Picker("Open artifacts", selection: $artifactTarget) {
                     Text("Ask Next Time").tag("")
                     Text("In a Workbench Tab").tag(ArtifactLinkTarget.workbench.rawValue)
                     Text("In Your Browser").tag(ArtifactLinkTarget.browser.rawValue)
                 }
-                .labelsHidden()
-                .fixedSize()
+                .settingsMenu("Open artifacts", value: current)
             }
         }
         KeepWorkingSettings()
@@ -1472,8 +1456,7 @@ private struct FeedbackAgentSettings: View {
                         Text(project.name).tag(UUID?.some(project.id))
                     }
                 }
-                .labelsHidden()
-                .fixedSize()
+                .settingsMenu("Project", value: store.topLevelProjects.first { $0.id == agent.projectID }?.name ?? "Choose…")
             }
             SettingsRow(title: "Queue key", detail: "The relay's FEEDBACK_QUEUE_SECRET.") {
                 SecureField("", text: $agent.secret)

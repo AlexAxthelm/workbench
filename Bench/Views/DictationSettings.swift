@@ -23,8 +23,7 @@ struct DictationSettings: View {
                             Text(key.displayName).tag(key)
                         }
                     }
-                    .labelsHidden()
-                    .fixedSize()
+                    .settingsMenu("Key to hold", value: dictation.key.displayName)
                 }
                 SettingsRow(title: "Speech model", detail: modelDetail) {
                     modelAccessory
