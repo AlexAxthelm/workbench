@@ -28,7 +28,7 @@ public struct LayerMotion: NSViewRepresentable {
         /// A dot with a ring that grows and fades. The ring goes from
         /// `ring` to `ringTo` across, and from `opacity` to `opacityTo`.
         case pulse(NSColor, dot: CGFloat, ring: CGFloat, ringTo: CGFloat,
-                   opacity: CGFloat, opacityTo: CGFloat, period: Double)
+                   opacity: CGFloat, opacityTo: CGFloat, period: Double, followsDisplay: Bool = false)
         /// A soft radial glow from `center` (in unit coordinates) out to
         /// `reach` of the longer side, breathing brighter every few seconds.
         case glow(NSColor, center: CGPoint, reach: CGFloat)
@@ -132,9 +132,9 @@ public struct LayerMotion: NSViewRepresentable {
             case .sparkles(let color): sparkles(color, in: layer, size: size, scale: scale)
             case let .breathing(color, from, to, period): breathing(color, from: from, to: to, period: period, in: layer, size: size)
             case .glyphs(let color, let glyphSize): glyphs(color, glyphSize: glyphSize, in: layer, size: size, scale: scale)
-            case let .pulse(color, dot, ring, ringTo, opacity, opacityTo, period):
+            case let .pulse(color, dot, ring, ringTo, opacity, opacityTo, period, followsDisplay):
                 pulse(color, dot: dot, ring: ring, ringTo: ringTo, opacity: opacity, opacityTo: opacityTo,
-                      period: period, in: layer, size: size, scale: scale)
+                      period: period, frameRate: followsDisplay ? .default : ambientRate, in: layer, size: size, scale: scale)
             case let .glow(color, center, reach): glow(color, center: center, reach: reach, in: layer, size: size)
             case let .arc(color, lineWidth): arc(color, lineWidth: lineWidth, in: layer, size: size, scale: scale)
             case let .blink(color, period): blink(color, period: period, in: layer, size: size)
@@ -328,7 +328,7 @@ public struct LayerMotion: NSViewRepresentable {
                 run.toValue = length - around
                 run.timingFunction = CAMediaTimingFunction(name: .linear)
                 layer.addSublayer(line)
-                line.add(repeating(run, period: period, at: t), forKey: "run")
+                line.add(repeating(run, period: period, at: t, frameRate: .default), forKey: "run")
                 return line
             }
 
@@ -537,7 +537,7 @@ public struct LayerMotion: NSViewRepresentable {
         }
 
         private static func pulse(_ color: NSColor, dot: CGFloat, ring: CGFloat, ringTo: CGFloat,
-                                  opacity: CGFloat, opacityTo: CGFloat, period: Double,
+                                  opacity: CGFloat, opacityTo: CGFloat, period: Double, frameRate: CAFrameRateRange,
                                   in layer: CALayer, size: CGSize, scale: CGFloat) {
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             let halo = CAShapeLayer()
@@ -560,23 +560,22 @@ public struct LayerMotion: NSViewRepresentable {
             let fade = sampled("opacity", period: period) { Double(opacity) + Double(opacityTo - opacity) * wave($0) }
             let both = CAAnimationGroup()
             both.animations = [grow, fade]
-            halo.add(repeating(both, period: period, at: now), forKey: "pulse")
+            halo.add(repeating(both, period: period, at: now, frameRate: frameRate), forKey: "pulse")
         }
 
         // MARK: Helpers
 
         private static var now: Double { Date().timeIntervalSinceReferenceDate }
 
-        /// As fast as any of this motion needs to be drawn. Left alone, a
-        /// ProMotion display plays it at 120 frames a second, and the
-        /// window server redraws the window that often for as long as an
-        /// agent works. These are slow, soft movements that look the same
-        /// at 30.
-        private static let frameRate = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+        /// Limit continuous redraws in the sidebar and start page. The
+        /// chat's moving borders and status pulse use Core Animation's
+        /// default so macOS can follow the display the window is on.
+        private static let ambientRate = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
 
         /// Repeats forever, starting partway through as if it had been
         /// running since the wall clock's zero.
-        private static func repeating(_ animation: CAAnimation, period: Double, at time: Double) -> CAAnimation {
+        private static func repeating(_ animation: CAAnimation, period: Double, at time: Double,
+                                      frameRate: CAFrameRateRange = ambientRate) -> CAAnimation {
             animation.preferredFrameRateRange = frameRate
             animation.duration = period
             animation.repeatCount = .infinity

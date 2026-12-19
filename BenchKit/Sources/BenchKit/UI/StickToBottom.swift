@@ -89,8 +89,12 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
                     // change the height too; pulling you down then fights
                     // your scroll, so your position decides instead.
                     if pinned && !touching {
-                        // New rows grow in (see ChatMotion), so following
-                        // them frame by frame is what makes the glide.
+                        // On Mac the bottom anchor usually kept up with
+                        // the row as it grew. Writing the position again
+                        // starts another layout pass on the same frame.
+                        #if os(macOS)
+                        guard new.fromBottom > 0 else { return }
+                        #endif
                         position.scrollTo(edge: .bottom)
                     } else {
                         setPinned(new.fromBottom <= slack)
@@ -127,6 +131,12 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
                 // up, an animated scroll runs through rows the lazy list
                 // has only guessed the heights of, and on the Mac that
                 // can leave it showing nothing at all. Jump instead.
+                #if os(macOS)
+                // A jump through history can need the AppKit re-sync.
+                // At the bottom its margin changes would nudge the chat
+                // a point mid-animation, then again after it settled.
+                if pinned, !touching, latest.metrics?.fromBottom == 0 { return }
+                #endif
                 pinned = true
                 position.scrollTo(edge: .bottom)
                 resync()

@@ -493,19 +493,26 @@ private struct ChatBody: View {
             // heights are real, so the bottom always has its rows, while the
             // history still costs nothing until you scroll to it.
             let recentStart = ChatTail.start(count: shown.count)
+            let firstID = shown.first?.id ?? queued.first?.id
             // An overlay, so nothing above asks the scroll view how big it
             // would like to be: the window does on every change, to work out
             // its smallest size, and the answer means measuring every turn.
             Color.clear.overlay {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 18) {
+                    // Include the gap in the arriving row. Stack spacing
+                    // would jump the chat up 18pt before the first frame.
+                    VStack(alignment: .leading, spacing: 0) {
                         ChatHistory(shown[..<recentStart], spacing: 18) { row($0, isLive: false, of: shown.count, changes: changes[$0.id]) }
                         ForEach(shown[recentStart...]) { turn in
                             row(turn, isLive: working && turn.id == shown.last?.id, of: shown.count, changes: changes[turn.id])
+                                .padding(.top, turn.id == firstID ? 0 : 18)
+                                .transition(ChatMotion.row(for: turn))
                         }
                         ForEach(queued) { turn in
-                            TranscriptTurnView(turn: turn).id(turn.id)
+                            TranscriptTurnView(turn: turn)
+                                .padding(.top, turn.id == firstID ? 0 : 18)
+                                .id(turn.id)
                                 .transition(ChatMotion.row(for: turn))
                         }
                         .environment(\.queueActions, queueActions(queued))
@@ -549,7 +556,6 @@ private struct ChatBody: View {
             }
         }
             .id(turn.id)
-            .transition(ChatMotion.row(for: turn))
             .onAppear { ChatTiming.note("first row drawn", tab: source.timingID, details: "turns=\(count)", once: true) }
     }
 
@@ -1038,7 +1044,7 @@ private struct PulsingDot: View {
         } else {
             // Core Animation plays it, so it costs nothing per frame.
             LayerMotion(kind: .pulse(NSColor(color), dot: 8, ring: 16, ringTo: 16,
-                                     opacity: 0.28, opacityTo: 0.12, period: 2.2))
+                                     opacity: 0.28, opacityTo: 0.12, period: 2.2, followsDisplay: true))
                 // Laid out as the dot alone; the ring spills past it.
                 .frame(width: 8, height: 8)
                 .allowsHitTesting(false)
