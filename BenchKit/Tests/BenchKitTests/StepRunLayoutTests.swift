@@ -86,3 +86,26 @@ struct StepRunLayoutTests {
         #expect(steps.map(\.id) == ["3"])
     }
 }
+
+#if os(macOS)
+extension StepRunLayoutTests {
+    @Test func finishedLookupsGroupAroundFailuresAndKeepTheLiveStepVisible() {
+        let search = TranscriptMessage(id: "2", role: .tool, text: "Searching", toolName: "Grep", toolUseID: "2")
+        let steps = [read("1"), search, read("3"), read("4"), read("5"), read("6")]
+        let error = TranscriptMessage(id: "r3", role: .tool, text: "Missing", resultOf: "3", isError: true)
+        let groups = LookupGroup.groups(steps, results: ["3": error], liveID: "6")
+        #expect(groups.map(\.summary) == ["1 read · 1 search", nil, "2 reads", nil])
+        #expect(groups.flatMap(\.steps) == steps)
+        #expect(groups.map(\.id) == ["1", "3", "4", "6"])
+    }
+
+    @Test func questionsCommandsAndStoppedLookupsNeverDisappearInSummaries() {
+        let question = TranscriptMessage(id: "2", role: .tool, text: "Ask", toolName: "AskUserQuestion")
+        let steps = [read("1"), question, read("3"), command("4"), read("5"), read("6")]
+        let stopped = TranscriptMessage(id: "r6", role: .tool, text: "[Request interrupted]", resultOf: "6", isError: true)
+        let groups = LookupGroup.groups(steps, results: ["6": stopped], liveID: nil)
+        #expect(groups.allSatisfy { $0.summary == nil })
+        #expect(groups.flatMap(\.steps) == steps)
+    }
+}
+#endif

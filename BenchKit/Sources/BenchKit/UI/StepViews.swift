@@ -363,6 +363,116 @@ private struct StepThread: View {
     }
 }
 
+#if os(macOS)
+/// Consecutive finished lookups can share one line. A live operation,
+/// failure, interruption or a different kind of work breaks the run so
+/// the details always expand in the order they happened.
+struct LookupGroup: Identifiable {
+    let id: String
+    private(set) var steps: [TranscriptMessage] = []
+    private var reads = 0
+    private var searches = 0
+    private var checks = 0
+
+    var summary: String? {
+        guard steps.count > 1 else { return nil }
+        var parts: [String] = []
+        if reads > 0 { parts.append(reads == 1 ? "1 read" : "\(reads) reads") }
+        if searches > 0 { parts.append(searches == 1 ? "1 search" : "\(searches) searches") }
+        if checks > 0 { parts.append(checks == 1 ? "1 check" : "\(checks) checks") }
+        return parts.joined(separator: " · ")
+    }
+
+    static func groups(_ steps: [TranscriptMessage], results: [String: TranscriptMessage], liveID: String?) -> [Self] {
+        var groups: [Self] = []
+        var current: Self?
+        for step in steps {
+            let result = step.toolUseID.flatMap { results[$0] }
+            let canGroup = step.id != liveID || result != nil
+            let lookup: Bool
+            switch step.tool {
+            case .read, .search, .find, .webFetch, .webSearch: lookup = true
+            case .shell: lookup = step.isShellRead
+            default: lookup = false
+            }
+            guard canGroup, lookup, result?.isError != true else {
+                if let current { groups.append(current) }
+                current = nil
+                groups.append(Self(id: step.id, steps: [step]))
+                continue
+            }
+            if current == nil { current = Self(id: step.id) }
+            current?.steps.append(step)
+            switch step.tool {
+            case .read, .webFetch: current?.reads += 1
+            case .search, .webSearch, .find: current?.searches += 1
+            default:
+                switch step.detail.flatMap(ShellStep.read)?.symbol {
+                case "magnifyingglass": current?.searches += 1
+                case "doc.text": current?.reads += 1
+                default: current?.checks += 1
+                }
+            }
+        }
+        if let current { groups.append(current) }
+        return groups
+    }
+}
+
+private struct LookupRows: View {
+    let group: LookupGroup
+    let results: [String: TranscriptMessage]
+    let liveID: String?
+    @Environment(\.companionPalette) private var palette
+    @Environment(\.stepFonts) private var fonts
+    @Environment(\.motionLevel) private var motion
+    @State private var expanded = false
+
+    var body: some View {
+        let title = group.summary
+        VStack(alignment: .leading, spacing: 0) {
+            if let title {
+                Button {
+                    withAnimation(motion == .still ? nil : Fold<EmptyView>.animation) { expanded.toggle() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(benchSymbol: "checkmark")
+                            .font(.system(size: 10 * fonts.scale, weight: .semibold))
+                            .frame(width: 14)
+                        Text(title).font(fonts.text).contentTransition(.numericText())
+                        StepChevron(isOpen: expanded)
+                    }
+                    .foregroundStyle(palette.inkMuted)
+                    .padding(.vertical, 3)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                .help(expanded ? "Hide individual steps" : "Show individual steps")
+                .transition(.opacity)
+                Fold(isOpen: expanded) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(group.steps) { step in row(step) }
+                    }
+                }
+            } else if let step = group.steps.first {
+                row(step)
+                    .transition(.opacity)
+            }
+        }
+        .animation(motion == .still ? nil : .easeOut(duration: 0.15), value: title)
+    }
+
+    private func row(_ step: TranscriptMessage) -> some View {
+        let result = step.toolUseID.flatMap { results[$0] }
+        let live = step.id == liveID && result == nil
+        return TimelineRow(step: step, result: result,
+                           failed: result?.isError == true && result?.wasDeclined != true, isLive: live)
+            .fadesIn(ifNew: live)
+    }
+}
+#endif
+
 /// Reading, searching and the like, one line each. Long stretches fold
 /// after a few.
 private struct QuietRows: View {
@@ -371,11 +481,24 @@ private struct QuietRows: View {
     let steps: [TranscriptMessage]
     let results: [String: TranscriptMessage]
     let liveID: String?
+    #if os(macOS)
+    @Environment(\.motionLevel) private var motion
+    #else
     @State private var showsAll = false
-
     private static let folded = 4
+    #endif
 
     var body: some View {
+        #if os(macOS)
+        let groups = LookupGroup.groups(steps, results: results, liveID: liveID)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(groups) { group in
+                LookupRows(group: group, results: results, liveID: liveID)
+                    .transition(.opacity)
+            }
+        }
+        .animation(motion == .still ? nil : .snappy(duration: 0.18), value: groups.map(\.id))
+        #else
         // Folded, it keeps the newest steps in view, so the one under way
         // is never hidden behind "more".
         let shown = showsAll || steps.count <= Self.folded + 1 ? steps : Array(steps.suffix(Self.folded))
@@ -397,6 +520,7 @@ private struct QuietRows: View {
                     .fadesIn(ifNew: step.id == liveID)
             }
         }
+        #endif
     }
 }
 
@@ -434,7 +558,13 @@ private struct TimelineRow: View {
                 .foregroundStyle(failed ? StepColors.removed : palette.inkMuted)
                 .frame(width: 14)
             Text(wording.verb)
+                #if os(macOS)
+                .foregroundStyle(isLive ? palette.ink : palette.inkMuted)
+                .fontWeight(isLive ? .medium : .regular)
+                .contentTransition(.opacity)
+                #else
                 .foregroundStyle(palette.inkMuted)
+                #endif
             if let target = wording.target {
                 if let path = wording.path, let openFile {
                     Button(target) { openFile(path) }
@@ -459,6 +589,9 @@ private struct TimelineRow: View {
                 // No icon of its own: the row's symbol has already turned red.
                 Text("Failed").foregroundStyle(StepColors.removed)
             }
+            #if os(macOS)
+            if result?.wasDeclined == true { Text("Stopped").foregroundStyle(palette.inkMuted) }
+            #endif
             if isLive {
                 ProgressView().controlSize(.mini)
             }
