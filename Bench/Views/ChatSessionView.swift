@@ -209,6 +209,7 @@ struct ChatSessionView: View {
             .environment(\.stepFonts, ChatStyle.steps)
             .environment(\.markdownFonts, ChatStyle.markdown)
             .environment(\.chatTurnStyle, ChatStyle.turns)
+            .environment(\.usesChatMotion, true)
             .environment(\.dockCardStyle, ChatTypography.shared.dockCards)
             // Lets ⌘+, ⌘− and ⌘0 size the chat while it's on screen.
             .focusedSceneValue(\.showsChat, true)
@@ -317,7 +318,7 @@ private struct LoadingConversation: View {
         }
         .frame(maxWidth: .infinity)
         .opacity(shows ? 1 : 0)
-        .animation(Theme.Motion.hover, value: shows)
+        .animation(ChatMotion.hover, value: shows)
         .task {
             try? await Task.sleep(for: .milliseconds(150))
             if !Task.isCancelled { shows = true }
@@ -421,9 +422,9 @@ private struct ChatBody: View {
         // when its tab opened is just there. The stack gives the fade a
         // parent that stays put while what's in it changes.
         ZStack { conversation }
-            .animation(Theme.Motion.hover, value: source.messages == nil || !turns.isLoaded)
+            .animation(ChatMotion.hover, value: source.messages == nil || !turns.isLoaded)
             // The offer to install the plugin fades out once it's in.
-            .animation(Theme.Motion.hover, value: pluginNeeded?.name)
+            .animation(ChatMotion.hover, value: pluginNeeded?.name)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaBar(edge: .bottom, spacing: 0) { dock }
         .environment(\.chatTimingID, source.timingID)
@@ -452,7 +453,7 @@ private struct ChatBody: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.12), value: dropTargeted)
+        .animation(ChatMotion.hover, value: dropTargeted)
     }
 
     @ViewBuilder
@@ -517,7 +518,7 @@ private struct ChatBody: View {
                         }
                         .environment(\.queueActions, queueActions(queued))
                     }
-                    .animatesArrivals(turns.map(\.id))
+                    .animatesArrivals(turns.map(\.id), animation: ChatMotion.arrival(for: turns.last))
                     .environment(\.agentStatuses, session?.agentsByCall ?? [:])
                         // Under the turns, with its own space above it
                         // (see LiveRow). Queued messages only show while
@@ -798,7 +799,8 @@ struct ChatChecklistBar: View {
                         Text(items.current?.label ?? "Every step done")
                             .foregroundStyle(palette.ink.opacity(0.85))
                             .lineLimit(1)
-                            .fades(with: items.current?.label)
+                            .contentTransition(.opacity)
+                            .animation(ChatMotion.status, value: items.current?.label)
                         Spacer(minLength: 6)
                         if let running = agents?.filter(\.isRunning).count, running > 0 {
                             Label("\(running)", benchSymbol: "person.2")
@@ -893,7 +895,7 @@ struct ChatAgentsBar: View {
         }
         .plate(palette, in: RoundedRectangle(cornerRadius: ChatTypography.dockRadius, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: ChatTypography.dockRadius, style: .continuous))
-        .animation(.snappy(duration: 0.25), value: agents)
+        .animation(ChatMotion.dock, value: agents)
     }
 }
 
@@ -985,7 +987,8 @@ private struct ComposerStatus: View {
             Text(text)
                 .foregroundStyle(palette.ink(for: session.activity))
                 .lineLimit(1)
-                .fades(with: text)
+                .contentTransition(.opacity)
+                .animation(ChatMotion.status, value: text)
                 .help(text)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let since = liveStep?.since ?? session.since {
@@ -1601,7 +1604,7 @@ private struct Composer: View {
         .disabled(!canSend && !showsStop)
         .help(help)
         .accessibilityLabel(showsStop ? "Stop \(session.agentTitle)" : isShellCommand ? "Run" : isSideQuestion ? "Ask" : "Send")
-        .animation(.easeOut(duration: 0.15), value: canSend)
+        .animation(ChatMotion.status, value: canSend)
         .animation(motionLevel == .still ? nil : ChatMotion.arrive, value: showsStop)
     }
 
@@ -1715,7 +1718,7 @@ private struct Composer: View {
                             LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
                                 .frame(height: hiddenEdges.contains(.bottom) ? 18 : 0)
                         }
-                        .animation(Theme.Motion.hover, value: hiddenEdges)
+                        .animation(ChatMotion.hover, value: hiddenEdges)
                     }
                     // While Claude starts, the box says so where you'll type,
                     // and hands over to the field once it's ready: the label
@@ -1823,7 +1826,7 @@ private struct Composer: View {
                 RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous).strokeBorder(palette.ink.opacity(0.18))
             }
         }
-        .animation(Theme.Motion.hover, value: focused)
+        .animation(ChatMotion.hover, value: focused)
         // Light runs around the box while Claude starts. It's a thin line
         // that stops within seconds, so it plays at the Calm setting too,
         // which is about areas that would otherwise move for as long as
@@ -1836,7 +1839,7 @@ private struct Composer: View {
             }
         }
         .plate(palette, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
-        .animation(.easeOut(duration: 0.2), value: isStarting)
+        .animation(ChatMotion.dock, value: isStarting)
         .animation(.easeOut(duration: 0.5), value: showsStartingBeam)
         .overlay(alignment: .top) {
             // Shown whenever it's open, not only while the box has focus:
@@ -1884,10 +1887,10 @@ private struct Composer: View {
         // Pictures fade in and the box grows to hold them, rather than
         // jumping taller.
         .animation(motionLevel == .still ? nil : ChatMotion.arrive, value: attachments.map(\.id))
-        .animation(.easeOut(duration: 0.12), value: suggestions == nil)
+        .animation(ChatMotion.hover, value: suggestions == nil)
         // Opening takes a moment longer than closing, which gets out of the way.
-        .animation(.easeOut(duration: modelPicker == nil ? 0.11 : 0.18), value: modelPicker == nil)
-        .animation(.easeOut(duration: permissions?.picker == nil ? 0.11 : 0.18), value: permissions?.picker == nil)
+        .animation(ChatMotion.picker(open: modelPicker != nil), value: modelPicker == nil)
+        .animation(ChatMotion.picker(open: permissions?.picker != nil), value: permissions?.picker == nil)
         // The list follows the terminal: a confirmation replaces it, and
         // picking or backing out closes it there.
         .onChange(of: permissions?.picker, initial: true) { _, picker in
@@ -1903,7 +1906,7 @@ private struct Composer: View {
             if isFocused { dictation.focus(dictationTarget) } else { dictation.blur(session.id) }
         }
         .onDisappear { dictation.blur(session.id) }
-        .animation(.easeOut(duration: 0.15), value: dictation.isEnabled)
+        .animation(ChatMotion.status, value: dictation.isEnabled)
         .onChange(of: showsStatus, initial: true) { was, shows in
             showStatus(shows, animated: was != shows)
         }
@@ -1915,7 +1918,7 @@ private struct Composer: View {
         .onChange(of: dictation.activeTarget == session.id, initial: true) { _, dictating in
             lastWasDictation = dictating || (lastWasDictation && !ComposerStatus.shows(for: session))
         }
-        .animation(.easeOut(duration: 0.15), value: dictation.activeTarget == session.id)
+        .animation(ChatMotion.status, value: dictation.activeTarget == session.id)
         .onChange(of: showsStop, initial: true) { _, stops in
             stopper = stops ? interrupt : nil
         }
@@ -1931,7 +1934,7 @@ private struct Composer: View {
             let effort = effortChanged && (newModel != nil || pickerEffort != session.effortLevel) ? pickerEffort : nil
             if newModel != nil || effort != nil { modelRequest = ModelRequest(model: newModel, effort: effort) }
         }
-        .animation(.easeOut(duration: 0.12), value: ComposerDraft.mode(of: draft))
+        .animation(ChatMotion.hover, value: ComposerDraft.mode(of: draft))
         .onChange(of: draft) { _, new in
             highlighted = 0
             if new != dismissedFor { dismissedFor = nil }
@@ -2420,7 +2423,7 @@ private struct ModelPill: View {
             .background(background, in: Capsule())
             .overlay { if costly { Capsule().strokeBorder(ModelChoice.costlyColor.opacity(0.35), lineWidth: 0.5) } }
             .contentShape(Capsule())
-            .animation(Theme.Motion.hover, value: current)
+            .animation(ChatMotion.hover, value: current)
         }
         .buttonStyle(.pressable)
         .fixedSize()
@@ -2507,7 +2510,7 @@ private struct ModePill: View {
             .padding(.vertical, 3)
             .background(hovering ? palette.raised : .clear, in: Capsule())
             .contentShape(Capsule())
-            .animation(Theme.Motion.hover, value: shown)
+            .animation(ChatMotion.hover, value: shown)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -2566,7 +2569,7 @@ private struct ProfilePill: View {
             .padding(.vertical, 3)
             .background(hovering || isOpen ? palette.raised : .clear, in: Capsule())
             .contentShape(Capsule())
-            .animation(Theme.Motion.hover, value: permissions.profile)
+            .animation(ChatMotion.hover, value: permissions.profile)
         }
         .buttonStyle(.plain)
         .fixedSize()
@@ -3295,7 +3298,7 @@ private struct SoftTopEdge: ViewModifier {
                                startPoint: .top, endPoint: .bottom)
                     .frame(height: 24)
                     .opacity(isScrolled ? 1 : 0)
-                    .animation(.easeOut(duration: 0.15), value: isScrolled)
+                    .animation(ChatMotion.status, value: isScrolled)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }

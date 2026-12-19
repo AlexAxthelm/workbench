@@ -57,8 +57,8 @@ private struct CopyOnHover: ViewModifier {
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .padding(side == .leading ? .leading : .trailing, -40)
-            .animation(.easeOut(duration: 0.15), value: hovering)
-            .animation(.easeOut(duration: 0.15), value: copied)
+            .animation(ChatMotion.hover, value: hovering)
+            .animation(ChatMotion.status, value: copied)
     }
 
     private func copy() {

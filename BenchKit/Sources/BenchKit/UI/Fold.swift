@@ -16,6 +16,9 @@ public struct Fold<Content: View>: View {
     @State private var progress: CGFloat
     @Environment(\.motionLevel) private var motionLevel
 
+    @Environment(\.usesChatMotion) private var inChat
+    private var timing: Animation { inChat ? ChatMotion.disclosure : Self.animation }
+
     public static var animation: Animation { .snappy(duration: 0.2) }
 
     public init(isOpen: Bool, @ViewBuilder content: () -> Content) {
@@ -46,13 +49,13 @@ public struct Fold<Content: View>: View {
                 // arrives already at full size has nothing to animate from.
                 mounted = true
                 DispatchQueue.main.async {
-                    withAnimation(Self.animation) { progress = 1 }
+                    withAnimation(timing) { progress = 1 }
                 }
             } else {
-                withAnimation(Self.animation) {
+                withAnimation(timing) {
                     progress = 0
                 } completion: {
-                    if !self.isOpen { mounted = false }
+                    if progress == 0 { mounted = false }
                 }
             }
         }

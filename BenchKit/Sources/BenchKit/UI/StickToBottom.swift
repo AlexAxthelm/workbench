@@ -203,7 +203,7 @@ struct StickToBottom<Key: Equatable>: ViewModifier {
                         .transition(.scale(scale: 0.8).combined(with: .opacity))
                     }
                 }
-                .animation(.snappy(duration: 0.2), value: pinned)
+                .animation(ChatMotion.disclosure, value: pinned)
             }
     }
 
@@ -498,10 +498,6 @@ public extension Array where Element == TranscriptTurn {
 #if os(macOS)
 extension EnvironmentValues {
     @Entry var followsReply = false
-}
-
-extension ChatMotion {
-    static let follow = Animation.spring(duration: 0.22, bounce: 0)
 }
 
 /// A new row already glides into place. When more lines join the same

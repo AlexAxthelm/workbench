@@ -1,10 +1,42 @@
 import SwiftUI
 
-/// How a new message comes into the chat: up from just below, fading in,
-/// while everything above it glides up to make room.
+extension EnvironmentValues {
+    /// Opt shared controls into the Mac chat's press and fold timings.
+    @Entry public var usesChatMotion = false
+}
+
+/// Short responses for controls, longer glides for content. The composer
+/// and outgoing bubble share one spring so the handoff stays in step.
 public enum ChatMotion {
-    /// The glide. A little settle at the end, nothing bouncy.
+    public static let hover = Animation.easeOut(duration: 0.10)
+    public static let press = Animation.easeOut(duration: 0.08)
+    public static let status = Animation.easeOut(duration: 0.15)
+
+    #if os(macOS)
+    public static let step = Animation.snappy(duration: 0.18)
+    public static let disclosure = Animation.snappy(duration: 0.22)
+    public static let dock = disclosure
+    static let follow = Animation.spring(duration: 0.22, bounce: 0)
+    public static let incoming = Animation.smooth(duration: 0.26)
+    public static let arrive = Animation.spring(duration: 0.30, bounce: 0.05)
+
+    public static func arrival(for turn: TranscriptTurn?) -> Animation {
+        switch turn?.kind {
+        case .user: arrive
+        case .steps: step
+        default: incoming
+        }
+    }
+
+    public static func picker(open: Bool) -> Animation {
+        open ? disclosure : hover
+    }
+    #else
+    public static let step = Animation.snappy(duration: 0.2)
+    public static let disclosure = Animation.snappy(duration: 0.2)
+    public static let dock = Animation.snappy(duration: 0.25)
     public static let arrive = Animation.spring(duration: 0.32, bounce: 0.1)
+    #endif
 
     /// A new row rises into place and fades in. Leaving, it just fades.
     public static var row: AnyTransition { .asymmetric(
@@ -18,10 +50,6 @@ public enum ChatMotion {
         insertion: .modifier(active: Rising(progress: 0, lift: 44, from: 0.98, clips: false),
                              identity: Rising(progress: 1, lift: 44, from: 0.98, clips: false)),
         removal: .opacity) }
-
-    /// Cards and bars above the message box coming and going, and their
-    /// lists folding open.
-    public static let dock = Animation.snappy(duration: 0.25)
 
     /// A card arriving above the message box: up a few points as it fades
     /// in, and a plain fade out.
@@ -173,8 +201,8 @@ public extension View {
     /// Animates rows coming in at the end of a chat, and a few going out
     /// of it. Only a few at a time count, so opening or switching
     /// conversations doesn't animate.
-    func animatesArrivals(_ ids: [String]) -> some View {
-        modifier(Arrivals(ids: ids))
+    func animatesArrivals(_ ids: [String], animation: Animation = ChatMotion.arrive) -> some View {
+        modifier(Arrivals(ids: ids, animation: animation))
     }
 }
 
@@ -186,6 +214,7 @@ extension Transaction {
 
 private struct Arrivals: ViewModifier {
     let ids: [String]
+    let animation: Animation
     @State private var previous: [String]?
 
     private var isArrival: Bool {
@@ -207,7 +236,7 @@ private struct Arrivals: ViewModifier {
     func body(content: Content) -> some View {
         let arriving = isArrival
         content
-            .animation(arriving || isDeparture ? ChatMotion.arrive : nil, value: ids)
+            .animation(arriving || isDeparture ? animation : nil, value: ids)
             #if os(macOS)
             .transaction(value: ids) { transaction in
                 if arriving { transaction.arrivingTurns = Set(ids).subtracting(previous ?? []) }

@@ -304,9 +304,9 @@ private struct FadesInWhenNew: ViewModifier {
                     grown = true
                     settled = true
                 } else {
-                    withAnimation(.snappy(duration: 0.2)) { grown = true } completion: { settled = true }
+                    withAnimation(ChatMotion.step) { grown = true } completion: { settled = true }
                 }
-                withAnimation(.easeOut(duration: 0.15)) { shown = true }
+                withAnimation(ChatMotion.status) { shown = true }
             }
     }
 }
@@ -433,7 +433,7 @@ private struct LookupRows: View {
         VStack(alignment: .leading, spacing: 0) {
             if let title {
                 Button {
-                    withAnimation(motion == .still ? nil : Fold<EmptyView>.animation) { expanded.toggle() }
+                    withAnimation(motion == .still ? nil : ChatMotion.disclosure) { expanded.toggle() }
                 } label: {
                     HStack(spacing: 8) {
                         Image(benchSymbol: "checkmark")
@@ -460,7 +460,7 @@ private struct LookupRows: View {
                     .transition(.opacity)
             }
         }
-        .animation(motion == .still ? nil : .easeOut(duration: 0.15), value: title)
+        .animation(motion == .still ? nil : ChatMotion.status, value: title)
     }
 
     private func row(_ step: TranscriptMessage) -> some View {
@@ -497,7 +497,7 @@ private struct QuietRows: View {
                     .transition(.opacity)
             }
         }
-        .animation(motion == .still ? nil : .snappy(duration: 0.18), value: groups.map(\.id))
+        .animation(motion == .still ? nil : ChatMotion.step, value: groups.map(\.id))
         #else
         // Folded, it keeps the newest steps in view, so the one under way
         // is never hidden behind "more".
@@ -505,7 +505,7 @@ private struct QuietRows: View {
         VStack(alignment: .leading, spacing: 0) {
             if shown.count < steps.count {
                 Button("\(steps.count - shown.count) earlier") {
-                    withAnimation(.snappy(duration: 0.2)) { showsAll = true }
+                    withAnimation(ChatMotion.disclosure) { showsAll = true }
                 }
                 .buttonStyle(.pressable)
                 .font(fonts.text)
@@ -606,7 +606,7 @@ private struct TimelineRow: View {
         .padding(.vertical, 3)
         .contentShape(Rectangle())
         .onTapGesture {
-            if opens { withAnimation(.snappy(duration: 0.2)) { isOpen.toggle() } }
+            if opens { withAnimation(ChatMotion.disclosure) { isOpen.toggle() } }
         }
         .help(step.detail.map(ShellStep.withoutCD) ?? step.text)
     }
@@ -806,7 +806,7 @@ private struct EditRow: View {
             .font(fonts.text)
             .lineLimit(1)
             .stepLine(opens: hasLines, isHovering: $isHovering) {
-                withAnimation(.snappy(duration: 0.2)) { chosen = !isOpen }
+                withAnimation(ChatMotion.disclosure) { chosen = !isOpen }
             }
             .accessibilityLabel("\(isNewFile ? "Wrote" : "Edited") \(name), \(added) added, \(removed) removed")
             .accessibilityValue(hasLines ? (isOpen ? "Showing its lines" : "Lines hidden") : "")
@@ -852,7 +852,7 @@ private struct EditLines: View {
                     let label = "\(hidden) more \(hidden == 1 ? "line" : "lines")"
                     if step.plan != nil {
                         Button(showsAll ? "Show fewer lines" : "Show \(label)") {
-                            withAnimation(.snappy(duration: 0.2)) { showsAll.toggle() }
+                            withAnimation(ChatMotion.disclosure) { showsAll.toggle() }
                         }
                         .buttonStyle(.pressable)
                         .font(fonts.monoSmall)
@@ -1022,7 +1022,7 @@ private struct CommandRow: View {
             .font(fonts.text)
             .lineLimit(1)
             .stepLine(opens: opens, isHovering: $isHovering) {
-                withAnimation(.snappy(duration: 0.2)) { chosen = !isOpen }
+                withAnimation(ChatMotion.disclosure) { chosen = !isOpen }
             }
             .help(step.detail ?? command)
             if isOpen, opens {
@@ -1050,7 +1050,7 @@ private struct CommandRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if folds {
                         Button {
-                            withAnimation(.snappy(duration: 0.2)) { showsAll.toggle() }
+                            withAnimation(ChatMotion.disclosure) { showsAll.toggle() }
                         } label: {
                             HStack(spacing: 4) {
                                 Image(benchSymbol: "chevron.right")
@@ -1206,7 +1206,7 @@ private struct ArtifactCard: View {
         .background(palette.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.hairline))
         // "Publishing…" fades into "Published" and its Open button.
-        .animation(.easeOut(duration: 0.15), value: status)
+        .animation(ChatMotion.status, value: status)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(status)")
     }
@@ -1267,7 +1267,7 @@ private struct PlanCard: View {
                         .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: 0.15), value: status?.text)
+            .animation(ChatMotion.status, value: status?.text)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .overlay(alignment: .bottom) { Rectangle().fill(palette.hairline).frame(height: 1) }
@@ -1291,7 +1291,7 @@ private struct PlanCard: View {
                 }
             if folds {
                 Button(isOpen ? "Show Less" : "Show Full Plan") {
-                    withAnimation(.snappy(duration: 0.25)) { isOpen.toggle() }
+                    withAnimation(ChatMotion.dock) { isOpen.toggle() }
                 }
                 .buttonStyle(.pressable)
                 .font(fonts.text.weight(.medium))
