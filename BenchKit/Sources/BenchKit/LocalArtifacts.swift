@@ -151,6 +151,18 @@ public enum LocalArtifacts {
             .sorted { $0.updated > $1.updated }
     }
 
+    /// The artifact a `file://` address names in this project, as `links`
+    /// spells it. Nil for anything else, including a link in the folder
+    /// that points somewhere outside it, so a paired phone asking for a
+    /// page can only get one of these.
+    public static func page(at url: URL, inProject folder: URL) -> URL? {
+        guard url.isFileURL, ["html", "htm"].contains(url.pathExtension.lowercased()) else { return nil }
+        let pages = folder.appendingPathComponent(self.folder)
+        let file = URL(fileURLWithPath: url.path).resolvingSymlinksInPath()
+        guard file.deletingLastPathComponent().path == pages.resolvingSymlinksInPath().path else { return nil }
+        return pages.appendingPathComponent(file.lastPathComponent).standardizedFileURL
+    }
+
     // MARK: Git
 
     /// The `info/exclude` file git reads for a project folder, shared by

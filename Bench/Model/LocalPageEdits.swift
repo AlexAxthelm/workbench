@@ -3,7 +3,7 @@ import Foundation
 /// When a file on disk was last changed, as far as a quick look can tell:
 /// its modification date and size. A write that keeps both the same is
 /// rare enough not to matter for a page someone is watching.
-struct FileStamp: Equatable, Sendable {
+nonisolated struct FileStamp: Equatable, Sendable {
     var modified: Date
     var size: Int
 

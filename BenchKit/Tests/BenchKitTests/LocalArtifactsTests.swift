@@ -110,6 +110,36 @@ struct LocalArtifactsTests {
         #expect(links[0].agentName == nil)
     }
 
+    @Test func onlyAProjectsOwnPagesCanBeAskedFor() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let project = root.appendingPathComponent("project")
+        let folder = project.appendingPathComponent(LocalArtifacts.folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "<p>hi</p>".write(to: folder.appendingPathComponent("plan.html"), atomically: true, encoding: .utf8)
+        try "private".write(to: root.appendingPathComponent("secret.html"), atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("link.html"),
+                                                   withDestinationURL: root.appendingPathComponent("secret.html"))
+
+        let listed = try #require(LocalArtifacts.links(inProject: project).first { $0.url.hasSuffix("plan.html") })
+        let url = try #require(URL(string: listed.url))
+        #expect(LocalArtifacts.page(at: url, inProject: project)?.absoluteString == listed.url)
+        for path in ["link.html", "../../../secret.html", "../../index.html", "notes.txt"] {
+            #expect(LocalArtifacts.page(at: URL(fileURLWithPath: folder.path + "/" + path), inProject: project) == nil)
+        }
+        #expect(LocalArtifacts.page(at: URL(string: "https://example.com/plan.html")!, inProject: project) == nil)
+        #expect(LocalArtifacts.page(at: url, inProject: root) == nil)
+    }
+
+    @Test func onlyAPageMadeJustNowIsNew() {
+        func tab(_ created: Date?) -> CompanionArtifactTab {
+            CompanionArtifactTab(id: UUID(), url: "file:///a.html", title: "A", revision: "1", created: created)
+        }
+        #expect(tab(.now.addingTimeInterval(-5)).isNew())
+        #expect(!tab(.now.addingTimeInterval(-600)).isNew())
+        #expect(!tab(nil).isNew())
+    }
+
     @Test func oldLinksWithoutAnAgentStillDecode() throws {
         let json = #"{"url":"https://claude.ai/artifact/abc","title":"T","updated":0}"#
         let link = try JSONDecoder().decode(ArtifactLink.self, from: Data(json.utf8))

@@ -214,7 +214,7 @@ final class CompanionServer {
     }
 
     /// What this Mac offers beyond the protocol version.
-    static let features = [CompanionFeature.alerts, CompanionFeature.turnTimes, CompanionFeature.results, CompanionFeature.interrupt, CompanionFeature.theme, CompanionFeature.queue, CompanionFeature.editQueue, CompanionFeature.agents, CompanionFeature.sendNow, CompanionFeature.placement, CompanionFeature.projectMenu, CompanionFeature.planUsage, CompanionFeature.artifacts, CompanionFeature.day, CompanionFeature.slashCommands,
+    static let features = [CompanionFeature.alerts, CompanionFeature.turnTimes, CompanionFeature.results, CompanionFeature.interrupt, CompanionFeature.theme, CompanionFeature.queue, CompanionFeature.editQueue, CompanionFeature.agents, CompanionFeature.sendNow, CompanionFeature.placement, CompanionFeature.projectMenu, CompanionFeature.planUsage, CompanionFeature.artifacts, CompanionFeature.artifactPages, CompanionFeature.day, CompanionFeature.slashCommands,
                            CompanionFeature.notificationPrefs, CompanionFeature.usage,
                            CompanionFeature.imagePreviews, CompanionFeature.paging, CompanionFeature.sendTasks,
                            CompanionFeature.branchControls, CompanionFeature.agentLifecycle, CompanionFeature.shortcuts, CompanionFeature.dashboard,
@@ -786,6 +786,15 @@ final class CompanionServer {
                 let links = await ArtifactLibrary.shared.load(path: path)
                 guard let self, let client else { return }
                 send(.artifacts(projectID: projectID, links: links), to: client)
+            }
+        case .artifactPage(let projectID, let url):
+            guard client.isAuthorized, let path = snapshots.projectPath(projectID) else { return }
+            Task { [weak self, weak client] in
+                let page = await Task.detached(priority: .userInitiated) {
+                    ArtifactTabs.read(url, inProject: URL(fileURLWithPath: path))
+                }.value
+                guard let self, let client else { return }
+                send(.artifactPage(projectID: projectID, page: page), to: client)
             }
         case .resumeSession(let projectID, let sessionID):
             guard client.isAuthorized else { return }

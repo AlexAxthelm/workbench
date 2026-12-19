@@ -86,6 +86,10 @@ public enum CompanionFeature {
     /// tab on the Mac, and which is waiting to be told it may
     /// (`ServerMessage.pages`), with answering and stopping from here.
     public static let pages = "pages"
+    /// Pages agents made as files on the Mac: which are open in its tabs
+    /// (`CompanionProject.artifactTabs`), and the pages themselves
+    /// (`ClientMessage.artifactPage`).
+    public static let artifactPages = "artifactPages"
 }
 
 /// A terminal theme's two main colors, which the rest of a theme is built
@@ -543,6 +547,9 @@ public struct CompanionProject: Codable, Sendable, Hashable, Identifiable {
     /// Servers listening under the project's tabs, like a dev server an
     /// agent started, whatever started them. Nil from older Macs.
     public var servers: [CompanionDevServer]?
+    /// Artifacts made on the Mac that are open in the project's tabs, in
+    /// tab order. Nil when there are none, and from older Macs.
+    public var artifactTabs: [CompanionArtifactTab]?
 
     public var isWorktree: Bool { parentID != nil }
 
@@ -555,7 +562,8 @@ public struct CompanionProject: Codable, Sendable, Hashable, Identifiable {
                 hasCustomName: Bool? = nil, hasCustomIcon: Bool? = nil, hasHiddenWorktrees: Bool? = nil,
                 notifiesPhone: Bool? = nil, claudeAccountID: UUID? = nil,
                 uncommittedAdditions: Int? = nil, uncommittedDeletions: Int? = nil, ticket: CompanionTicket? = nil,
-                servers: [CompanionDevServer]? = nil) {
+                servers: [CompanionDevServer]? = nil, artifactTabs: [CompanionArtifactTab]? = nil) {
+        self.artifactTabs = artifactTabs
         self.servers = servers
         self.ticket = ticket
         self.uncommittedAdditions = uncommittedAdditions
@@ -934,6 +942,9 @@ public enum ClientMessage: Codable, Sendable {
     case answerPage(tab: UUID, answer: PageAnswer)
     /// Interrupt the agent using a browser tab.
     case stopPage(tab: UUID)
+    /// One of the pages an agent made as a file in this project, by its
+    /// `ArtifactLink` address. Needs the artifactPages feature.
+    case artifactPage(projectID: UUID, url: String)
 }
 
 /// Mac to phone.
@@ -1035,6 +1046,8 @@ public enum ServerMessage: Codable, Sendable {
     /// What agents are doing in the Mac's browser tabs, to clients with
     /// the pages feature: whenever it changes, and empty when nothing is.
     case pages([PageActivity])
+    /// The page asked for with `ClientMessage.artifactPage`.
+    case artifactPage(projectID: UUID, page: ArtifactPage)
 }
 
 /// A past conversation, as Bench's Past Sessions popover lists it.

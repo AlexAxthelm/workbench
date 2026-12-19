@@ -34,7 +34,7 @@ public final class DemoServer {
         build()
         output(.welcome(macName: "Demo Mac", protocolVersion: companionProtocolVersion,
                         features: [CompanionFeature.results, CompanionFeature.interrupt, CompanionFeature.placement,
-                                   CompanionFeature.planUsage, CompanionFeature.artifacts, CompanionFeature.day,
+                                   CompanionFeature.planUsage, CompanionFeature.artifacts, CompanionFeature.artifactPages, CompanionFeature.day,
                                    CompanionFeature.slashCommands, CompanionFeature.notificationPrefs,
                                    CompanionFeature.usage, CompanionFeature.codeReview, CompanionFeature.sideQuestions,
                                    CompanionFeature.automations, CompanionFeature.pages],
@@ -116,7 +116,13 @@ public final class DemoServer {
                              updated: .now.addingTimeInterval(-600), version: 3, icon: "list", sessionTitle: "Add a shopping list"),
                 ArtifactLink(url: "https://claude.ai/artifact/demo-colors", title: "Dark mode color audit",
                              updated: .now.addingTimeInterval(-90_000), icon: "palette", sessionTitle: "Support dark mode"),
+            ] : id == website ? [
+                ArtifactLink(url: Self.demoArtifact, title: "Pricing page mockup", updated: .now.addingTimeInterval(-300), agentName: "Codex"),
             ] : []))
+        case .artifactPage(let id, let url):
+            output(.artifactPage(projectID: id, page: url == Self.demoArtifact
+                ? ArtifactPage(url: url, revision: "1", html: Self.demoArtifactPage)
+                : ArtifactPage(url: url, revision: "", problem: "It's no longer on your Mac.")))
         case .resumeSession, .newClaudeTab, .newAgent, .splitTasks, .startTasks, .linearTickets, .matchTickets, .startTickets:
             output(.problem("This is a demo, so it can't start sessions. Pair with Workbench on your Mac to do that for real."))
         case .reorderProjects(let ids):
@@ -459,6 +465,25 @@ public final class DemoServer {
         return CompanionDay(daysBack: daysBack, start: start, readAt: end, rows: rows, cost: daysBack == 0 ? 18.4 : nil)
     }
 
+    /// A page an agent made on the demo Mac, open in the website's tabs.
+    private static let demoArtifact = "file:///Users/demo/Code/website/.bench/artifacts/pricing-page-mockup.html"
+    private static let demoArtifactPage: String = {
+        let page = LocalArtifacts.template(.init(title: "Pricing page mockup", agent: "codex"))
+        let head = page.components(separatedBy: "<body>")[0]
+        return head + """
+            <body><main>
+            <p class="eyebrow">Mockup</p><h1>Pricing</h1>
+            <p class="lede">Three plans, with Team picked out as the one most people want.</p>
+            <div class="grid">
+            <div class="card"><h3>Solo</h3><p class="stat">$8</p><p>One site, one person.</p></div>
+            <div class="card"><span class="pill">Most popular</span><h3>Team</h3><p class="stat">$24</p><p>Five sites, shared drafts.</p></div>
+            <div class="card"><h3>Studio</h3><p class="stat">$60</p><p>Every site, with roles and an audit log.</p></div>
+            </div>
+            <div class="callout">The nav link goes between Features and Docs.</div>
+            </main></body></html>
+            """
+    }()
+
     private func build() {
         let minute: TimeInterval = 60
         projects = [
@@ -502,7 +527,9 @@ public final class DemoServer {
                     prompt: "Add a pricing page with the three plans, and link it from the nav.",
                     question: "Claude wants to run: npm run build", isAllowOrDeny: true, canReply: true,
                     since: .now.addingTimeInterval(-2 * minute), command: "npm run build")],
-                uncommittedAdditions: 1, uncommittedDeletions: 0),
+                uncommittedAdditions: 1, uncommittedDeletions: 0,
+                artifactTabs: [CompanionArtifactTab(id: UUID(uuidString: "D3E00000-0000-4000-8000-000000000021")!,
+                                                    url: Self.demoArtifact, title: "Pricing page mockup", revision: "1")]),
             CompanionProject(
                 id: notes, name: "Field Notes", repoName: "field-notes", path: "~/Code/field-notes", branch: "main",
                 activity: .waiting,

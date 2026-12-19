@@ -157,6 +157,10 @@ public final class CompanionClient {
     public private(set) var pastSessions: [UUID: [PastSessionSummary]] = [:]
     /// Each project's published pages, once asked for.
     public private(set) var artifacts: [UUID: [ArtifactLink]] = [:]
+    /// Pages from the Mac's disk that came back, by "project:url". Only
+    /// the last few are kept: a page can be megabytes.
+    public private(set) var artifactPages: [String: ArtifactPage] = [:]
+    @ObservationIgnored private var artifactPageOrder: [String] = []
     /// The Mac's day of agent work, by how many days back it is.
     public private(set) var days: [Int: CompanionDay] = [:]
     /// Each project's slash commands, once asked for.
@@ -402,6 +406,8 @@ public final class CompanionClient {
         fileWatchers = [:]
         pastSessions = [:]
         artifacts = [:]
+        artifactPages = [:]
+        artifactPageOrder = []
         days = [:]
         slashCommands = [:]
         started = nil
@@ -723,6 +729,16 @@ public final class CompanionClient {
         guard canListArtifacts else { return }
         send(.artifacts(projectID: projectID))
     }
+
+    /// Whether pages agents made as files on the Mac open here.
+    public var canOpenArtifactPages: Bool { macFeatures.contains(CompanionFeature.artifactPages) }
+
+    public func loadArtifactPage(projectID: UUID, url: String) {
+        guard canOpenArtifactPages else { return }
+        send(.artifactPage(projectID: projectID, url: url))
+    }
+
+    public func artifactPage(projectID: UUID, url: String) -> ArtifactPage? { artifactPages["\(projectID):\(url)"] }
 
     public func loadPastSessions(projectID: UUID) {
         send(.pastSessions(projectID: projectID))
@@ -1217,6 +1233,10 @@ public final class CompanionClient {
             if days[day.daysBack] != day { days[day.daysBack] = day }
         case .artifacts(let projectID, let links):
             if artifacts[projectID] != links { artifacts[projectID] = links }
+        case .artifactPage(let projectID, let page):
+            let key = "\(projectID):\(page.url)"
+            if artifactPages[key] != page { artifactPages[key] = page }
+            Self.cap(&artifactPages, order: &artifactPageOrder, key: key, limit: 6)
         case .started(let projectID, let sessionID):
             started = (projectID, sessionID)
         case .folder(let listing):
