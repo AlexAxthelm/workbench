@@ -912,6 +912,7 @@ private struct LiveRow: View {
     /// What it last said, to keep saying as it closes.
     @State private var lastLabel = ""
 
+    @Environment(\.motionLevel) private var motionLevel
     private var isDone: Bool { session.activity == .done }
     private var label: String {
         "Finished" + (session.stoppedAt.map { " " + $0.formatted(.relative(presentation: .named)) } ?? "")
@@ -920,6 +921,7 @@ private struct LiveRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(benchSymbol: "checkmark.circle.fill").foregroundStyle(palette.done)
+                .scaleEffect(isDone || motionLevel == .still ? 1 : 0.72)
             Text(isDone ? label : lastLabel)
                 .foregroundStyle(palette.inkMuted)
         }
@@ -930,7 +932,7 @@ private struct LiveRow: View {
         // turns: a stack's own spacing stays even around nothing.
         .padding(.top, 2 + spacing)
         .revealed(isDone ? 1 : 0)
-        .animation(ChatMotion.dock, value: isDone)
+        .animation(motionLevel == .still ? nil : ChatMotion.arrive, value: isDone)
         .onChange(of: isDone, initial: true) { _, done in
             if done { lastLabel = label }
         }
@@ -985,12 +987,12 @@ private struct ComposerStatus: View {
                 .lineLimit(1)
                 .fades(with: text)
                 .help(text)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if let since = liveStep?.since ?? session.since {
                 ActiveTimer(since: since, activity: session.activity)
                     .fontWeight(.regular)
                     .opacity(0.75)
             }
-            Spacer(minLength: 8)
             if let interrupt, session.activity == .working {
                 Button(action: interrupt) {
                     Group {
@@ -1556,16 +1558,16 @@ private struct Composer: View {
     /// Opens or closes the status line. Closing, its views stay until
     /// it's shut.
     private func showStatus(_ shows: Bool, animated: Bool) {
-        guard animated else {
+        guard animated, motionLevel != .still else {
             statusProgress = shows ? 1 : 0
             statusMounted = shows
             return
         }
         if shows {
             statusMounted = true
-            withAnimation(ChatMotion.dock) { statusProgress = 1 }
+            withAnimation(ChatMotion.arrive) { statusProgress = 1 }
         } else {
-            withAnimation(ChatMotion.dock) {
+            withAnimation(ChatMotion.arrive) {
                 statusProgress = 0
             } completion: {
                 if statusProgress == 0 { statusMounted = false }
@@ -1600,8 +1602,13 @@ private struct Composer: View {
         .help(help)
         .accessibilityLabel(showsStop ? "Stop \(session.agentTitle)" : isShellCommand ? "Run" : isSideQuestion ? "Ask" : "Send")
         .animation(.easeOut(duration: 0.15), value: canSend)
-        .animation(.snappy(duration: 0.22), value: showsStop)
+        .animation(motionLevel == .still ? nil : ChatMotion.arrive, value: showsStop)
     }
+
+    /// Keep the old height just long enough to close a multi-line draft
+    /// and its pictures in step with the outgoing bubble. The field itself
+    /// clears immediately and can start accepting the next message.
+    @State private var inputHeight: CGFloat = 0
 
     /// Catches Command-V while you're typing here, for pictures.
     @State private var pasteMonitor: Any?
@@ -1620,6 +1627,7 @@ private struct Composer: View {
             Group { if statusMounted { statusStrip.padding(.bottom, 8) } }
                 .revealed(statusProgress)
         VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
             if !attachments.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -1739,6 +1747,14 @@ private struct Composer: View {
                         }
                     }
             }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                let cleared = field.isEmpty && attachments.isEmpty && height < inputHeight
+                withAnimation(cleared && motionLevel != .still ? ChatMotion.arrive : nil) {
+                    inputHeight = height
+                }
+            }
+            .frame(minHeight: field.isEmpty && attachments.isEmpty && inputHeight > 0 ? inputHeight : nil, alignment: .bottom)
             HStack(spacing: 8) {
                 Button(action: attach) {
                     Image(benchSymbol: "paperclip")
@@ -1867,7 +1883,7 @@ private struct Composer: View {
         }
         // Pictures fade in and the box grows to hold them, rather than
         // jumping taller.
-        .animation(.easeOut(duration: 0.15), value: attachments.map(\.id))
+        .animation(motionLevel == .still ? nil : ChatMotion.arrive, value: attachments.map(\.id))
         .animation(.easeOut(duration: 0.12), value: suggestions == nil)
         // Opening takes a moment longer than closing, which gets out of the way.
         .animation(.easeOut(duration: modelPicker == nil ? 0.11 : 0.18), value: modelPicker == nil)
