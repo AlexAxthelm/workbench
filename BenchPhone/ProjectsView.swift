@@ -222,7 +222,8 @@ struct ProjectsView: View {
     @ViewBuilder
     private var detailRoot: some View {
         if let id = navigator.selected, client.snapshot?.projects.contains(where: { $0.id == id }) == true {
-            ProjectScreen(projectID: id, sessionID: navigator.selectedSession, newTab: navigator.newTabFor == id)
+            ProjectScreen(projectID: id, sessionID: navigator.selectedSession, newTab: navigator.newTabFor == id,
+                          artifactTab: navigator.selectedArtifact)
                 .id(id)
         } else {
             // Nothing picked: the Overview, as the Mac shows.
@@ -1511,6 +1512,8 @@ extension View {
         navigationDestination(for: UUID.self) { ProjectScreen(projectID: $0) }
             .navigationDestination(for: SessionRoute.self) { SessionView(projectID: $0.projectID, sessionID: $0.sessionID).id($0.sessionID) }
             .navigationDestination(for: NewTabRoute.self) { ProjectScreen(projectID: $0.projectID, newTab: true) }
+            .navigationDestination(for: ArtifactTabRoute.self) { ProjectScreen(projectID: $0.projectID, artifactTab: $0.tabID) }
+            .navigationDestination(for: ArtifactRoute.self) { ArtifactScreen(route: $0) }
             .navigationDestination(for: OverviewRoute.self) { _ in DayView(inSheet: false) }
             .navigationDestination(for: ChangesRoute.self) { ChangesView(projectID: $0.projectID) }
             .navigationDestination(for: DiffRoute.self) { DiffScreen(projectID: $0.projectID, change: $0.change) }

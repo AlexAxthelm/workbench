@@ -125,7 +125,7 @@ private struct InspectorArtifacts: View {
     let projectID: UUID
 
     var body: some View {
-        ArtifactsList(links: client.artifacts[projectID])
+        ArtifactsList(projectID: projectID, links: client.artifacts[projectID])
             .navigationTitle("Artifacts")
             .navigationBarTitleDisplayMode(.inline)
             .task(id: client.status) {

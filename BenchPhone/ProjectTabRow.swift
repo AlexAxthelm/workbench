@@ -9,13 +9,16 @@ struct NewTabRoute: Hashable {
 
 /// The Mac's tab row: each of the project's tabs with its agent's icon,
 /// its title and a word for what it's doing, a line under the open one,
-/// and a plus for a new tab. `current` is nil on the New Tab page.
+/// and a plus for a new tab. Artifacts agents made on the Mac follow the
+/// agents' tabs. `current` is nil on the New Tab page.
 struct ProjectTabRow: View {
     let project: CompanionProject
     let current: UUID?
     let select: (UUID) -> Void
     let newTab: () -> Void
     @Environment(CompanionClient.self) private var client
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.isSplitLayout) private var isSplitLayout
     @State private var closing: AgentAction?
 
     var body: some View {
@@ -32,6 +35,21 @@ struct ProjectTabRow: View {
                             .contextMenu {
                                 Button(role: .destructive) {
                                     closing = .closeSession(projectID: project.id, session: session)
+                                } label: { Label("Close Tab", benchSymbol: "xmark") }
+                            }
+                        }
+                        ForEach(client.artifactTabs(in: project)) { tab in
+                            TabChip(symbol: "doc.richtext", title: tab.title, status: nil, statusColor: nil,
+                                    isSelected: current == tab.id) {
+                                if current != tab.id {
+                                    navigator.showArtifact(projectID: project.id, tabID: tab.id, isSplit: isSplitLayout)
+                                }
+                            }
+                            .id(Optional(tab.id))
+                            .contextMenu {
+                                // Nothing to ask about: the page stays in Artifacts.
+                                Button(role: .destructive) {
+                                    client.closeSession(projectID: project.id, sessionID: tab.id)
                                 } label: { Label("Close Tab", benchSymbol: "xmark") }
                             }
                         }

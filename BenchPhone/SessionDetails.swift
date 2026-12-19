@@ -63,7 +63,7 @@ struct SessionDetailsView: View {
         }
         .agentActionConfirmation($pendingAgentAction)
         .sheet(isPresented: $showsArtifacts) {
-            ArtifactsSheet(links: artifacts)
+            ArtifactsSheet(projectID: projectID, links: artifacts)
                 .presentationDetents([.medium, .large])
         }
         .task(id: "\(projectID)-\(client.status == .connected)") {

@@ -24,6 +24,9 @@ final class Navigator {
     var selectedSession: UUID?
     /// The project whose New Tab page the iPad shows, in place of a tab.
     var newTabFor: UUID?
+    /// The artifact tab the iPad shows for the selected project, in place
+    /// of a session.
+    var selectedArtifact: UUID?
     /// The iPad's stack above the selected project.
     var detailPath = NavigationPath()
     /// A web link from a notification (a pull request), opened once the
@@ -54,6 +57,7 @@ final class Navigator {
         self.path = path
         selected = projectID
         selectedSession = sessionID
+        selectedArtifact = nil
         newTabFor = nil
         detailPath = NavigationPath()
         inspectorDepth = nil
@@ -66,6 +70,7 @@ final class Navigator {
         if isSplit {
             selected = nil
             selectedSession = nil
+            selectedArtifact = nil
             newTabFor = nil
             detailPath = NavigationPath()
             inspectorDepth = nil
@@ -119,6 +124,7 @@ final class Navigator {
         if isSplit {
             selected = projectID
             selectedSession = nil
+            selectedArtifact = nil
             newTabFor = projectID
             detailPath = NavigationPath()
             inspectorDepth = nil
@@ -150,9 +156,32 @@ final class Navigator {
         withTransaction(transaction) { self.path = path }
         selected = projectID
         selectedSession = sessionID
+        selectedArtifact = nil
         newTabFor = nil
         detailPath = NavigationPath()
         inspectorDepth = nil
+    }
+
+    /// Goes to one of a project's artifact tabs, in place of the tab that's
+    /// open, as `switchTab` does for a session.
+    func showArtifact(projectID: UUID, tabID: UUID, isSplit: Bool) {
+        if isSplit {
+            selected = projectID
+            selectedSession = nil
+            selectedArtifact = tabID
+            newTabFor = nil
+            detailPath = NavigationPath()
+            inspectorDepth = nil
+            return
+        }
+        var path = path
+        if !path.isEmpty { path.removeLast() }
+        path.append(ArtifactTabRoute(projectID: projectID, tabID: tabID))
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { self.path = path }
+        selected = projectID
+        newTabFor = nil
     }
 
     /// Picks a project in the iPad's sidebar.
@@ -160,6 +189,7 @@ final class Navigator {
         Self.remember(projectID: projectID, sessionID: nil)
         selected = projectID
         selectedSession = nil
+        selectedArtifact = nil
         newTabFor = nil
         detailPath = NavigationPath()
         var path = NavigationPath()
@@ -202,6 +232,7 @@ final class Navigator {
         path = NavigationPath()
         selected = nil
         selectedSession = nil
+        selectedArtifact = nil
         detailPath = NavigationPath()
         inspectorDepth = nil
     }

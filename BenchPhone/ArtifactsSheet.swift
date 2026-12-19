@@ -3,12 +3,13 @@ import SwiftUI
 
 /// The pages made for a project, newest first, in a sheet.
 struct ArtifactsSheet: View {
+    let projectID: UUID
     let links: [ArtifactLink]?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            ArtifactsList(links: links)
+            ArtifactsList(projectID: projectID, links: links, willOpenPage: { dismiss() })
                 .navigationTitle("Artifacts")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -20,10 +21,15 @@ struct ArtifactsSheet: View {
 
 /// The pages themselves, for the sheet and the iPad's inspector. Tapping
 /// one opens it in the Claude app if it's installed, or Safari. A page an
-/// agent made as a file on the Mac is listed, but opens only there.
+/// agent made as a file on the Mac opens here.
 struct ArtifactsList: View {
+    let projectID: UUID
     let links: [ArtifactLink]?
+    /// Runs before a page opens in the app, for a sheet to get out of the way.
+    var willOpenPage: () -> Void = {}
     @Environment(\.openURL) private var openURL
+    @Environment(CompanionClient.self) private var client
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         Group {
@@ -50,9 +56,18 @@ struct ArtifactsList: View {
         .background(PhoneTheme.canvas)
     }
 
+    /// False only for a page on the disk of a Mac whose Workbench is too
+    /// old to send it.
+    private func opens(_ link: ArtifactLink) -> Bool { !link.isLocal || client.canOpenArtifactPages }
+
     private func row(_ link: ArtifactLink) -> some View {
         Button {
-            if !link.isLocal, let url = URL(string: link.url) { openURL(url) }
+            if link.isLocal {
+                willOpenPage()
+                navigator.push(ArtifactRoute(projectID: projectID, url: link.url, title: link.title))
+            } else if let url = URL(string: link.url) {
+                openURL(url)
+            }
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(benchSymbol: link.symbol)
@@ -68,7 +83,7 @@ struct ArtifactsList: View {
                     Text(when(link))
                         .font(.footnote)
                         .foregroundStyle(PhoneTheme.inkMuted)
-                    if link.isLocal {
+                    if !opens(link) {
                         Text("Open it on your Mac")
                             .font(.caption)
                             .foregroundStyle(PhoneTheme.inkMuted.opacity(0.8))
@@ -81,15 +96,15 @@ struct ArtifactsList: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if !link.isLocal {
-                    Image(benchSymbol: "arrow.up.right")
+                if opens(link) {
+                    Image(benchSymbol: link.isLocal ? "chevron.right" : "arrow.up.right")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(PhoneTheme.inkMuted)
                         .padding(.top, 4)
                 }
             }
         }
-        .disabled(link.isLocal)
+        .disabled(!opens(link))
         .listRowBackground(PhoneTheme.surface)
         .contextMenu {
             if !link.isLocal {

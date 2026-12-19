@@ -14,6 +14,8 @@ struct ProjectScreen: View {
     var sessionID: UUID?
     /// Shows the New Tab page under the project's tabs.
     var newTab = false
+    /// The artifact tab to show, while it's still open on the Mac.
+    var artifactTab: UUID?
     /// The tabs open when the New Tab page appeared: one the Mac adds after
     /// that is the one started here, and takes the page's place.
     @State private var tabsBefore: Set<UUID>?
@@ -27,13 +29,24 @@ struct ProjectScreen: View {
             if client.isShowingSaved {
                 // The Mac is out of reach: queue prompts for when it's back.
                 OfflineProjectView(projectID: projectID)
+            } else if !newTab, let tab = client.artifactTabs(in: project).first(where: { $0.id == artifactTab }) {
+                VStack(spacing: 0) {
+                    ProjectTabRow(project: project, current: tab.id,
+                                  select: { navigator.switchTab(projectID: projectID, sessionID: $0, isSplit: isSplitLayout) },
+                                  newTab: { navigator.newTab(projectID: projectID, isSplit: isSplitLayout) })
+                    ArtifactPageView(projectID: projectID, url: tab.url, title: tab.title, revision: tab.revision).id(tab.url)
+                }
+                .navigationTitle(tab.title)
+                .navigationSubtitle(project.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ProjectMenu(projectID: projectID) }
             } else if !newTab, let shown = shownSession(in: project) {
                 // Each tab is a screen of its own: without the id, switching
                 // tabs kept the last one's draft and conversation.
                 SessionView(projectID: projectID, sessionID: shown).id(shown)
             } else {
                 VStack(spacing: 0) {
-                    if !project.sessions.isEmpty {
+                    if !project.sessions.isEmpty || !client.artifactTabs(in: project).isEmpty {
                         ProjectTabRow(project: project, current: nil,
                                       select: { navigator.switchTab(projectID: projectID, sessionID: $0, isSplit: isSplitLayout) },
                                       newTab: {})
@@ -111,6 +124,8 @@ struct SessionView: View {
     /// True while that list shows, opened from the header's model or by
     /// sending `/model`.
     @State private var showsModels = false
+    /// False while another screen covers this one.
+    @State private var isOnScreen = false
 
     init(projectID: UUID, sessionID: UUID) {
         self.projectID = projectID
@@ -289,6 +304,9 @@ struct SessionView: View {
         .toolbarBackground(PhoneTheme.canvas, for: .navigationBar)
         .toolbarBackground(headerInBar ? .visible : .hidden, for: .navigationBar)
         .keepsSwipeBack()
+        .onAppear { isOnScreen = true }
+        .onDisappear { isOnScreen = false }
+        .onChange(of: project.map { client.artifactTabs(in: $0).map(\.id) } ?? []) { old, _ in openNewArtifact(besides: old) }
         .task(id: client.status) {
             lease.end = { [client] in client.unwatch(sessionID: sessionID) }
             if client.status == .connected {
@@ -317,6 +335,16 @@ struct SessionView: View {
         } message: {
             Text(problem ?? "")
         }
+    }
+
+    /// A page this session's agent just made opens by itself, as it does on
+    /// the Mac. Not while you're writing, or with something else on top:
+    /// its tab is there when you're ready.
+    private func openNewArtifact(besides old: [UUID]) {
+        guard isOnScreen, !composing, draft.isEmpty, attachments.isEmpty, !showsModels, let project,
+              let tab = client.artifactTabs(in: project).last(where: { !old.contains($0.id) && $0.isNew() }),
+              tab.sessionID == nil || tab.sessionID == sessionID else { return }
+        navigator.showArtifact(projectID: projectID, tabID: tab.id, isSplit: isSplitLayout)
     }
 
     @ViewBuilder
@@ -1359,7 +1387,7 @@ private struct ProjectMenuButton: View {
             }
             .agentActionConfirmation($pendingAgentAction)
             .sheet(isPresented: $showsArtifacts) {
-                ArtifactsSheet(links: artifacts)
+                ArtifactsSheet(projectID: projectID, links: artifacts)
                     .presentationDetents([.medium, .large])
             }
             // Keeps the count current; new pages turn up as Claude publishes them.
