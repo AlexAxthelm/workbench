@@ -38,7 +38,7 @@ cap() {
     local name=$1 wait=$2; shift 2
     xcrun simctl terminate $U me.birchtree.BenchPhone 2>/dev/null || true
     env SIMCTL_CHILD_BENCH_DEMO=1 ${@/#/SIMCTL_CHILD_} \
-        xcrun simctl launch $U me.birchtree.BenchPhone -checklistExpanded YES >/dev/null
+        xcrun simctl launch $U me.birchtree.BenchPhone >/dev/null
     sleep $wait
     xcrun simctl io $U screenshot ${=DISPLAY_ARG} $OUT/$PREFIX-$name.png >/dev/null 2>&1
     echo $OUT/$PREFIX-$name.png

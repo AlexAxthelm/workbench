@@ -1,4 +1,8 @@
 New in 1.4:
+• Tap the arrows beside the message box to expand a long draft. Try folding and turning iPhone Duo while you write.
+• Tap the progress row to see the full checklist, then close it to keep typing.
+• Try Reply instead on a permission request. Tap Review to see the command again.
+• Open an artifact from the tab row to see the page your agent made.
 • When an agent wants to use a browser tab, answer from its chat.
 • See what an agent is doing in a browser tab, and stop it.
 • Get a notification when an agent asks to use a tab.

@@ -2,6 +2,8 @@
 
 Device Hub study · December 19, 2026 · BenchPhone Debug at `a7f35b3a` · iOS 27.3 simulators
 
+> This study records the original layout. The follow-up implementation opens the checklist in a sheet, sizes the composer to the space above the keyboard, and adds an expanded editor and compact permission replies. Source links below point to the version tested.
+
 **Keep the reply controls above the keyboard and put the full checklist in a separate, scrollable view.** Five short steps can hide Send on the Duo. Sixteen can hide both the editor and the button that closes the list. A smaller font or a shorter draft limit alone would still leave the empty composer vulnerable.
 
 | Progress only | Five steps expanded | Sixteen steps expanded |
@@ -33,14 +35,14 @@ Expansion took about 153 pt. The populated composer, including the queue explana
 | Closed Duo, [Reply instead](reply.jpg) | The Website permission card kept the command and Allow/Deny in place. Focusing the reply left roughly one complete draft line and a partially covered Send. | The alternative to approving is harder to use than the approval itself. No decision was submitted. |
 | Changes → ShoppingList.swift → Back twice | Side navigation worked. On return, after a system typing tip, the keyboard obscured the composer until hidden. The text reappeared. | Treat this as a focus/keyboard regression candidate. The tip and seeded draft make it unsuitable as proof of draft loss or persistence. |
 
-Turning the **closed** simulator sideways left the app portrait-oriented. The generated iPhone settings specify portrait in [project.yml](../../project.yml#L370). The two useful inner layouts were observed by opening and turning the simulator. The dimensions above refer to the visible content orientation.
+Turning the **closed** simulator sideways left the app portrait-oriented. The generated iPhone settings specify portrait in [project.yml](https://github.com/mattbirchler/workbench/blob/a7f35b3a/project.yml#L370). The two useful inner layouts were observed by opening and turning the simulator. The dimensions above refer to the visible content orientation.
 
 ## Why these states fail
 
-* [SessionView](../../BenchPhone/SessionView.swift#L189) pins a stack below the transcript. The header and [40 pt tab strip](../../BenchPhone/ProjectTabRow.swift#L68) are reserved above it, even for one tab. The [scroll gesture that dismisses the keyboard](../../BenchPhone/SessionView.swift#L557) belongs to the transcript. When that area vanishes, there is little surface left to start the gesture.
-* [ChecklistBar](../../BenchPhone/SessionView.swift#L1223) puts every displayed step **above** its only disclosure button. Its expansion preference is shared through AppStorage. [ChecklistRows.trimmed](../../BenchKit/Sources/BenchKit/UI/ChecklistViews.swift#L82) only removes older completed items on lists over eight. Pending items have no height limit or independent scroll area. Long titles could truncate even in the expanded state.
-* The [editor](../../BenchPhone/SessionView.swift#L1933) chooses a ceiling of six or fourteen lines from horizontal size class. These are ceilings, not guarantees. Actual compression depends on the rest of the stack. [Typing while busy](../../BenchPhone/SessionView.swift#L2124) adds an explanation and moves Stop into that row. Working state also appears in the header, tab and checklist.
-* [Reply instead](../../BenchPhone/SessionView.swift#L211) focuses the editor without reducing the permission card. Page activity, side answers, attachments and suggestions can also take space. Those combinations are risks inferred from code and still need tests.
+* [SessionView](https://github.com/mattbirchler/workbench/blob/a7f35b3a/BenchPhone/SessionView.swift#L189) pins a stack below the transcript. The header and [40 pt tab strip](https://github.com/mattbirchler/workbench/blob/a7f35b3a/BenchPhone/ProjectTabRow.swift#L68) are reserved above it, even for one tab. The [scroll gesture that dismisses the keyboard](https://github.com/mattbirchler/workbench/blob/a7f35b3a/BenchPhone/SessionView.swift#L557) belongs to the transcript. When that area vanishes, there is little surface left to start the gesture.
+* [ChecklistBar](https://github.com/mattbirchler/workbench/blob/a7f35b3a/BenchPhone/SessionView.swift#L1223) puts every displayed step **above** its only disclosure button. Its expansion preference is shared through AppStorage. [ChecklistRows.trimmed](https://github.com/mattbirchler/workbench/blob/a7f35b3a/BenchKit/Sources/BenchKit/UI/ChecklistViews.swift#L82) only removes older completed items on lists over eight. Pending items have no height limit or independent scroll area. Long titles could truncate even in the expanded state.
+* The [editor](https://github.com/mattbirchler/workbench/blob/a7f35b3a/BenchPhone/SessionView.swift#L1933) chooses a ceiling of six or fourteen lines from horizontal size class. These are ceilings, not guarantees. Actual compression depends on the rest of the stack. [Typing while busy](https://github.com/mattbirchler/workbench/blob/a7f35b3a/BenchPhone/SessionView.swift#L2124) adds an explanation and moves Stop into that row. Working state also appears in the header, tab and checklist.
+* [Reply instead](https://github.com/mattbirchler/workbench/blob/a7f35b3a/BenchPhone/SessionView.swift#L211) focuses the editor without reducing the permission card. Page activity, side answers, attachments and suggestions can also take space. Those combinations are risks inferred from code and still need tests.
 
 ## Fix order and acceptance tests
 
@@ -75,6 +77,6 @@ Please check the shopping list on a small phone before shipping. Try the followi
 10. Show me the diff before committing.
 ```
 
-For the 16-step stress build I appended eleven titles to the demo's [five sample rows](../../BenchKit/Sources/BenchKit/UI/DemoServer.swift#L409), leaving the layout code unchanged. Use mostly one-line titles with two to three longer ones, such as “Check the shopping list on a small screen with long ingredient names and different quantities”. Capture early in the turn while most are pending. The temporary fixture was removed and the normal build verified again.
+For the 16-step stress build I appended eleven titles to the demo's [five sample rows](https://github.com/mattbirchler/workbench/blob/a7f35b3a/BenchKit/Sources/BenchKit/UI/DemoServer.swift#L409), leaving the layout code unchanged. Use mostly one-line titles with two to three longer ones, such as “Check the shopping list on a small screen with long ingredient names and different quantities”. Capture early in the turn while most are pending. The temporary fixture was removed and the normal build verified again.
 
 These are simulator observations at the existing text settings. I tested paste and used the seeded draft for repeatable comparisons. I did not test physical reach, sustained typing, live agent delivery, dictation, VoiceOver or larger text. No production behavior changed.

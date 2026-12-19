@@ -13,9 +13,26 @@ import SwiftUI
 /// two layouts stays on the same project.
 @Observable
 final class Navigator {
+    /// Folding the Duo replaces the entire navigation stack. Keep the
+    /// active editor's position across that replacement only. Normal
+    /// navigation (including a push to Changes) ends the handoff.
+    struct EditorPosition: Equatable {
+        let sessionID: UUID
+        let split: Bool
+        let text: String
+        let selection: TextSelection?
+        let focused: Bool
+        let expanded: Bool
+    }
+
+    @ObservationIgnored var editorPosition: EditorPosition?
+
     /// The phone's stack. Back at the list, there's no place to reopen.
     var path = NavigationPath() {
-        didSet { if path.isEmpty, oldValue.count > 0 { Self.forgetPlace() } }
+        didSet {
+            if path.count != oldValue.count { editorPosition = nil }
+            if path.isEmpty, oldValue.count > 0 { Self.forgetPlace() }
+        }
     }
     /// The project picked in the iPad's sidebar.
     var selected: UUID?
@@ -28,7 +45,9 @@ final class Navigator {
     /// of a session.
     var selectedArtifact: UUID?
     /// The iPad's stack above the selected project.
-    var detailPath = NavigationPath()
+    var detailPath = NavigationPath() {
+        didSet { if detailPath.count != oldValue.count { editorPosition = nil } }
+    }
     /// A web link from a notification (a pull request), opened once the
     /// app is up.
     var pendingURL: URL?
