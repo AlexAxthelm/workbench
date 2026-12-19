@@ -178,6 +178,12 @@ public extension View {
     }
 }
 
+#if os(macOS)
+extension Transaction {
+    @Entry var arrivingTurns: Set<String> = []
+}
+#endif
+
 private struct Arrivals: ViewModifier {
     let ids: [String]
     @State private var previous: [String]?
@@ -199,8 +205,14 @@ private struct Arrivals: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        let arriving = isArrival
         content
-            .animation(isArrival || isDeparture ? ChatMotion.arrive : nil, value: ids)
+            .animation(arriving || isDeparture ? ChatMotion.arrive : nil, value: ids)
+            #if os(macOS)
+            .transaction(value: ids) { transaction in
+                if arriving { transaction.arrivingTurns = Set(ids).subtracting(previous ?? []) }
+            }
+            #endif
             .onAppear { previous = ids }
             .onChange(of: ids) { _, new in previous = new }
     }

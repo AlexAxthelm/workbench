@@ -123,3 +123,27 @@ import AppKit
     #expect(view.selectedRange() == NSRange(location: 0, length: 4))
 }
 #endif
+
+#if os(macOS)
+@MainActor @Test func aLiveReplyIsSelectableBeforeItsFadeEnds() throws {
+    let view = ProseNSTextView(frame: NSRect(x: 0, y: 0, width: 320, height: 120))
+    let start = prose("Already **here**.")
+    view.present(start, arriving: false, live: true)
+    view.layoutSubtreeIfNeeded()
+    #expect(view.layer?.mask == nil)
+    let selection = NSRange(location: 0, length: 7)
+    view.setSelectedRange(selection)
+    let more = prose("Already **here**. And now 👋🏽.")
+    view.present(more, arriving: false, live: true)
+    view.layoutSubtreeIfNeeded()
+    #expect(view.selectedRange() == selection)
+    #expect(view.string == more.string)
+    #expect(view.layer?.mask != nil)
+    view.present(more, arriving: false, live: false)
+    #expect(view.layer?.mask == nil)
+    view.present(prose("Replacement"), arriving: false, live: true)
+    view.layoutSubtreeIfNeeded()
+    #expect(view.string == "Replacement")
+    #expect(view.layer?.mask == nil)
+}
+#endif

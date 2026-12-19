@@ -198,6 +198,9 @@ public struct TranscriptTurnView: View {
                     .lineSpacing(style.lineSpacing)
                     .foregroundStyle(palette.ink)
                     .environment(\.markdownImages, message.images)
+                    #if os(macOS)
+                    .environment(\.replyProse, ReplyProse(id: turn.id, live: isLive))
+                    #endif
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .copyOnHover(message.text, side: .trailing, when: style.copyOnHover)

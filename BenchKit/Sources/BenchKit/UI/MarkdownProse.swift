@@ -2,6 +2,15 @@
 import AppKit
 import SwiftUI
 
+struct ReplyProse: Equatable, Sendable {
+    let id: String
+    let live: Bool
+}
+
+extension EnvironmentValues {
+    @Entry var replyProse: ReplyProse?
+}
+
 /// The fonts for a run of Markdown prose drawn as one Mac text view. Set
 /// where the chat has its own type; without them, each line is its own
 /// SwiftUI Text, which can only be selected one at a time.
@@ -94,6 +103,7 @@ struct ProseText: View {
     private final class Built {
         var key: Key?
         var text = NSAttributedString()
+        var ends: [Int] = []
     }
 
     private struct Key: Equatable {
@@ -107,7 +117,17 @@ struct ProseText: View {
         let find = find.flatMap { $0.query.isEmpty ? nil : $0 }
         let key = Key(blocks: blocks, fonts: fonts, colors: colors, find: find)
         if built.key != key {
-            let text = ProseBuilder(fonts: fonts, colors: colors).build(blocks)
+            let builder = ProseBuilder(fonts: fonts, colors: colors)
+            // The last paragraph can still change its inline formatting.
+            // Reuse complete, identical blocks before it, including markers.
+            var shared = 0
+            if let old = built.key, old.colors == colors, old.fonts == fonts, old.find == nil, find == nil {
+                shared = zip(old.blocks, blocks).prefix { $0 == $1 }.count
+            }
+            let length = shared == 0 ? 0 : built.ends[shared - 1]
+            let text = NSMutableAttributedString(attributedString: built.text.attributedSubstring(from: NSRange(location: 0, length: length)))
+            built.ends.removeLast(built.ends.count - shared)
+            builder.append(blocks.dropFirst(shared), to: text, ends: &built.ends)
             built.text = find?.highlighted(text) ?? text
             built.key = key
         }
@@ -173,8 +193,16 @@ struct ProseColors: Equatable {
 
     func build(_ blocks: [MarkdownText.Block]) -> NSAttributedString {
         let result = NSMutableAttributedString()
+        var ends: [Int] = []
+        append(blocks[...], to: result, ends: &ends)
+        return result
+    }
+
+    func append(_ blocks: ArraySlice<MarkdownText.Block>, to result: NSMutableAttributedString, ends: inout [Int]) {
         let body = fonts.text(fonts.bodySize)
-        for (index, block) in blocks.enumerated() {
+        for index in blocks.indices {
+            let block = blocks[index]
+            defer { ends.append(result.length) }
             let style = NSMutableParagraphStyle()
             style.lineSpacing = fonts.lineSpacing
             style.paragraphSpacingBefore = index == 0 ? 0 : Self.blockSpacing
@@ -228,7 +256,6 @@ struct ProseColors: Equatable {
             result.addAttribute(.paragraphStyle, value: style, range: NSRange(location: start, length: result.length - start))
             result.addAttribute(.benchPrefix, value: prefix, range: NSRange(location: blockStart, length: result.length - blockStart))
         }
-        return result
     }
 
     private func inline(_ line: String, base: NSFont) -> NSAttributedString {
@@ -268,6 +295,9 @@ struct ProseColors: Equatable {
 /// The AppKit side: a selectable, read-only text view that's exactly as
 /// tall as its text at the width it's given.
 private struct ProseTextView: NSViewRepresentable {
+    @Environment(\.replyProse) private var reply
+    @Environment(\.motionLevel) private var motion
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: NSAttributedString
     let clickedCode: (String, CGRect) -> Void
     let clickedLink: (URL) -> Void
@@ -298,11 +328,9 @@ private struct ProseTextView: NSViewRepresentable {
         view.clickedLink = clickedLink
         // The same object as last time means the same text: no need to
         // compare every character and attribute.
-        guard view.shown !== text else { return }
-        view.shown = text
-        if !(view.textStorage?.isEqual(to: text) ?? false) {
-            view.textStorage?.setAttributedString(text)
-        }
+        let animate = reply != nil && motion != .still && !reduceMotion
+        let arriving = reply.map { context.transaction.arrivingTurns.contains($0.id) } ?? false
+        view.present(text, arriving: animate && arriving, live: animate && reply?.live == true)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView view: ProseNSTextView, context: Context) -> CGSize? {
@@ -453,10 +481,98 @@ final class ProseNSTextView: NSTextView {
     var shown: NSAttributedString?
     private var downAt: NSPoint?
 
+    private var live = false
+    private var pending: NSRange?
+    private weak var reveal: CALayer?
+
+    /// Install the final text once. Only the ink of the new words changes
+    /// while they arrive, so wrapping, selection and copying work immediately.
+    func present(_ text: NSAttributedString, arriving: Bool, live: Bool) {
+        defer { self.live = live }
+        if self.live && !live { finishReveal() }
+        guard shown !== text else { return }
+        let first = shown == nil
+        shown = text
+        guard let storage = textStorage, !storage.isEqual(to: text) else { return }
+        finishReveal()
+        let old = storage.length
+        if live, old > 0, text.length > old,
+           text.attributedSubstring(from: NSRange(location: 0, length: old)).isEqual(to: storage) {
+            let range = NSRange(location: old, length: text.length - old)
+            storage.append(text.attributedSubstring(from: range))
+            pending = range
+        } else {
+            storage.setAttributedString(text)
+            if first && arriving { pending = NSRange(location: 0, length: text.length) }
+        }
+        if pending != nil {
+            wantsLayer = true
+            needsLayout = true
+        }
+    }
+
+    private func finishReveal() {
+        pending = nil
+        if let reveal, layer?.mask === reveal { layer?.mask = nil }
+        reveal = nil
+    }
+
+    override func layout() {
+        super.layout()
+        guard let range = pending, bounds.width > 0, bounds.height > 0 else { return }
+        pending = nil
+        guard range.length > 0, range.length <= 2_000, let layer, layer.mask == nil,
+              let layout = layoutManager, let container = textContainer else { return }
+
+        // Fade each line from its leading edge. Restrict the mask to new
+        // glyphs, including when a burst starts midway through an old line.
+        var lines: [CGRect] = []
+        let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        layout.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
+                                       in: container) { rect, _ in
+            if !rect.isEmpty { lines.append(rect) }
+        }
+        guard !lines.isEmpty, lines.count <= 18 else { return }
+        let mask = CAShapeLayer()
+        mask.frame = layer.bounds
+        let path = CGMutablePath()
+        path.addRect(mask.bounds)
+        path.addRects(lines)
+        mask.path = path
+        mask.fillRule = .evenOdd
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { [weak self, weak mask] in
+            MainActor.assumeIsolated {
+                if let self, let mask, self.reveal === mask { self.finishReveal() }
+            }
+        }
+        for (index, rect) in lines.enumerated() {
+            let band = CAGradientLayer()
+            band.frame = rect
+            band.colors = [NSColor.black.cgColor, NSColor.black.withAlphaComponent(0.18).cgColor]
+            band.startPoint = CGPoint(x: -0.65, y: 0.5)
+            band.endPoint = CGPoint(x: 1.65, y: 0.5)
+            band.locations = [0.72, 1]
+            let fade = CABasicAnimation(keyPath: "locations")
+            fade.fromValue = [0, 0.28]
+            fade.toValue = [0.72, 1]
+            fade.duration = 0.14
+            fade.beginTime = CACurrentMediaTime() + Double(index) * min(0.035, 0.12 / Double(lines.count))
+            fade.fillMode = .backwards
+            mask.addSublayer(band)
+            band.add(fade, forKey: "words")
+        }
+        reveal = mask
+        layer.mask = mask
+        CATransaction.commit()
+    }
+
     /// Lays the text out at the width it's drawn at. Sizing sets the
     /// width too, but the last size asked for can be an ideal one with no
     /// width (10,000 points), and then the text drew as one long line.
     override func setFrameSize(_ newSize: NSSize) {
+        if reveal != nil, newSize != frame.size { finishReveal() }
         super.setFrameSize(newSize)
         if let container = textContainer, newSize.width >= 1, container.size.width != newSize.width {
             container.size = NSSize(width: newSize.width, height: .greatestFiniteMagnitude)
