@@ -244,6 +244,8 @@ struct BenchApp: App {
         _files = State(initialValue: files)
         let icons = ProjectIcons()
         _monitors = State(initialValue: monitors)
+        // A project in a window of its own keeps its repo watched.
+        store.onWindowedChanged = { [weak monitors] ids in monitors?.windowed = ids }
         _icons = State(initialValue: icons)
         let shortcuts = TabShortcuts()
         let ports = PortScanner()
@@ -415,6 +417,12 @@ struct BenchApp: App {
         return (true, message)
     }
 
+    /// Lets go of what closed tabs and removed projects had, from
+    /// whichever window is open.
+    private var tidying: Tidying {
+        Tidying(store: store, terminals: terminals, monitors: monitors, files: files, previews: previews, pullRequests: pullRequests)
+    }
+
     /// Everything the window's views read from the environment.
     private var shared: SharedEnvironment {
         SharedEnvironment(store: store, terminals: terminals, monitors: monitors, files: files, icons: icons, ports: ports,
@@ -428,7 +436,7 @@ struct BenchApp: App {
         Window("Workbench", id: MainWindow.id) {
             ContentView()
                 .showsPicturesOverWindow()
-                .showsToasts()
+                .showsToasts(inWindow: nil)
                 .modifier(shared)
                 .onAppear {
                     // A link that asks for a new window gets a tab beside its own.
@@ -442,16 +450,8 @@ struct BenchApp: App {
                 }
                 // A merged PR is the cue to clean up its agent's worktree.
                 .onChange(of: pullRequests.info) { cleaner.sweep() }
-                .onChange(of: store.projects.map(\.id)) { _, ids in
-                    monitors.prune(keeping: Set(ids))
-                    files.prune(keeping: Set(ids))
-                    pullRequests.forget(keeping: Set(ids))
-                }
+                .modifier(tidying)
                 .windowMinimumSize(fitting: store)
-                .onChange(of: store.allTabIDs) { _, ids in
-                    terminals.prune(keeping: ids)
-                    previews.prune(keeping: ids)
-                }
         }
         .defaultSize(width: 1440, height: 900)
         // No toolbar: the columns draw the top band themselves (WindowChrome).
@@ -460,6 +460,23 @@ struct BenchApp: App {
             BenchCommands(store: store, terminals: terminals, macs: remoteMacs, previews: previews, pullRequests: pullRequests)
             UpdateCommands(updater: updater)
         }
+
+        // A project in a window of its own (see ProjectWindows). Not
+        // brought back at the next launch: every project starts in the
+        // main window, where the sidebar can find it.
+        WindowGroup("Project", id: ProjectWindows.id, for: UUID.self) { $projectID in
+            if let projectID {
+                ProjectWindowView(projectID: projectID)
+                    .showsPicturesOverWindow()
+                    .showsToasts(inWindow: projectID)
+                    // Here too: the main window can be closed while these stay.
+                    .modifier(tidying)
+                    .modifier(shared)
+            }
+        }
+        .defaultSize(width: 1100, height: 800)
+        .windowStyle(.hiddenTitleBar)
+        .restorationBehavior(.disabled)
 
         Window("What's New", id: "whats-new") {
             WhatsNewView()
@@ -622,6 +639,7 @@ struct BenchCommands: Commands {
     let previews: PreviewPages
     let pullRequests: PullRequests
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
     @AppStorage(SidebarLayout.key) private var sidebarLayout = SidebarLayout.standard
     @AppStorage(SessionKeeper.enabledKey) private var keepsWorking = false
     @AppStorage(LiveActivitySetting.key) private var showsLiveActivity = false
@@ -634,6 +652,8 @@ struct BenchCommands: Commands {
     var body: some Commands {
         // The menu bar panel has no scene of its own to open windows from.
         let _ = MainWindow.open = { [openWindow] in openWindow(id: "main") }
+        let _ = ProjectWindows.open = { [openWindow] id in openWindow(id: ProjectWindows.id, value: id) }
+        let _ = ProjectWindows.dismiss = { [dismissWindow] id in dismissWindow(id: ProjectWindows.id, value: id) }
         // Settings is a page in the main window rather than its own window.
         CommandGroup(replacing: .appSettings) {
             Button("Settings…") {
@@ -673,6 +693,10 @@ struct BenchCommands: Commands {
             Button("GitHub Issues and Pull Requests") { actions.openGitHub() }
                 .disabled(!actions.canOpenGitHub)
             Divider()
+            // One item whose name follows the window in front.
+            Button(actions.projectWindowTitle) { actions.toggleProjectWindow() }
+                .keyboardShortcut("n", modifiers: [.command, .control])
+                .disabled(!actions.canToggleProjectWindow)
             Button("Add Project…") { ProjectPicker.present(store: store) }
                 .keyboardShortcut("o")
             Button {
@@ -705,7 +729,7 @@ struct BenchCommands: Commands {
         CommandGroup(after: .sidebar) {
             Button("Go to Project or Action…") {
                 guard !store.showsWelcome else { return }
-                store.showsCommandBar.toggle()
+                store.toggleCommandBar()
             }
             .keyboardShortcut("k")
             Divider()
@@ -724,7 +748,7 @@ struct BenchCommands: Commands {
                     .keyboardShortcut("l", modifiers: [.command, .option])
             }
             Divider()
-            Button(store.showsChanges ? "Hide Changes" : "Show Changes") { store.toggleChanges() }
+            Button(store.showsChanges(in: store.frontWindowID) ? "Hide Changes" : "Show Changes") { store.toggleChanges() }
                 .keyboardShortcut("0", modifiers: [.command, .option])
             Button(actions.pullRequestTitle(in: pullRequests, macs: macs)) { actions.openPullRequest(in: pullRequests, macs: macs) }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
@@ -769,7 +793,7 @@ struct BenchCommands: Commands {
                 .keyboardShortcut("j")
             Button("Past Sessions") { actions.showPastSessions() }
                 .keyboardShortcut("y")
-                .disabled(store.selectedProject == nil)
+                .disabled(store.frontProject == nil)
             // Always nine items: SwiftUI doesn't add menu items to Commands
             // when the list grows later, so ones built from the sidebar's
             // rows went missing if it was empty at launch.
@@ -850,7 +874,7 @@ private struct ChatMenuTitle: View {
     let store: AppStore
 
     var body: some View {
-        Text(store.selectedProject?.selectedTab?.showsChat == true ? "Show Terminal" : "Show as Chat")
+        Text(store.frontProject?.selectedTab?.showsChat == true ? "Show Terminal" : "Show as Chat")
     }
 }
 
@@ -943,5 +967,31 @@ struct SharedEnvironment: ViewModifier {
                 return .handled
             })
             .followsMotionSetting()
+    }
+}
+
+/// Ends the shells and agents of closed tabs, and stops watching removed
+/// projects. On the main window and each project's own, since either
+/// kind can be the only one open. Doing it twice costs nothing: the
+/// second finds nothing left.
+private struct Tidying: ViewModifier {
+    let store: AppStore
+    let terminals: TerminalManager
+    let monitors: RepoMonitors
+    let files: FileListMonitors
+    let previews: PreviewPages
+    let pullRequests: PullRequests
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: store.projects.map(\.id)) { _, ids in
+                monitors.prune(keeping: Set(ids))
+                files.prune(keeping: Set(ids))
+                pullRequests.forget(keeping: Set(ids))
+            }
+            .onChange(of: store.allTabIDs) { _, ids in
+                terminals.prune(keeping: ids)
+                previews.prune(keeping: ids)
+            }
     }
 }

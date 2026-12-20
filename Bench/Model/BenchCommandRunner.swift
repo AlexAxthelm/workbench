@@ -691,7 +691,7 @@ final class BenchCommandRunner {
         let project = try project(home(call))
         let said = try await open(call, in: project)
         // Asked to be shown something, so that project comes to the front.
-        store.selectedProjectID = project.id
+        store.go(to: project.id)
         return said
     }
 
@@ -826,7 +826,7 @@ final class BenchCommandRunner {
         let home = try? home(call)
         let target = try call.arguments.positional.first.map { try find($0, home: home) } ?? self.home(call)
         let project = try project(target)
-        store.selectedProjectID = project.id
+        store.go(to: project.id)
         NSApp.activate()
         return "\(label(project)) is in front in Workbench."
     }
