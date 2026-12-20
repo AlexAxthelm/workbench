@@ -90,6 +90,9 @@ public enum CompanionFeature {
     /// (`CompanionProject.artifactTabs`), and the pages themselves
     /// (`ClientMessage.artifactPage`).
     public static let artifactPages = "artifactPages"
+    /// Files a part at a time (`ClientMessage.readFilePart`), so a video
+    /// can play without all of it being sent first.
+    public static let fileParts = "fileParts"
 }
 
 /// A terminal theme's two main colors, which the rest of a theme is built
@@ -783,6 +786,9 @@ public enum ClientMessage: Codable, Sendable {
     case unwatchFiles(projectID: UUID)
     /// One file's contents, by its path in the project.
     case readFile(projectID: UUID, path: String)
+    /// Some of a file's bytes, at most `FilePart.limit` of them. Only to a
+    /// Mac that offers the fileParts feature. Answered with `filePart`.
+    case readFilePart(projectID: UUID, path: String, offset: Int, length: Int)
     /// The phone's push token, so the Mac can notify it.
     /// `sealed` is true when the phone can open sealed notifications
     /// (see NotificationSeal); older phones leave it out.
@@ -985,6 +991,8 @@ public enum ServerMessage: Codable, Sendable {
     case fileRevision(projectID: UUID, revision: Int)
     /// The file that was asked for.
     case file(projectID: UUID, path: String, content: FileContent)
+    /// The answer to `readFilePart`, or `problem` says why there isn't one.
+    case filePart(projectID: UUID, path: String, offset: Int, length: Int, part: FilePart?, problem: String?)
     /// What to color in a text file that was just sent, for clients with
     /// the codeReview feature. Not sent for languages the Mac can't read.
     case fileCode(projectID: UUID, path: String, runs: [CodeRun])

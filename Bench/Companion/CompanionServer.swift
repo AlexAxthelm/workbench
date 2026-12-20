@@ -220,7 +220,7 @@ final class CompanionServer {
                            CompanionFeature.branchControls, CompanionFeature.agentLifecycle, CompanionFeature.shortcuts, CompanionFeature.dashboard,
                            CompanionFeature.codeReview, CompanionFeature.keepalive, CompanionFeature.offlineQueue, CompanionFeature.automations, CompanionFeature.pages,
                            CompanionFeature.localNetwork, CompanionFeature.sideQuestions, CompanionFeature.editFiles, CompanionFeature.addProject,
-                           CompanionFeature.relay]
+                           CompanionFeature.relay, CompanionFeature.fileParts]
 
     /// The port this server listens on: the app's, unless a test picks
     /// a free one of its own.
@@ -718,6 +718,28 @@ final class CompanionServer {
                    let runs = await SyntaxColors.runs(in: text, path: path) {
                     send(.fileCode(projectID: projectID, path: path, runs: runs), to: client)
                 }
+            }
+        case .readFilePart(let projectID, let path, let offset, let length):
+            guard client.isAuthorized, let monitor = snapshots.fileMonitor(projectID: projectID) else { return }
+            let isRelayed = client.relay != nil
+            Task { [weak self, weak client] in
+                var part: FilePart?
+                var problem: String?
+                // The same files reading whole ones offers.
+                if await Self.isListed(path, in: monitor) {
+                    let url = monitor.root.appendingPathComponent(path)
+                    part = await Task.detached(priority: .userInitiated) {
+                        try? FilePart.read(url, offset: offset, length: length)
+                    }.value
+                }
+                if part == nil {
+                    problem = "It may have been moved or deleted on your Mac."
+                } else if isRelayed, let total = part?.total, total > FilePart.relayLimit {
+                    part = nil
+                    problem = "At \(FileContent.size(total)), it's too big to send through the relay. Connect over Wi-Fi or Tailscale to open it."
+                }
+                guard let self, let client else { return }
+                send(.filePart(projectID: projectID, path: path, offset: offset, length: length, part: part, problem: problem), to: client)
             }
         case .writeFile(let projectID, let path, let text):
             guard client.isAuthorized, let monitor = snapshots.fileMonitor(projectID: projectID) else { return }

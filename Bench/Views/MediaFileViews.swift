@@ -5,29 +5,6 @@ import PDFKit
 import SwiftUI
 import WebKit
 
-/// Files a tab shows straight from disk, without reading them into memory
-/// first the way text and images are.
-nonisolated enum MediaKind: Equatable, Sendable {
-    case video, audio, pdf
-
-    private static let videoExtensions: Set<String> = ["mp4", "m4v", "mov", "qt", "webm", "mkv", "avi", "3gp", "mpg", "mpeg"]
-    private static let audioExtensions: Set<String> = ["mp3", "m4a", "m4b", "aac", "wav", "aif", "aiff", "caf", "flac", "ogg", "oga", "opus"]
-
-    /// By extension alone. `.ts` stays out: here it's TypeScript.
-    init?(path: String) {
-        let ext = (path as NSString).pathExtension.lowercased()
-        if Self.videoExtensions.contains(ext) {
-            self = .video
-        } else if Self.audioExtensions.contains(ext) {
-            self = .audio
-        } else if ext == "pdf" {
-            self = .pdf
-        } else {
-            return nil
-        }
-    }
-}
-
 /// A video, a sound, or a PDF in a file tab.
 struct MediaFileView: View {
     let kind: MediaKind

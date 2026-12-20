@@ -19,6 +19,7 @@ public final class CompanionClient {
         didSet {
             // Preview streams live and die with the connection.
             if oldValue == .connected, status != .connected { onTunnelsReset?() }
+            if oldValue == .connected, status != .connected { dropFileParts() }
         }
     }
     public private(set) var snapshot: ProjectsSnapshot?
@@ -646,6 +647,40 @@ public final class CompanionClient {
         send(.readFile(projectID: projectID, path: path))
     }
 
+    // MARK: Files in parts
+
+    /// True once the Mac can send files a part at a time.
+    public var canReadFileParts: Bool { macFeatures.contains(CompanionFeature.fileParts) }
+
+    private struct FilePartKey: Hashable {
+        var projectID: UUID
+        var path: String
+        var offset: Int
+        var length: Int
+    }
+
+    /// Who's waiting for each part that was asked for.
+    @ObservationIgnored private var filePartWaiters: [FilePartKey: [CheckedContinuation<FilePart, any Error>]] = [:]
+
+    /// Some of a file's bytes from the Mac: at most `FilePart.limit`, and
+    /// fewer at the end. Throws `FilePartError`.
+    public func filePart(projectID: UUID, path: String, offset: Int, length: Int) async throws -> FilePart {
+        guard status == .connected, canReadFileParts else { throw FilePartError.disconnected }
+        let key = FilePartKey(projectID: projectID, path: path, offset: offset, length: length)
+        return try await withCheckedThrowingContinuation { continuation in
+            let isAsked = filePartWaiters[key] != nil
+            filePartWaiters[key, default: []].append(continuation)
+            if !isAsked { send(.readFilePart(projectID: projectID, path: path, offset: offset, length: length)) }
+        }
+    }
+
+    /// The answers won't come over a connection that's gone.
+    private func dropFileParts() {
+        let waiting = filePartWaiters.values.flatMap { $0 }
+        filePartWaiters = [:]
+        for continuation in waiting { continuation.resume(throwing: FilePartError.disconnected) }
+    }
+
     // MARK: Adding projects
 
     /// True once the Mac can add a folder as a project for us.
@@ -1137,6 +1172,7 @@ public final class CompanionClient {
             if !asked.isEmpty { send(.features(asked.sorted())) }
             // A welcome means a new socket: streams on the old one are gone.
             onTunnelsReset?()
+            dropFileParts()
             status = .connected
             attempts = 0
             problem = nil
@@ -1216,6 +1252,15 @@ public final class CompanionClient {
             fileCode["\(projectID):\(path)"] = nil
             Self.cap(&fileContents, order: &fileOrder, key: "\(projectID):\(path)", limit: 30)
             fileCode = fileCode.filter { fileContents[$0.key] != nil }
+        case .filePart(let projectID, let path, let offset, let length, let part, let problem):
+            let key = FilePartKey(projectID: projectID, path: path, offset: offset, length: length)
+            for continuation in filePartWaiters.removeValue(forKey: key) ?? [] {
+                if let part {
+                    continuation.resume(returning: part)
+                } else {
+                    continuation.resume(throwing: FilePartError.refused(problem ?? "Your Mac couldn't read it."))
+                }
+            }
         case .fileCode(let projectID, let path, let runs):
             guard fileWatchers[projectID] != nil else { return }
             fileCode["\(projectID):\(path)"] = runs
