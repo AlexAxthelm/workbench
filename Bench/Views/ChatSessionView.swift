@@ -590,7 +590,44 @@ private struct ChatBody: View {
             commandCard = .help
         case .export:
             exportConversation()
+        case .handoff(let name):
+            handOff(named: name)
         }
+    }
+
+    /// The agents this tab's conversation can move to, for one of this
+    /// Mac's own tabs.
+    private var handOffTargets: [HandoffTarget] {
+        guard let tab = (source as? LocalChatSource)?.tab else { return [] }
+        return Handoffs.targets(from: tab.agent).map { HandoffTarget(id: $0.id, name: $0.name, symbol: $0.symbol) }
+    }
+
+    private var handOff: ((AgentID) -> Void)? {
+        guard let tab = (source as? LocalChatSource)?.tab else { return nil }
+        return { [store] agent in store.handOff(tab: tab.id, to: agent) }
+    }
+
+    /// `/handoff codex`: the agent named, or the only one there is.
+    private func handOff(named name: String) {
+        let targets = handOffTargets
+        let wanted = name.trimmingCharacters(in: .whitespaces).lowercased()
+        let match = wanted.isEmpty && targets.count == 1 ? targets.first
+            : targets.first { $0.id.rawValue == wanted || $0.name.lowercased() == wanted }
+        if let match, let handOff {
+            handOff(match.id)
+            return
+        }
+        let alert = BenchAlert()
+        if targets.isEmpty {
+            alert.messageText = "There's no other agent to continue with"
+            alert.informativeText = "Turn on another coding agent in Settings > Agents first."
+        } else {
+            alert.messageText = wanted.isEmpty ? "Which agent should continue this conversation?" : "There's no agent called \"\(name)\""
+            alert.informativeText = "Type " + targets.map { "/handoff \($0.id.rawValue)" }.joined(separator: " or ")
+                + ", or pick one at the bottom of the model list."
+        }
+        alert.addButton(withTitle: "OK")
+        _ = alert.runModal()
     }
 
     /// Asks where to save the conversation, then has Claude Code write it
@@ -700,13 +737,16 @@ private struct ChatBody: View {
                          switchModel: { source.reply($0.command, attachments: []) },
                          setEffort: { source.reply($0.command, attachments: []) },
                          runCommand: { source.reply($0.command, attachments: []) },
-                         commands: source.showTerminal == nil ? source.slashCommands.filter { !$0.opensInTerminal } : source.slashCommands.map(\.inLocalChat),
+                         commands: source.showTerminal == nil ? source.slashCommands.filter { !$0.opensInTerminal }
+                            : source.slashCommands.map(\.inLocalChat) + (handOffTargets.isEmpty ? [] : [.handoff]),
                          files: source.projectFiles ?? [],
                          folderRoot: source.folderRoot,
                          runInTerminal: source.showTerminal.map { show in
                              { text in source.reply(text, attachments: []); show() }
                          },
                          runChatCommand: source.showTerminal == nil ? nil : { run($0) },
+                         handOffTargets: handOffTargets,
+                         handOff: handOff,
                          sentMessages: turns.sentTexts,
                          setPermissionMode: source.setPermissionMode,
                          permissions: source.permissions,
@@ -1363,6 +1403,10 @@ private struct Composer: View {
     var runInTerminal: ((String) -> Void)?
     /// Runs a command the chat handles itself, in this Mac's own chats.
     var runChatCommand: ((ChatCommand) -> Void)?
+    /// Other agents the conversation can move to, offered under the models.
+    var handOffTargets: [HandoffTarget] = []
+    /// Moves the conversation to a new tab running that agent.
+    var handOff: ((AgentID) -> Void)?
     /// The messages sent in this conversation, oldest first, for the up
     /// arrow to bring back.
     var sentMessages: [String] = []
@@ -1861,7 +1905,9 @@ private struct Composer: View {
                 ModelPicker(catalog: session.agentCatalog, current: session.model, highlighted: row, canSwitch: session.canRunCommand,
                             effort: pickerEffort, pick: { chosenModel = $0 },
                             pickEffort: { pickerEffort = $0; effortChanged = true },
-                            highlight: { modelPicker = $0 })
+                            highlight: { modelPicker = $0 },
+                            handOffTargets: handOff == nil ? [] : handOffTargets,
+                            handOff: { agent in modelPicker = nil; handOff?(agent) })
                 .fixedSize(horizontal: false, vertical: true)
                 .transition(Self.listTransition(from: .bottomTrailing))
                 .frame(height: 0, alignment: .bottom)
@@ -2704,6 +2750,9 @@ private struct ModelPicker: View {
     let pickEffort: (EffortLevel) -> Void
     /// The pointer moved onto a row, which takes the highlight.
     let highlight: (Int) -> Void
+    /// Other agents the conversation can move to.
+    var handOffTargets: [HandoffTarget] = []
+    var handOff: (AgentID) -> Void = { _ in }
     /// The row the pointer last took, so scrolling under it doesn't chase
     /// the highlight and fight the trackpad.
     @State private var hovered: Int?
@@ -2736,6 +2785,7 @@ private struct ModelPicker: View {
                 }
             }
             effortRow
+            if !handOffTargets.isEmpty { handOffRow }
             Text(canSwitch ? "↑↓ model · ←→ effort · Return to switch · Esc to cancel"
                  : "You can change the model once the agent finishes · Esc to close")
                 .font(.ui(size: Theme.TypeScale.meta))
@@ -2808,6 +2858,36 @@ private struct ModelPicker: View {
     private func scroll(_ proxy: ScrollViewProxy, anchor: UnitPoint?) {
         guard catalog.models.indices.contains(highlighted) else { return }
         proxy.scrollTo(catalog.models[highlighted].id, anchor: anchor)
+    }
+
+    /// Moving to another agent: a button for each, which opens a new tab
+    /// with this conversation in it. Works while the agent is busy too,
+    /// since it only reads what's been said.
+    private var handOffRow: some View {
+        HStack(spacing: 4) {
+            Text("Continue in")
+                .font(.ui(size: 12, weight: .medium))
+                .foregroundStyle(palette.inkMuted)
+                .fixedSize()
+            ForEach(handOffTargets) { target in
+                Button { handOff(target.id) } label: {
+                    Label(target.name, benchSymbol: target.symbol)
+                        .font(.ui(size: Theme.TypeScale.bodySmall, weight: .medium))
+                        .foregroundStyle(palette.ink)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(palette.ink.opacity(0.05), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(ListRowPress())
+                .help("Open a new \(target.name) tab that picks up this conversation")
+                .accessibilityLabel("Continue in \(target.name)")
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
     }
 
     /// Effort, as five steps to click, like the dots in Claude Code's list.
@@ -3527,3 +3607,10 @@ enum ComposerRig {
     }
 }
 #endif
+
+/// Another agent a conversation can move to, as the chat offers it.
+struct HandoffTarget: Identifiable, Equatable {
+    let id: AgentID
+    let name: String
+    let symbol: String
+}
