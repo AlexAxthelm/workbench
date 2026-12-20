@@ -1,10 +1,10 @@
-Workbench on iPhone and iPad now looks and works a lot more like the Mac app, so moving between them feels natural.
+You can now check on your Mac's automations, preview your dev servers, and see what agents are doing in browser tabs, all from your phone.
 
-• The project list, New Tab page and message box are laid out like the Mac's.
-• A project's tabs sit across the top of the conversation.
-• Start Claude, Codex or Antigravity right from the New Tab page, and every installed agent shows up in the new tab menus.
-• Inspector tabs, the Changes buttons and the ⋯ menu work like they do on the Mac.
-• Overview is now its own screen.
-• The app reopens right where you left off.
-• Buttons, cards and the message box sit on solid plates, and your messages use the Mac's tinted bubble.
-• New icons throughout the app, a little rounder and a little more fun.
+• Automations in the menu lists the agents your Mac runs on a schedule. See how the last run went, pause one, or run it now.
+• Open your Mac's dev servers right in the app. Tap a localhost link in the chat, or find Preview in the session menu. This works over home Wi-Fi or Tailscale.
+• When an agent wants to use a browser tab on your Mac, you get a notification and can answer from its chat. You can also see what it's doing there, and stop it.
+• Tap the arrows beside the message box to get more room for a long message.
+• Tap an agent's progress to see its full checklist.
+• The message box and chat fit better above the keyboard, especially on iPhone Duo.
+
+Automations and browser tabs need Workbench 0.17 or later on your Mac.
