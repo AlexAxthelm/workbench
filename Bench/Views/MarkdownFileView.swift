@@ -295,10 +295,12 @@ struct MarkdownFileView: View {
 /// Which way a Markdown file shows: rendered, or as its text.
 struct MarkdownModeSwitch: View {
     @Binding var showsSource: Bool
+    /// What the source is written in.
+    var format = "Markdown"
 
     var body: some View {
-        UnderlineTabs(label: "Markdown", selection: $showsSource,
+        UnderlineTabs(label: format, selection: $showsSource,
                       options: [("Preview", false), ("Source", true)], size: Theme.TypeScale.bodySmall)
-        .help("Show the file rendered, or as Markdown you can edit")
+        .help("Show the file rendered, or as \(format) you can edit")
     }
 }

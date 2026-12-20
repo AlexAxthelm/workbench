@@ -23,7 +23,14 @@ struct FileView: View {
     /// Counts ⌘F presses while the text shows, to open its find bar.
     @State private var findRequests = 0
     /// For a Markdown file, whether it shows as text rather than rendered.
-    @AppStorage("markdownFilesShowSource") private var showsSource = false
+    @AppStorage("markdownFilesShowSource") private var showsMarkdownSource = false
+    /// The same for an SVG: its source rather than the drawing.
+    @AppStorage("svgFilesShowSource") private var showsSVGSource = false
+    /// The copy on disk of a video, sound, or PDF, which is shown from
+    /// there and never read into `content`.
+    @State private var stamp: FileStamp?
+
+    private var media: MediaKind? { MediaKind(path: path) }
 
     private var url: URL { project.fileURL(forPath: path) }
 
@@ -51,7 +58,13 @@ struct FileView: View {
         return text.utf8.count <= MarkdownFileView.renderLimit
     }
 
-    private var showsRendered: Bool { rendersMarkdown && !showsSource }
+    /// An SVG, shown as the drawing unless Source is picked.
+    private var rendersSVG: Bool {
+        guard url.pathExtension.lowercased() == "svg", case .text = shown else { return false }
+        return true
+    }
+
+    private var showsRendered: Bool { rendersMarkdown && !showsMarkdownSource || rendersSVG && !showsSVGSource }
 
     /// This file's entry in the changes panel, if it has changed.
     private var change: FileChange? {
@@ -80,7 +93,10 @@ struct FileView: View {
                         .help("Save your changes (⌘S)")
                 }
                 if rendersMarkdown {
-                    MarkdownModeSwitch(showsSource: $showsSource)
+                    MarkdownModeSwitch(showsSource: $showsMarkdownSource)
+                }
+                if rendersSVG {
+                    MarkdownModeSwitch(showsSource: $showsSVGSource, format: "SVG")
                 }
                 if let change {
                     if !marks.isEmpty && !showsRendered {
@@ -130,7 +146,11 @@ struct FileView: View {
             }
             // The marks are for the file on disk, so they'd sit on the
             // wrong lines beside unsaved edits.
-            if showsRendered, case .text(let text) = shown {
+            if let media, let stamp {
+                MediaFileView(kind: media, url: url, stamp: stamp)
+            } else if showsRendered, rendersSVG, case .text(let text) = shown {
+                ImageFileView(data: Data(text.utf8), enlarges: true)
+            } else if showsRendered, case .text(let text) = shown {
                 MarkdownFileView(text: text, folder: url.deletingLastPathComponent(), openFile: openLinked, isFocused: isFocused)
             } else {
                 FileContentView(content: shown, path: path, marks: isEdited ? [:] : marks, jump: jump, onRunOut: runOut,
@@ -176,6 +196,11 @@ struct FileView: View {
 
     private func load() async {
         let url = url
+        if media != nil {
+            stamp = FileStamp(url)
+            content = stamp == nil ? .missing : nil
+            return
+        }
         let next = await Task.detached(priority: .userInitiated) { FileReader.read(url) }.value
         if next != content { content = next }
         drafts.diskRead(Self.text(of: next), for: url)
@@ -443,6 +468,8 @@ struct FileContentView: View {
 /// every time the view draws.
 private struct ImageFileView: View {
     let data: Data
+    /// Whether a small one grows to fill the space, for drawings.
+    var enlarges = false
     /// Nil until the first decode. The image is nil when the bytes aren't
     /// one. A new copy of the file shows the last one until it's decoded.
     @State private var decoded: NSImage??
@@ -454,15 +481,7 @@ private struct ImageFileView: View {
                 ProgressView().controlSize(.small)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .some(.some(let image)):
-                ScrollView([.vertical, .horizontal]) {
-                    Image(nsImage: image)
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: image.size.width, maxHeight: image.size.height)
-                        .padding(20)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                FittedImageView(image: image, enlarges: enlarges)
             case .some(.none):
                 EmptyState(title: "Can't Show This Image", symbol: "photo")
             }
