@@ -63,6 +63,7 @@ enum Analytics {
         // Mac: everyday use.
         case projectAdded = "project_added"
         case claudeTabOpened = "claude_tab_opened"
+        case agentHandoff = "agent_handoff"
         case claudeAccountsFound = "claude_accounts_found"
         case claudeAccountAdded = "claude_account_added"
         case claudeAccountChosen = "claude_account_chosen"

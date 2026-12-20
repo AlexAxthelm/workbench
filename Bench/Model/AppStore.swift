@@ -1395,7 +1395,7 @@ final class AppStore {
 
     @discardableResult
     func addTab(_ kind: TabKind, to projectID: UUID, prompt: String? = nil, command: String? = nil, resuming sessionID: String? = nil, title: String? = nil,
-                account: UUID? = nil, agent: AgentID? = nil, fromPhone: Bool = false) -> TabRecord? {
+                account: UUID? = nil, agent: AgentID? = nil, fromPhone: Bool = false, after neighbor: UUID? = nil) -> TabRecord? {
         startPages[projectID] = nil
         // A past session picks up with the agent it was with.
         let past = sessionID.flatMap { id in project(projectID).flatMap { SessionHistory.agent(ofSession: id, projectPath: $0.path) } }
@@ -1410,9 +1410,16 @@ final class AppStore {
         }
         if kind == .agent { tab.showsChat = Self.newClaudeTabsShowChat ? true : nil }
         if let title { tab.title = title }
-        update(projectID) {
-            $0.tabs.append(tab)
-            $0.selectedTabID = tab.id
+        update(projectID) { project in
+            // Right after `neighbor` when asked, else at the end. A split
+            // pair stays together, so it goes after both halves.
+            let pair = neighbor.map { id in project.split(of: id).map { [$0.first, $0.second] } ?? [id] } ?? []
+            if let index = project.tabs.lastIndex(where: { pair.contains($0.id) }) {
+                project.tabs.insert(tab, at: index + 1)
+            } else {
+                project.tabs.append(tab)
+            }
+            project.selectedTabID = tab.id
         }
         noteUse(projectID)
         if kind == .agent {
