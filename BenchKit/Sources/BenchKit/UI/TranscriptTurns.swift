@@ -705,7 +705,36 @@ private struct ImageViewer: View {
 }
 
 #if os(iOS)
+import ImageIO
 import UIKit
+
+/// An image file scaled to fit the space, with the viewer's pinch and
+/// double-tap to zoom. A small one stays its own size. Animated GIFs play.
+public struct FittedImage: UIViewRepresentable {
+    let picture: UIImage
+    let data: Data
+
+    /// Nil when the data isn't an image.
+    public init?(data: Data) {
+        guard let picture = UIImage(data: data) else { return nil }
+        self.picture = picture
+        self.data = data
+    }
+
+    public func makeUIView(context: Context) -> UIScrollView {
+        let view = ZoomingImageView(picture: picture, enlarges: false)
+        view.animate(data)
+        return view
+    }
+
+    public func updateUIView(_ view: UIScrollView, context: Context) {
+        (view as? ZoomingImageView)?.animate(data)
+    }
+
+    public static func dismantleUIView(_ view: UIScrollView, coordinator: ()) {
+        (view as? ZoomingImageView)?.stopAnimating()
+    }
+}
 
 /// The picture in UIKit's zooming scroll view, which zooms around your
 /// fingers and pans while zoomed, as in Photos. Double-tap zooms in on
@@ -727,9 +756,16 @@ private struct ZoomingImage: UIViewRepresentable {
 final class ZoomingImageView: UIScrollView, UIScrollViewDelegate {
     private let imageView: UIImageView
     private var laidOutSize: CGSize = .zero
+    /// Whether a picture smaller than the screen grows to fill it.
+    private let enlarges: Bool
+    private var animation: (data: Data, stop: Stop)?
     var onClose: (() -> Void)?
 
-    init(picture: UIImage) {
+    /// Read by ImageIO's frame callback, on the main thread.
+    private final class Stop { var isStopped = false }
+
+    init(picture: UIImage, enlarges: Bool = true) {
+        self.enlarges = enlarges
         imageView = UIImageView(image: picture)
         super.init(frame: .zero)
         delegate = self
@@ -757,13 +793,37 @@ final class ZoomingImageView: UIScrollView, UIScrollViewDelegate {
         setNeedsLayout()
     }
 
+    /// Shows an image file, playing it when it has more than one frame.
+    func animate(_ data: Data) {
+        guard animation?.data != data else { return }
+        let isFirst = animation == nil
+        stopAnimating()
+        let stop = Stop()
+        animation = (data, stop)
+        if !isFirst, let picture = UIImage(data: data) { show(picture) }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 1,
+              let type = CGImageSourceGetType(source) as String?, type == "com.compuserve.gif" || type == "public.png" else { return }
+        CGAnimateImageDataWithBlock(data as CFData, nil) { [weak self] _, frame, done in
+            MainActor.assumeIsolated {
+                guard let self, !stop.isStopped else {
+                    done.pointee = true
+                    return
+                }
+                self.imageView.image = UIImage(cgImage: frame)
+            }
+        }
+    }
+
+    func stopAnimating() { animation?.stop.isStopped = true }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         // Fit the picture to the screen at zoom 1, again whenever the screen turns.
         if bounds.size != laidOutSize, let image = imageView.image, image.size.width > 0, image.size.height > 0 {
             laidOutSize = bounds.size
             zoomScale = 1
-            let fit = min(bounds.width / image.size.width, bounds.height / image.size.height)
+            var fit = min(bounds.width / image.size.width, bounds.height / image.size.height)
+            if !enlarges { fit = min(fit, 1) }
             imageView.frame = CGRect(origin: .zero, size: CGSize(width: image.size.width * fit, height: image.size.height * fit))
             contentSize = imageView.frame.size
             // Enough to see the picture's own pixels, and never less than 4x.

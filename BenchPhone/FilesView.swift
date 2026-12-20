@@ -259,9 +259,21 @@ struct FileScreen: View {
         return MarkdownFile.renders(path, text: text)
     }
 
+    private var media: MediaKind? { MediaKind(path: path) }
+
+    /// An SVG, shown as its drawing until Source is picked.
+    private var rendersSVG: Bool {
+        guard case .text? = content else { return false }
+        return (path as NSString).pathExtension.lowercased() == "svg"
+    }
+
     var body: some View {
         Group {
             switch content {
+            case _ where media != nil:
+                if let media { MediaFileView(projectID: projectID, path: path, kind: media) }
+            case .text(let text)? where rendersSVG && !showsSource:
+                SVGFileView(text: text)
             case .text? where rendersMarkdown && !showsSource:
                 ScrollView {
                     // Each section is drawn only as it scrolls into view,
@@ -294,10 +306,8 @@ struct FileScreen: View {
                         .padding(12)
                 }
             case .image(let data)?:
-                if let image = UIImage(data: data) {
-                    ScrollView([.vertical, .horizontal]) {
-                        Image(uiImage: image).resizable().scaledToFit().padding(12)
-                    }
+                if let image = FittedImage(data: data) {
+                    image.padding(12)
                 } else {
                     EmptyStateScaffold(title: "Can't show this image", symbol: "photo")
                 }
@@ -318,21 +328,21 @@ struct FileScreen: View {
         .navigationTitle(String(path.split(separator: "/").last ?? Substring(path)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if rendersMarkdown {
+            if rendersMarkdown || rendersSVG {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Picker("Markdown", selection: $showsSource) {
+                    Picker(rendersSVG ? "SVG" : "Markdown", selection: $showsSource) {
                         Text("Preview").tag(false)
                         Text("Source").tag(true)
                     }
                     .pickerStyle(.segmented)
                     .fixedSize()
-                    .accessibilityHint("Show the file rendered, or as its Markdown")
+                    .accessibilityHint("Show the file rendered, or as its source")
                 }
             }
         }
         .watchingFiles(of: projectID)
         .task(id: Revision(connected: client.status == .connected, revision: client.fileRevisions[projectID])) {
-            guard client.status == .connected else { return }
+            guard client.status == .connected, media == nil else { return }
             client.requestFile(projectID: projectID, path: path)
         }
         .onChange(of: Coloring(content: content, runs: client.fileCode["\(projectID):\(path)"]), initial: true) { _, now in
