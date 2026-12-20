@@ -34,9 +34,10 @@ public struct FilePart: Codable, Sendable, Equatable {
     /// The most one part holds. Small enough that the messages around it
     /// aren't held up for long.
     public static let limit = 512 << 10
-    /// The biggest file sent in parts through the relay, whose traffic
-    /// costs something: as big as the pictures it already carries.
-    public static let relayLimit = 12 << 20
+    /// The biggest video, sound, PDF or picture sent through the relay,
+    /// whose traffic costs something. A bigger picture goes as a smaller
+    /// copy, and anything else isn't sent.
+    public static let relayLimit = 1_000_000
 
     public init(total: Int, version: String, data: Data) {
         self.total = total

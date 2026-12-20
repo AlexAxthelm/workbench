@@ -701,6 +701,7 @@ final class CompanionServer {
             sentRevisions[ObjectIdentifier(client)]?[projectID] = nil
         case .readFile(let projectID, let path):
             guard client.isAuthorized, let monitor = snapshots.fileMonitor(projectID: projectID) else { return }
+            let isRelayed = client.relay != nil
             Task { [weak self, weak client] in
                 // Only files the list offers: nothing ignored, nothing in
                 // .git, nothing outside the project folder. If the list
@@ -709,7 +710,11 @@ final class CompanionServer {
                 let url = monitor.root.appendingPathComponent(path)
                 let content: FileContent = allowed
                     // Leave room under the 32 MB message limit for the encoding.
-                    ? await Task.detached(priority: .userInitiated) { FileReader.read(url, imageLimit: 12 << 20) }.value
+                    ? await Task.detached(priority: .userInitiated) {
+                        let content = FileReader.read(url, imageLimit: 12 << 20)
+                        guard isRelayed, case .image(let data) = content else { return content }
+                        return ImagePreviews.fitted(data).map(FileContent.image) ?? .tooLarge(size: data.count)
+                    }.value
                     : .missing
                 guard let self, let client else { return }
                 send(.file(projectID: projectID, path: path, content: content), to: client)
@@ -761,9 +766,17 @@ final class CompanionServer {
         case .image(let imageID):
             guard client.isAuthorized else { return }
             let paths = client.watching.compactMap { snapshots.transcriptPath(tabID: $0) }
+            let isRelayed = client.relay != nil
             Task { [weak self, weak client] in
-                guard let image = await ImagePreviews.shared.full(id: imageID, transcriptPaths: paths),
-                      let self, let client else { return }
+                guard var image = await ImagePreviews.shared.full(id: imageID, transcriptPaths: paths) else { return }
+                if isRelayed {
+                    let whole = image
+                    // When nothing fits, the phone keeps the preview it has.
+                    guard let fitted = await Task.detached(priority: .userInitiated, operation: { ImagePreviews.fitted(whole) }).value
+                    else { return }
+                    image = fitted
+                }
+                guard let self, let client else { return }
                 send(.image(image), to: client)
             }
         case .registerPush(let token, let sealed):
