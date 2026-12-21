@@ -173,7 +173,8 @@ final class TerminalSession: TerminalSurfaceDelegate {
                 let claude = AgentSessions.launch(tabID: tab.id, folder: project.path, prompt: tab.initialPrompt,
                                                    resuming: tab.resumeSessionID, account: account,
                                                    agentAccount: codexAccount.id,
-                                                   provider: provider)
+                                                   provider: provider,
+                                                   model: tab.launchModel, effort: tab.launchEffort)
                 launch.environment = claude.environment
                 // The keeper types it in only when it starts the session,
                 // never into one a relay joins again.

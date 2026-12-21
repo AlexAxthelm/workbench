@@ -1179,7 +1179,7 @@ final class AppStore {
     /// command gets its own shell tab so you can watch it run.
     @discardableResult
     func addWorktree(parent: Project, path: String, branch: String, base: String?, prompt: String?, setupCommand: String?,
-                     select: Bool = true, agent: AgentID? = nil) -> UUID {
+                     select: Bool = true, agent: AgentID? = nil, model: String? = nil, effort: EffortLevel? = nil) -> UUID {
         // A look through git can land while the new worktree is being
         // made, and would have listed it as someone else's.
         let resolvedPath = WorktreeList.resolved(path)
@@ -1192,6 +1192,8 @@ final class AppStore {
         worktree.branch = branch
         worktree.baseRef = base
         var claude = Self.claudeTab(prompt: prompt, agent: agent)
+        claude.launchModel = model
+        claude.launchEffort = effort
         let account = claudeAccountID(for: parent.id)
         claude.claudeAccountID = account
         let codexAccount = codexAccountID(for: parent.id)
@@ -1395,12 +1397,17 @@ final class AppStore {
 
     @discardableResult
     func addTab(_ kind: TabKind, to projectID: UUID, prompt: String? = nil, command: String? = nil, resuming sessionID: String? = nil, title: String? = nil,
-                account: UUID? = nil, agent: AgentID? = nil, fromPhone: Bool = false, after neighbor: UUID? = nil) -> TabRecord? {
+                account: UUID? = nil, agent: AgentID? = nil, model: String? = nil, effort: EffortLevel? = nil,
+                fromPhone: Bool = false, after neighbor: UUID? = nil) -> TabRecord? {
         startPages[projectID] = nil
         // A past session picks up with the agent it was with.
         let past = sessionID.flatMap { id in project(projectID).flatMap { SessionHistory.agent(ofSession: id, projectPath: $0.path) } }
         var tab = TabRecord(kind: kind, agent: agent ?? past, initialPrompt: prompt, command: command)
         tab.resumeSessionID = sessionID
+        if kind == .agent {
+            tab.launchModel = model
+            tab.launchEffort = effort
+        }
         if tab.isTerminal {
             // A past session resumes with the account it ran under.
             let owner = sessionID.flatMap { id in project(projectID).flatMap { SessionHistory.account(ofSession: id, projectPath: $0.path) } }
@@ -1852,11 +1859,13 @@ final class AppStore {
     func clearPendingLaunch(tabID: UUID) {
         guard let project = projects.first(where: { $0.tabs.contains { $0.id == tabID } }),
               let tab = project.tabs.first(where: { $0.id == tabID }),
-              tab.initialPrompt != nil || tab.resumeSessionID != nil else { return }
+              tab.initialPrompt != nil || tab.resumeSessionID != nil || tab.launchModel != nil || tab.launchEffort != nil else { return }
         update(project.id) { project in
             guard let index = project.tabs.firstIndex(where: { $0.id == tabID }) else { return }
             project.tabs[index].initialPrompt = nil
             project.tabs[index].resumeSessionID = nil
+            project.tabs[index].launchModel = nil
+            project.tabs[index].launchEffort = nil
         }
     }
 

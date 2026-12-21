@@ -53,6 +53,9 @@ struct ClaudeProvider: AgentProvider {
             NSLog("Bench: couldn't set up Claude session tracking: \(error)")
         }
         arguments += #" --append-system-prompt "$\#(launch.noteVariable)""#
+        // After your own command's flags, so the model asked for wins.
+        if let model = launch.model { arguments += " --model \(shellQuote(model))" }
+        if let effort = launch.effort { arguments += " --effort \(effort.rawValue)" }
         switch launch.start {
         case .fresh: break
         case .prompt(let variable): arguments += #" "$\#(variable)""#
