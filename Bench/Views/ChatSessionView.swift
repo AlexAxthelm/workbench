@@ -1455,6 +1455,9 @@ private struct Composer: View {
     /// The effort level shown in that list, and whether you changed it.
     @State private var pickerEffort: EffortLevel?
     @State private var effortChanged = false
+    /// Shift-Up or Shift-Down was pressed: how far to move the effort. The
+    /// key monitor only sets it, as it holds on to an older `session`.
+    @State private var effortStep: Int?
     /// What the list asked for, waiting on the switch.
     @State private var modelRequest: ModelRequest?
     /// How far open the status line is, from 0 to 1.
@@ -1976,6 +1979,15 @@ private struct Composer: View {
         .onChange(of: [session.id.uuidString, String(closeSideQuestion == nil)], initial: true) { _, _ in
             sideQuestionCloser = closeSideQuestion
         }
+        .onChange(of: effortStep) { _, step in
+            guard let step else { return }
+            effortStep = nil
+            guard session.canRunCommand, !session.agentCatalog.efforts.isEmpty else { return }
+            if modelPicker == nil { openModelPicker() }
+            // Not known before the first reply, so from the usual default.
+            pickerEffort = (pickerEffort ?? .medium).stepped(step)
+            effortChanged = true
+        }
         .onChange(of: chosenModel) { _, choice in
             guard let choice else { return }
             chosenModel = nil
@@ -2028,6 +2040,7 @@ private struct Composer: View {
         let chosenModel = $chosenModel
         let pickerEffort = $pickerEffort
         let effortChanged = $effortChanged
+        let effortStep = $effortStep
         let history = $history
         let accept: (SlashCommand, ComposerToken, Bool) -> Void = { accept($0, for: $1, sending: $2) }
         let fill = fill
@@ -2062,6 +2075,15 @@ private struct Composer: View {
                     }
                 }
             }
+            // Shift-Up and Shift-Down change the effort, as they do in Claude
+            // Code's terminal. The model list opens to show it, and Return
+            // there sets it. With a message in the box they select text.
+            if focused.wrappedValue, event.keyCode == 126 || event.keyCode == 125,
+               modifiers.subtracting([.numericPad, .function]) == .shift,
+               modelPicker.wrappedValue != nil || draft.wrappedValue.isEmpty {
+                effortStep.wrappedValue = event.keyCode == 126 ? 1 : -1
+                return nil
+            }
             // While the model list shows: up and down move, left and right
             // change the effort, Return or a number switches, Escape closes
             // it. Any other key closes it and types.
@@ -2073,7 +2095,7 @@ private struct Composer: View {
                 case 126 where plain: modelPicker.wrappedValue = (row + models.count - 1) % models.count; return nil
                 case 123 where plain, 124 where plain:
                     let step = event.keyCode == 124 ? 1 : -1
-                    pickerEffort.wrappedValue = pickerEffort.wrappedValue?.stepped(step) ?? .high
+                    pickerEffort.wrappedValue = (pickerEffort.wrappedValue ?? .medium).stepped(step)
                     effortChanged.wrappedValue = true
                     return nil
                 case 36 where plain, 76 where plain: chosenModel.wrappedValue = models[row]; return nil
