@@ -370,6 +370,21 @@ struct AutomationDraftTests {
         }
     }
 
+    @Test func theSheetKeepsItsModelAndDropsOneTheAgentDoesntHave() {
+        let saved = Automation(name: "Sweep", prompt: "Sweep up", projectID: UUID(), model: "opus", effort: .xhigh,
+                               schedule: AutomationSchedule(every: .day, hour: 7))
+        var draft = AutomationDraft(saved)
+        #expect(draft.automation.model == "opus")
+        #expect(draft.automation.effort == .xhigh)
+        // Still Claude: nothing changes.
+        draft.keepOnly(whatIsIn: .claude)
+        #expect(draft.model == "opus" && draft.effort == .xhigh)
+        // Another agent, with its own models and fewer effort levels.
+        draft.keepOnly(whatIsIn: AgentCatalog(models: [ModelChoice(alias: "gpt", name: "GPT")], efforts: [.low, .high], quickCommands: [], features: []))
+        #expect(draft.model == nil && draft.effort == nil)
+        #expect(draft.automation.model == nil && draft.automation.effort == nil)
+    }
+
     @Test func anEndedOneTurnsBackOnOnlyWithANewEndDate() {
         let past = CalendarDay(Date.now.addingTimeInterval(-5 * 86400))
         let saved = Automation(name: "Sweep", prompt: "Sweep up", projectID: UUID(), schedule: AutomationSchedule(every: .day, hour: 7),

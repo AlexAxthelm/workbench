@@ -264,7 +264,7 @@ struct CompanionSnapshots {
     static var agentOptions: [CompanionAgentOption] {
         let standard = Agents.standard
         return ([standard] + Agents.offered.filter { $0.id != standard.id })
-            .map { CompanionAgentOption(id: $0.id, name: $0.name, symbol: $0.symbol) }
+            .map { CompanionAgentOption(id: $0.id, name: $0.name, symbol: $0.symbol, catalog: $0.catalog) }
     }
 
     /// Opens an agent tab and starts it right away, since nobody is going

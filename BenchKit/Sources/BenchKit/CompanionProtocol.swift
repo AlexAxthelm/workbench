@@ -711,11 +711,15 @@ public struct CompanionAgentOption: Codable, Sendable, Hashable, Identifiable {
     public var id: AgentID
     public var name: String
     public var symbol: String
+    /// Its models and effort levels, for picking what an automation runs
+    /// on. Nil from Macs that predate that.
+    public var catalog: AgentCatalog?
 
-    public init(id: AgentID, name: String, symbol: String) {
+    public init(id: AgentID, name: String, symbol: String, catalog: AgentCatalog? = nil) {
         self.id = id
         self.name = name
         self.symbol = symbol
+        self.catalog = catalog
     }
 }
 
