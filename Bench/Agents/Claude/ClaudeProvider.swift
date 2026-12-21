@@ -189,6 +189,11 @@ struct ClaudeProvider: AgentProvider {
                 "hooks": [Hook.writeState(.waiting), Hook.saveEvent("question")],
             ]],
             "Stop": [["hooks": [Hook.writeState(.done), Hook.saveEvent("stop"), forgetAsks]]],
+            // You stopped it, or denied a tool, so it's your turn again.
+            // Stop doesn't run then. Claude Code before 2.1.335 has no such
+            // event; for those, the transcript's note of it is watched for
+            // (see TerminalManager.checkForInterrupts).
+            "Interrupt": [["hooks": [Hook.writeState(.done), forgetAsks]]],
             // Wakes Bench up to see that a subagent finished.
             "SubagentStop": [["hooks": [Hook.saveEvent("agent")]]],
             // A model switch picked in the chat view (Mac or phone) goes

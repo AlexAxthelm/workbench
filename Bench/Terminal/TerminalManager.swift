@@ -329,7 +329,7 @@ final class TerminalSession: TerminalSurfaceDelegate {
     }
 
     /// The hooks said working or waiting, but the turn ended without them
-    /// hearing: you pressed Esc (the transcript notes it, no hook runs), or
+    /// hearing: you pressed Esc (older versions only note it in the transcript), or
     /// Claude left the terminal. Until the hooks say something new, the
     /// tab is done, so it stops asking you to allow or deny and the phone
     /// can send to it again.
@@ -663,7 +663,8 @@ final class TerminalManager {
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.sessions.values.forEach { $0.markSeen() } }
         }
-        // Esc on Claude writes to the transcript but runs no hook, so while
+        // Esc on an older Claude Code (before its Interrupt hook) writes to
+        // the transcript but runs no hook, so while
         // a tab says working or waiting, look at its transcript's new lines
         // now and then. Only the bytes added since last time are read.
         let interruptCheck = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
