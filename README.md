@@ -115,6 +115,12 @@ They live on the Automations page, under the Overview in the sidebar: make
 one with **New Automation**, pause it with its switch, and click it to see how
 each run went. Or just ask Claude to "do this every Monday morning".
 
+Each automation can have its own model and effort level, so a quick daily
+summary can run on something light while a weekly refactor gets the strongest
+model at high effort. Pick them under **Model** when you make or edit one, or
+pass `--model` and `--effort` to `bench schedule`. Left alone, a run uses
+whatever its agent starts new tabs on.
+
 If you only need one for a while, give it an end date. It runs through that
 day, then turns itself off and stays in the list, so you can turn it back on
 later with a new date.

@@ -167,6 +167,20 @@ struct AutomationTests {
         #expect(automation.modelSummary() == "Extra High effort")
     }
 
+    @Test func aTypedModelOrEffortIsReadAsTheAgentNamesThem() {
+        let claude = AgentCatalog.claude
+        #expect(claude.model(named: "Opus") == "opus")
+        #expect(claude.model(named: " sonnet ") == "sonnet")
+        // A full name goes through as typed.
+        #expect(claude.model(named: "claude-opus-5-5") == "claude-opus-5-5")
+        #expect(claude.effort(named: "HIGH") == .high)
+        #expect(claude.effort(named: "extra high") == .xhigh)
+        #expect(claude.effort(named: "xhigh") == .xhigh)
+        #expect(claude.effort(named: "enormous") == nil)
+        let few = AgentCatalog(models: [], efforts: [.low, .high], quickCommands: [], features: [])
+        #expect(few.effort(named: "max") == nil)
+    }
+
     @Test func oneFromBeforeModelsUsesTheAgentsOwn() throws {
         let automation = Automation(name: "Sweep", prompt: "Sweep up", projectID: UUID(), schedule: AutomationSchedule(every: .day, hour: 2))
         var saved = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(automation)) as? [String: Any])
