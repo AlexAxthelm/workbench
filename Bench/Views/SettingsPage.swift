@@ -1385,7 +1385,7 @@ private struct ClaudeSettings: View {
     @AppStorage(AppStore.newTabsShowChatKey) private var newTabsShowChat = false
     @AppStorage(Recaps.enabledKey) private var writesRecaps = true
     @AppStorage(LastTurn.shownKey) private var showsLastTurn = true
-    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.detailed
+    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.standard
     /// Empty until the first artifact click asks.
     @AppStorage(ArtifactLinks.targetKey) private var artifactTarget = ""
 

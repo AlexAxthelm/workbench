@@ -12,7 +12,7 @@ struct ChangesPanel: View {
     @Environment(PortScanner.self) private var scanner
     @Environment(Deployments.self) private var deployments
     @AppStorage(LastTurn.shownKey) private var showsLastTurn = true
-    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.detailed
+    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.standard
     let project: Project
     /// How many of the files this project's Claude edited in each other
     /// project are still changed there.

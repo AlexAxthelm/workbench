@@ -17,7 +17,7 @@ struct InspectorModePicker: View {
     /// Files with uncommitted changes, shown beside Changes.
     var changeCount = 0
     @Environment(\.inspectorPickerFit) private var fit
-    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.detailed
+    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.standard
 
     var body: some View {
         HStack(spacing: 0) {

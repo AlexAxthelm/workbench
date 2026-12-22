@@ -39,6 +39,8 @@ struct BenchApp: App {
         // Settings > General, put in place now so the running app couldn't
         // save over it.
         SettingsTransfer.applyPending()
+        // Before any panel reads it, and after an import that may have set it.
+        CodeChangesStyle.settle()
         // First, so a crash anywhere in launch is reported next time.
         Analytics.start()
         // Before any window or terminal exists, so they start in the right look.

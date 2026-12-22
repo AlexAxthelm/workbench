@@ -340,7 +340,7 @@ private struct ChatBody: View {
     /// Set where a turn's changes can be shown, as for this Mac's own tabs.
     @Environment(\.turnReview) private var turnReview
     @AppStorage(LastTurn.shownKey) private var showsLastTurn = true
-    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.detailed
+    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.standard
     let source: any ChatSource
     /// The messages as turns, grouped once per change.
     let turns: Conversation

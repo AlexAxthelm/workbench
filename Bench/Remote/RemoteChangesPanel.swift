@@ -6,7 +6,7 @@ import SwiftUI
 struct RemoteChangesPanel: View {
     @Environment(RemoteMacs.self) private var macs
     @Environment(ClaudeActions.self) private var actions
-    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.detailed
+    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.standard
     let host: String
     let projectID: UUID
 

@@ -16,6 +16,57 @@ struct CodeChangesStyleTests {
         #expect(SettingsIndex.search("code changes").first?.title == "Show code changes as")
     }
 
+    private func defaults() -> UserDefaults {
+        UserDefaults(suiteName: "CodeChangesStyleTests-\(UUID().uuidString)")!
+    }
+
+    private func style(in defaults: UserDefaults) -> String? { defaults.string(forKey: CodeChangesStyle.key) }
+
+    @Test func aNewInstallGetsSummaryAndIsNeverAsked() {
+        let defaults = defaults()
+        CodeChangesStyle.settle(in: defaults)
+        #expect(style(in: defaults) == "summary")
+        // The next launch, with the welcome finished.
+        defaults.set(true, forKey: SetupCheck.seenKey)
+        CodeChangesStyle.settle(in: defaults)
+        #expect(style(in: defaults) == "summary")
+        #expect(!CodeChangesStyle.shouldAsk(in: defaults))
+    }
+
+    @Test func anUpdateKeepsDetailedAndAsksUntilAnswered() {
+        let defaults = defaults()
+        defaults.set(true, forKey: SetupCheck.seenKey)
+        CodeChangesStyle.settle(in: defaults)
+        #expect(style(in: defaults) == "detailed")
+        #expect(CodeChangesStyle.shouldAsk(in: defaults))
+        // Quit without answering.
+        CodeChangesStyle.settle(in: defaults)
+        #expect(CodeChangesStyle.shouldAsk(in: defaults))
+        CodeChangesStyle.answer(.summary, in: defaults)
+        CodeChangesStyle.settle(in: defaults)
+        #expect(style(in: defaults) == "summary")
+        #expect(!CodeChangesStyle.shouldAsk(in: defaults))
+    }
+
+    @Test func escapeKeepsWhatYouHaveAndIsntAskedAgain() {
+        let defaults = defaults()
+        defaults.set(true, forKey: SetupCheck.seenKey)
+        CodeChangesStyle.settle(in: defaults)
+        CodeChangesStyle.answer(nil, in: defaults)
+        CodeChangesStyle.settle(in: defaults)
+        #expect(style(in: defaults) == "detailed")
+        #expect(!CodeChangesStyle.shouldAsk(in: defaults))
+    }
+
+    @Test func someoneWhoAlreadyPickedIsLeftAlone() {
+        let defaults = defaults()
+        defaults.set(true, forKey: SetupCheck.seenKey)
+        defaults.set("summary", forKey: CodeChangesStyle.key)
+        CodeChangesStyle.settle(in: defaults)
+        #expect(style(in: defaults) == "summary")
+        #expect(!CodeChangesStyle.shouldAsk(in: defaults))
+    }
+
     /// A file with both staged and unstaged edits is one file, with the
     /// lines from both.
     @Test func totalsCountAPartlyStagedFileOnce() {
