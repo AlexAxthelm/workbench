@@ -473,7 +473,9 @@ private struct ChatBody: View {
         } else if let messages = source.messages, messages.isEmpty, !turns.hasPendingSent {
             EmptyStateScaffold(title: "Ready when you are",
                                message: "Tell \(session?.agentTitle ?? "your agent") what to work on. Type `/` for commands, `@` to point it at a file, or `/help` to see what else the chat can do.") {
-                ConversationEmptyIllustration(appeared: $0)
+                // The typing starts as the light around the message box
+                // closes, or once a slow start has let the light go.
+                ConversationEmptyIllustration(appeared: $0 && !(session?.isStarting == true && session?.canReply != true && !startsSlowly))
             } accessory: {
                 if let session { LiveRow(session: session).padding(.top, 14) }
             }
@@ -1424,6 +1426,19 @@ private struct Composer: View {
     @Environment(\.motionLevel) private var motionLevel
     /// Claude Code is starting in the tab, so there's nothing to type to yet.
     private var isStarting: Bool { session.isStarting && !session.canReply }
+    /// The session the light around the box was last growing for, so it
+    /// closes for that one and not for a tab that was ready all along.
+    @State private var startedLoop: UUID?
+    /// The middle of the turning mark, where the light sets off from.
+    @State private var startingMark = CGPoint.zero
+    private static let boxSpace = "composerBox"
+
+    /// Whether the light around the box is showing, and closing.
+    private var startingLoop: (shows: Bool, closes: Bool) {
+        if isStarting { return (showsStartingBeam, false) }
+        return (startedLoop == session.id && session.canReply, true)
+    }
+
     @FocusState private var focused: Bool
     /// Steps through `sentMessages` with the arrows. State so the key
     /// monitor sees where you are.
@@ -1783,8 +1798,9 @@ private struct Composer: View {
                         if isStarting {
                             HStack(spacing: 7) {
                                 // Claude's turning mark in the theme's accent,
-                                // like the light around the box. Not the
-                                // working color: nothing is at work yet.
+                                // like the light around the box, which sets off
+                                // from it. Not the working color: nothing is at
+                                // work yet.
                                 if motionLevel == .still {
                                     Text("✻\u{FE0E}")
                                         .font(.system(size: 13, weight: .semibold))
@@ -1794,6 +1810,10 @@ private struct Composer: View {
                                     LayerMotion(kind: .glyphs(NSColor(palette.accent), size: 12))
                                         .frame(width: 12, height: 12)
                                         .allowsHitTesting(false)
+                                        .onGeometryChange(for: CGPoint.self) {
+                                            let frame = $0.frame(in: .named(Self.boxSpace))
+                                            return CGPoint(x: frame.midX, y: frame.midY)
+                                        } action: { startingMark = $0 }
                                 }
                                 Text("Starting \(session.agentTitle)")
                                     .font(ChatStyle.input)
@@ -1881,16 +1901,33 @@ private struct Composer: View {
             }
         }
         .animation(ChatMotion.hover, value: focused)
-        // Light runs around the box while Claude starts. It's a thin line
-        // that stops within seconds, so it plays at the Calm setting too,
-        // which is about areas that would otherwise move for as long as
-        // Claude works.
+        .coordinateSpace(.named(Self.boxSpace))
+        // Light grows around the box while Claude starts, and closes at the
+        // send button when it's ready. You can type from that moment: the
+        // ending plays around you. It's a thin line that's gone within
+        // seconds, so it plays at the Calm setting too, which is about areas
+        // that would otherwise move for as long as Claude works.
         .overlay {
-            if isStarting, showsStartingBeam, motionLevel != .still {
-                LayerMotion(kind: .beam(NSColor(palette.accent)), cornerRadius: Theme.Radius.dock)
+            if startingLoop.shows, motionLevel != .still {
+                StartingLoop(color: NSColor(palette.accent), mark: startingMark,
+                             // The bottom padding and half the button.
+                             sendInset: 23, cornerRadius: Theme.Radius.dock, closes: startingLoop.closes)
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
+        }
+        // A slow start has already let the light go, so there's none to close.
+        .onChange(of: isStarting && showsStartingBeam, initial: true) { _, grows in
+            if grows { startedLoop = session.id } else if isStarting { startedLoop = nil }
+        }
+        // Nor one for a tab you left while it was starting and came back to.
+        .onChange(of: session.id) { _, id in
+            startedLoop = isStarting && showsStartingBeam ? id : nil
+        }
+        .task(id: startingLoop.shows && startingLoop.closes) {
+            guard startingLoop.shows, startingLoop.closes else { return }
+            try? await Task.sleep(for: .seconds(StartingLoop.ending))
+            if !Task.isCancelled { startedLoop = nil }
         }
         .plate(palette, in: RoundedRectangle(cornerRadius: Theme.Radius.dock, style: .continuous))
         .animation(ChatMotion.dock, value: isStarting)
