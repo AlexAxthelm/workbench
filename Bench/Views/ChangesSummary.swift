@@ -258,64 +258,83 @@ private struct BarFill: View {
     }
 }
 
-/// The steps to done, side by side. The one the branch is on is filled in
-/// the theme's accent, and a step that can be taken is a button that takes it.
+/// The steps to done, side by side, drawn as the app's other buttons are.
+/// The one the branch is on is the main action, and a step that can be
+/// taken is a button that takes it. Steps already done lie flat.
 struct BranchSteps: View {
     let steps: [BranchProgress.Item]
     /// The buttons there are, by step. One without is only shown.
     let actions: [BranchProgress.Step: ActionItem]
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(Array(steps.enumerated()), id: \.element.step) { index, item in
-                cell(item, shape: UnevenRoundedRectangle(
-                    topLeadingRadius: index == 0 ? 10 : 3, bottomLeadingRadius: index == 0 ? 10 : 3,
-                    bottomTrailingRadius: index == steps.count - 1 ? 10 : 3, topTrailingRadius: index == steps.count - 1 ? 10 : 3,
-                    style: .continuous))
-            }
+        HStack(spacing: 6) {
+            ForEach(steps, id: \.step) { cell($0) }
         }
         .animation(Theme.Motion.state, value: steps)
     }
 
     @ViewBuilder
-    private func cell(_ item: BranchProgress.Item, shape: UnevenRoundedRectangle) -> some View {
+    private func cell(_ item: BranchProgress.Item) -> some View {
         let action = item.state == .done ? nil : actions[item.step].flatMap { $0.disabled ? nil : $0 }
         let look = StepLook(item, canTake: action != nil)
-        let content = VStack(spacing: 4) {
+        if let action {
+            Button(action: action.perform) { label(look, item) }
+                .buttonStyle(style(look))
+                .help(action.help)
+                .accessibilityLabel(action.title)
+        } else {
+            Group {
+                if item.state == .upcoming {
+                    // Greyed out like any other button that can't be used yet.
+                    Button {} label: { label(look, item) }
+                        .buttonStyle(style(look))
+                        .disabled(true)
+                } else {
+                    let shape = RoundedRectangle(cornerRadius: BenchButtonStyle.Size.regular.radius, style: .continuous)
+                    label(look, item)
+                        .font(.ui(size: Theme.TypeScale.bodySmall, weight: .medium))
+                        .foregroundStyle(look.ink)
+                        .padding(.horizontal, Self.padding)
+                        .frame(maxWidth: .infinity)
+                        .background(shape.fill(Theme.Fill.subtle))
+                        .overlay { if let edge = look.edge { shape.strokeBorder(edge, lineWidth: 1.5) } }
+                        .contentShape(shape)
+                }
+            }
+            .help(actions[item.step].map(\.help) ?? "")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(look.spoken)
+        }
+    }
+
+    /// Four across a narrow panel leaves less room beside the label than
+    /// a button usually has.
+    private static let padding: CGFloat = 3
+
+    private func style(_ look: StepLook) -> BenchButtonStyle {
+        BenchButtonStyle(look.fill == nil ? .secondary : .primary, .regular, fill: look.fill, ink: look.ink,
+               scale: InterfaceText.shared.scale, fullWidth: true, padding: Self.padding)
+    }
+
+    /// The step's icon over its name.
+    private func label(_ look: StepLook, _ item: BranchProgress.Item) -> some View {
+        VStack(spacing: 4) {
             Group {
                 if case .checking(let passed) = item.state {
                     CheckRing(passed: passed, color: look.mark)
                 } else {
                     Image(benchSymbol: look.symbol)
-                        .font(.ui(size: 13, weight: .semibold))
+                        .font(.ui(size: 13, weight: .medium))
                         .contentTransition(.symbolEffect(.replace))
                 }
             }
             .foregroundStyle(look.mark)
             .frame(height: 15)
             Text(look.title)
-                .font(.ui(size: Theme.TypeScale.bodySmall, weight: .semibold))
-                .foregroundStyle(look.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 3)
-        .padding(.vertical, 8)
-        .background(shape.fill(look.fill))
-        .overlay { if let edge = look.edge { shape.strokeBorder(edge, lineWidth: 1.5) } }
-        .contentShape(shape)
-        if let action {
-            Button(action: action.perform) { content }
-                .buttonStyle(.pressable)
-                .help(action.help)
-                .accessibilityLabel(action.title)
-        } else {
-            content
-                .help(actions[item.step].map(\.help) ?? "")
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(look.spoken)
-        }
+        .padding(.vertical, 7)
     }
 }
 
@@ -325,13 +344,13 @@ private struct StepLook {
     var symbol: String
     var ink: Color
     var mark: Color
-    var fill: Color
+    /// Set for the main action, which is filled in.
+    var fill: Color?
     var edge: Color?
     var spoken: String
 
     init(_ item: BranchProgress.Item, canTake: Bool) {
         let theme = TerminalTheme.shared
-        let palette = theme.chatPalette
         let name = switch item.step {
         case .commit: "Commit"
         case .push: "Push"
@@ -345,7 +364,6 @@ private struct StepLook {
         case .pullRequest: "arrow.triangle.pull"
         case .merge: "arrow.triangle.merge"
         }
-        fill = Theme.Fill.selected
         switch item.state {
         case .done:
             symbol = "checkmark"
@@ -356,9 +374,9 @@ private struct StepLook {
             if item.step == .pullRequest { title = "Open PR" }
             // Lit only when it can be taken: with the button deleted in
             // Settings, or on a Mac you're watching, it's an outline.
-            ink = canTake ? palette.onAccent : .primary
-            mark = canTake ? palette.onAccent : palette.accent
-            if canTake { fill = palette.accent } else { edge = palette.accent }
+            ink = canTake ? Theme.onAccent : .primary
+            mark = ink
+            if canTake { fill = Theme.accent } else { edge = Theme.accent }
             spoken = "\(title), next"
         case .checking:
             title = "Checks"
@@ -374,9 +392,8 @@ private struct StepLook {
             if canTake { fill = theme.removed } else { edge = theme.removed }
             spoken = "Checks failing"
         case .upcoming:
-            ink = canTake ? .primary : .secondary.opacity(0.7)
+            ink = .primary
             mark = ink
-            if !canTake { fill = Theme.Fill.subtle }
             spoken = "\(name), later"
         }
     }
