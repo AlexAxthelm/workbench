@@ -585,6 +585,7 @@ struct ChangesList<FileMenu: View>: View {
         }
         .buttonStyle(.link)
         .fixedSize()
+        .pointerStyle(.link)
         .help("#\(pr.number) \(pr.title). Click to open it on GitHub.")
         .accessibilityLabel("Open pull request \(pr.number) on GitHub")
     }

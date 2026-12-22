@@ -750,13 +750,17 @@ struct InlineStyle {
 /// Mac shows the pointing hand over code and links.
 /// SwiftUI can't say where part of a Text is, so this reads its layout,
 /// including each piece of a span that wraps.
-private struct InlineTargets: ViewModifier {
+struct InlineTargets: ViewModifier {
     @Environment(\.companionPalette) private var palette
     @Environment(\.revealStepFile) private var revealFile
     /// The app's own link handling, for links that aren't code spans.
     @Environment(\.openURL) private var openElsewhere
     let links: [Range<Int>]
     let code: [CodeSpan]
+    #if os(macOS)
+    /// The pointer over the rest of the words.
+    var restingCursor = NSCursor.iBeam
+    #endif
 
     private struct Area: Equatable {
         /// The code span's index, or nil for a link.
@@ -825,7 +829,7 @@ private struct InlineTargets: ViewModifier {
                     let area = areas.first { $0.rect.insetBy(dx: -3, dy: 0).contains(point) }
                     hovered = area?.code
                     showsHand = area != nil
-                    (showsHand ? NSCursor.pointingHand : NSCursor.iBeam).set()
+                    (showsHand ? NSCursor.pointingHand : restingCursor).set()
                 case .ended:
                     // Nothing else puts the arrow back after the hand.
                     if showsHand { NSCursor.arrow.set() }
@@ -861,7 +865,7 @@ private struct InlineTargets: ViewModifier {
                 let rect = run.typographicBounds.rect.offsetBy(dx: origin.x, dy: origin.y)
                 if let index = code.firstIndex(where: { $0.range.contains(offset) }) {
                     found.append(Area(code: index, rect: rect))
-                } else if links.contains(where: { $0.contains(offset) }) {
+                } else if run[LinkMark.self] != nil || links.contains(where: { $0.contains(offset) }) {
                     found.append(Area(code: nil, rect: rect))
                 }
             }

@@ -16,7 +16,14 @@ public struct MarkdownDigest: View {
 
     public var body: some View {
         let digest = Self.digest(text, codeFont: codeFont, codeColor: palette.code)
+        #if os(macOS)
+        // These words can't be selected, so only the links change the pointer.
+        LinkSite.text(digest, marksLinks: true)
+            .modifier(InlineTargets(links: [], code: [], restingCursor: .arrow))
+            .help(String(digest.characters))
+        #else
         LinkSite.text(digest).help(String(digest.characters))
+        #endif
     }
 
     static func digest(_ text: String, codeFont: Font? = nil, codeColor: Color? = nil) -> AttributedString {

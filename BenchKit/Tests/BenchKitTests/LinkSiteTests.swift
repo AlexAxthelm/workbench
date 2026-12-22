@@ -85,6 +85,29 @@ import Testing
         #expect(shown("**All** done [here](https://a.com) no…") == "**All** done here no…".replacingOccurrences(of: "*", with: ""))
     }
 
+    /// Links keep their mark past a line break and where the text is cut.
+    @Test(arguments: [(4, [[], [6...10], [6...10]]), (2, [[], [6...10]])] as [(Int, [[ClosedRange<Int>]])])
+    func aDigestsLinksAreMarkedWhereTheyreDrawn(limit: Int, expected: [[ClosedRange<Int>]]) {
+        final class Found { var lines: [[Int]] = [] }
+        let found = Found()
+        let digest = MarkdownDigest.digest("Done with `it`.\n\n- see [#12](https://github.com/a) ok\n- and [plain](https://example.com) end")
+        let view = LinkSite.text(digest, marksLinks: true).lineLimit(limit).frame(width: 300, alignment: .leading)
+            .backgroundPreferenceValue(Text.LayoutKey.self) { layouts in
+                let _ = found.lines = layouts.flatMap { $0.layout }.map { line in
+                    guard let start = line.first?.characterIndices.first else { return [] }
+                    return line.filter { $0[LinkMark.self] != nil }.flatMap { $0.characterIndices.map { start.distance(to: $0) } }.sorted()
+                }
+                Color.clear
+            }
+        let host = NSHostingView(rootView: view)
+        host.frame = CGRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        #expect(found.lines == expected.map { $0.flatMap(Array.init) })
+    }
+
     /// Set LINK_SHOT to a path to look at the logos in both kinds of text.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["LINK_SHOT"] != nil)) func picture() throws {
         let sites = LinkSite.hosts.keys.sorted().map { "[\($0)](https://\($0))" }.joined(separator: ", ")

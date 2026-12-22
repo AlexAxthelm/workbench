@@ -97,24 +97,39 @@ public enum LinkSite {
         }
     }
 
-    /// The line as SwiftUI text, with the logos in it.
-    static func text(_ line: AttributedString) -> Text {
+    /// The line as SwiftUI text, with the logos in it. `marksLinks` puts a
+    /// `LinkMark` on the links and their logos.
+    static func text(_ line: AttributedString, marksLinks: Bool = false) -> Text {
+        func words(_ range: Range<AttributedString.Index>) -> Text {
+            let part = AttributedString(line[range])
+            guard marksLinks else { return Text(part) }
+            return part.runs[\.link].reduce(Text(verbatim: "")) { result, run in
+                let piece = Text(AttributedString(part[run.1]))
+                return Text("\(result)\(run.0 == nil ? piece : piece.customAttribute(LinkMark()))")
+            }
+        }
         var result = Text(verbatim: "")
         var from = line.startIndex
         for icon in icons(in: line) {
-            if from < icon.at { result = Text("\(result)\(Text(AttributedString(line[from..<icon.at])))") }
+            if from < icon.at { result = Text("\(result)\(words(from..<icon.at))") }
             var mark = Text("\(Image(icon.asset, bundle: .module))\(textGap)").accessibilityLabel(Text(verbatim: ""))
             if let color = line[icon.at...].runs.first?.foregroundColor { mark = mark.foregroundStyle(color) }
+            if marksLinks { mark = mark.customAttribute(LinkMark()) }
             result = Text("\(result)\(mark)")
             from = icon.at
         }
-        if from == line.startIndex { return Text(line) }
-        return Text("\(result)\(Text(AttributedString(line[from...])))")
+        if from == line.startIndex { return words(line.startIndex..<line.endIndex) }
+        return Text("\(result)\(words(from..<line.endIndex))")
     }
 
     /// How many characters `text` adds before each logo's link.
     static let iconLength = 1 + gap.utf16.count
 }
+
+/// Says a piece of drawn text is a link. A text layout counts characters
+/// from the start of each paragraph, so in text with several of them this
+/// is how to tell.
+struct LinkMark: TextAttribute {}
 
 #if os(macOS)
 /// A site's logo in the Mac's prose. Two of the same logo are equal, so
