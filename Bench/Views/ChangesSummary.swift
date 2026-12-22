@@ -110,23 +110,45 @@ struct SummaryWorkingRow: View {
 
 /// How much the branch changed, in numbers you can read without leaning
 /// in, over a bar of what was added and removed. The striped part isn't
-/// committed. Clicking anywhere opens the files.
+/// committed. Lines in snapshots and other generated files are gray in the
+/// bar and get a row of their own, so they don't make a small change look
+/// like a big one. Clicking anywhere opens the files.
 struct SummaryNumbers: View {
     let total: ChangeTotals
     let uncommitted: ChangeTotals
     let committed: ChangeTotals
+    /// The generated part of each of the three above.
+    let generated: ChangeTotals
+    let uncommittedGenerated: ChangeTotals
+    let committedGenerated: ChangeTotals
+    let generatedTitle: String
     let open: () -> Void
     @State private var isHovering = false
+
+    init(snapshot: ChangesSnapshot, open: @escaping () -> Void) {
+        let dirty = snapshot.staged + snapshot.unstaged
+        total = snapshot.totals
+        uncommitted = ChangeTotals(dirty)
+        committed = ChangeTotals(snapshot.againstBase)
+        generated = snapshot.generatedTotals
+        uncommittedGenerated = ChangeTotals(dirty.filter(\.isGenerated))
+        committedGenerated = ChangeTotals(snapshot.againstBase.filter(\.isGenerated))
+        generatedTitle = GeneratedFiles.title(for: (dirty + snapshot.againstBase).filter(\.isGenerated))
+        self.open = open
+    }
+
+    /// The big numbers. The file count beside them is still every file.
+    private var lead: ChangeTotals { total.headline(generated: generated) }
 
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    if total.additions > 0 || total.deletions == 0 {
-                        number("+", total.additions, size: 34, color: TerminalTheme.shared.added)
+                    if lead.additions > 0 || lead.deletions == 0 {
+                        number("+", lead.additions, size: 34, color: TerminalTheme.shared.added)
                     }
-                    if total.deletions > 0 {
-                        number("−", total.deletions, size: total.additions > 0 ? 22 : 34, color: TerminalTheme.shared.removed)
+                    if lead.deletions > 0 {
+                        number("−", lead.deletions, size: lead.additions > 0 ? 22 : 34, color: TerminalTheme.shared.removed)
                     }
                     Spacer(minLength: 4)
                     HStack(spacing: 4) {
@@ -137,16 +159,18 @@ struct SummaryNumbers: View {
                     .foregroundStyle(isHovering ? .primary : .secondary)
                     .fixedSize()
                 }
-                ChangeBar(uncommitted: uncommitted, committed: committed)
+                ChangeBar(uncommitted: uncommitted.without(uncommittedGenerated), committed: committed.without(committedGenerated),
+                          uncommittedGenerated: uncommittedGenerated.lines, committedGenerated: committedGenerated.lines)
                     .frame(height: 9)
                 VStack(spacing: 3) {
                     if uncommitted.files > 0, committed.files > 0 {
-                        key("Not committed", uncommitted, striped: true)
-                        key("Committed", committed, striped: false)
+                        key("Not committed", uncommitted.without(uncommittedGenerated), striped: true)
+                        key("Committed", committed.without(committedGenerated), striped: false)
                     } else {
                         // One kind, so the numbers above are its own.
                         key(uncommitted.files > 0 ? "Not committed" : "All committed", nil, striped: uncommitted.files > 0)
                     }
+                    if generated.files > 0 { generatedKey }
                 }
             }
             .padding(.horizontal, 12)
@@ -165,7 +189,10 @@ struct SummaryNumbers: View {
     }
 
     private var spoken: String {
-        var text = "\(total.files) \(total.files == 1 ? "file" : "files") changed, \(total.additions) lines added, \(total.deletions) removed"
+        var text = "\(total.files) \(total.files == 1 ? "file" : "files") changed, \(lead.additions) lines added, \(lead.deletions) removed"
+        if generated.files > 0 {
+            text += ", \(generatedTitle): \(generated.files) \(generated.files == 1 ? "file" : "files"), \(generated.additions) lines added, \(generated.deletions) removed"
+        }
         if uncommitted.files > 0 { text += ", \(uncommitted.files) \(uncommitted.files == 1 ? "file" : "files") not committed" }
         return text
     }
@@ -179,6 +206,27 @@ struct SummaryNumbers: View {
             // "+128,406 −91,220" still has to fit a narrow panel.
             .minimumScaleFactor(0.5)
             .rolls(with: value)
+    }
+
+    /// "Snapshots … +4,020 · 1 file", all in gray.
+    private var generatedKey: some View {
+        HStack(spacing: 7) {
+            BarFill(color: ChangeBar.generatedColor, striped: uncommittedGenerated.files > 0)
+                .frame(width: 9, height: 9)
+                .clipShape(RoundedRectangle(cornerRadius: 2.5, style: .continuous))
+            Text(generatedTitle)
+            Spacer(minLength: 4)
+            HStack(spacing: 5) {
+                if generated.additions > 0 { Text("+\(generated.additions.formatted())") }
+                if generated.deletions > 0 { Text("−\(generated.deletions.formatted())") }
+                Text("\(generated.files) \(generated.files == 1 ? "file" : "files")")
+            }
+            .monospacedDigit()
+            .fixedSize()
+        }
+        .font(.ui(size: Theme.TypeScale.bodySmall))
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
     }
 
     private func key(_ title: String, _ totals: ChangeTotals?, striped: Bool) -> some View {
@@ -201,10 +249,14 @@ struct SummaryNumbers: View {
     }
 }
 
-/// Lines added, then lines removed, each part as wide as its share.
+/// Lines added, then lines removed, then generated ones in gray, each part as wide as its share.
 private struct ChangeBar: View {
     let uncommitted: ChangeTotals
     let committed: ChangeTotals
+    let uncommittedGenerated: Int
+    let committedGenerated: Int
+
+    static let generatedColor = Color.secondary.opacity(0.5)
 
     private struct Part: Identifiable {
         let id: Int
@@ -220,6 +272,8 @@ private struct ChangeBar: View {
             Part(id: 1, lines: uncommitted.additions, color: theme.added, striped: true),
             Part(id: 2, lines: committed.deletions, color: theme.removed, striped: false),
             Part(id: 3, lines: uncommitted.deletions, color: theme.removed, striped: true),
+            Part(id: 4, lines: committedGenerated, color: Self.generatedColor, striped: false),
+            Part(id: 5, lines: uncommittedGenerated, color: Self.generatedColor, striped: true),
         ].filter { $0.lines > 0 }
     }
 

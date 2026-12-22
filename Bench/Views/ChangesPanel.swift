@@ -334,8 +334,7 @@ struct ChangesList<FileMenu: View>: View {
                     Divider()
                 }
                 if !allChangedPaths.isEmpty {
-                    SummaryNumbers(total: snapshot.totals, uncommitted: ChangeTotals(snapshot.staged + snapshot.unstaged),
-                                   committed: ChangeTotals(snapshot.againstBase)) { showsFiles = true }
+                    SummaryNumbers(snapshot: snapshot) { showsFiles = true }
                     Divider()
                 }
                 branchProgress(summary)
@@ -927,15 +926,17 @@ struct ChangesList<FileMenu: View>: View {
     @ViewBuilder
     private func fileSection(_ title: String, key: String, files: [FileChange]) -> some View {
         if !files.isEmpty {
+            let (written, generated) = files.splitByGenerated
             Section {
                 Fold(isOpen: !collapsed.contains(key)) {
                     // A stack of its own, so the section folds as one piece. Lazy,
                     // since a big branch can change hundreds of files.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         switch listStyle {
-                        case .list: groupedRows(files)
-                        case .tree: treeRows(files, section: key)
+                        case .list: groupedRows(written)
+                        case .tree: treeRows(written, section: key)
                         }
+                        if !generated.isEmpty { generatedRows(generated, section: key) }
                     }
                     // A file arriving or leaving as the agent works takes the rest along.
                     .animation(Theme.Motion.state, value: files.map(\.id))
@@ -952,8 +953,31 @@ struct ChangesList<FileMenu: View>: View {
                             .help("Every change on this branch on one page")
                     }
                     TotalsLabel(files: files)
+                        .help(generated.isEmpty || written.isEmpty ? "" : "Not counting \(GeneratedFiles.title(for: generated).lowercased())")
                 }
                 .background(Self.headerBackground)
+            }
+        }
+    }
+
+    /// Snapshots, lockfiles and the like, last in their section under a
+    /// row that opens and closes them, with their own counts.
+    @ViewBuilder
+    private func generatedRows(_ files: [FileChange], section: String) -> some View {
+        // No folder's path is empty, so this can't be one's key.
+        let key = "\(section)/"
+        let title = GeneratedFiles.title(for: files)
+        let totals = ChangeTotals(files)
+        let isOpen = !collapsedFolders.contains(key)
+        FolderRow(name: title, path: "Written by tools, so counted apart from the rest", depth: 0, fileCount: files.count,
+                  additions: totals.additions, deletions: totals.deletions, isExpanded: isOpen, isGenerated: true) {
+            if isOpen { collapsedFolders.insert(key) } else { collapsedFolders.remove(key) }
+        }
+        .padding(.top, 4)
+        if isOpen {
+            switch listStyle {
+            case .list: groupedRows(files)
+            case .tree: treeRows(files, section: section, depth: 1)
             }
         }
     }
@@ -985,7 +1009,7 @@ struct ChangesList<FileMenu: View>: View {
 
     /// The tree: folders that open and close, files indented under them.
     @ViewBuilder
-    private func treeRows(_ files: [FileChange], section: String) -> some View {
+    private func treeRows(_ files: [FileChange], section: String, depth: Int = 0) -> some View {
         let closed = Set(collapsedFolders.compactMap { key -> String? in
             key.hasPrefix(section + "/") ? String(key.dropFirst(section.count + 1)) : nil
         })
@@ -993,13 +1017,13 @@ struct ChangesList<FileMenu: View>: View {
             switch row.content {
             case .folder(let name, let path, let count, let additions, let deletions):
                 let key = "\(section)/\(path)"
-                FolderRow(name: name, path: path, depth: row.depth, fileCount: count,
+                FolderRow(name: name, path: path, depth: depth + row.depth, fileCount: count,
                           additions: additions, deletions: deletions,
                           isExpanded: !collapsedFolders.contains(key)) {
                     if collapsedFolders.contains(key) { collapsedFolders.remove(key) } else { collapsedFolders.insert(key) }
                 }
             case .file(let file):
-                fileRow(file, depth: row.depth)
+                fileRow(file, depth: depth + row.depth)
             }
         }
     }
@@ -1295,6 +1319,9 @@ private struct FolderRow: View {
     let additions: Int
     let deletions: Int
     let isExpanded: Bool
+    /// The row over a section's generated files, which isn't a folder. Its
+    /// counts stay while it's open, since the section's leave them out.
+    var isGenerated = false
     let toggle: () -> Void
     @State private var isHovering = false
 
@@ -1310,15 +1337,17 @@ private struct FolderRow: View {
                     // At once, like the rows under it and the Files tree.
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     .frame(width: 10)
-                Image(benchSymbol: "folder.fill")
-                    .font(.ui(size: 10))
-                    .foregroundStyle(Theme.accent.opacity(0.75))
-                    .frame(width: 14)
+                if !isGenerated {
+                    Image(benchSymbol: "folder.fill")
+                        .font(.ui(size: 10))
+                        .foregroundStyle(Theme.accent.opacity(0.75))
+                        .frame(width: 14)
+                }
                 Text(name)
                     .lineLimit(1)
                     .truncationMode(.head)
                 Spacer(minLength: 6)
-                if !isExpanded {
+                if !isExpanded || isGenerated {
                     // The files inside are hidden, so their totals stand in.
                     LineCounts(additions: additions, deletions: deletions)
                 }
@@ -1484,14 +1513,14 @@ struct LineCounts: View {
     }
 }
 
+/// A section's line counts, without its generated files unless they're
+/// all there is.
 private struct TotalsLabel: View {
     let files: [FileChange]
 
     var body: some View {
-        LineCounts(
-            additions: files.reduce(0) { $0 + $1.additions },
-            deletions: files.reduce(0) { $0 + $1.deletions }
-        )
+        let lead = ChangeTotals(files).headline(generated: ChangeTotals(files.filter(\.isGenerated)))
+        LineCounts(additions: lead.additions, deletions: lead.deletions)
     }
 }
 
@@ -1633,6 +1662,15 @@ enum ChangesListPreview {
                             file("BenchTests/ChangesTreeTests.swift", .added, 66, 0)]
         draw(nested, name: "changes-list", folder: folder)
         draw(nested, name: "changes-tree", folder: folder, style: .tree)
+        var snapped = full
+        snapped.unstaged += [file("src/sim/__snapshots__/race.test.ts.snap", .modified, 4020, 12)]
+        draw(snapped, name: "changes-generated-list", folder: folder)
+        draw(snapped, name: "changes-generated-tree", folder: folder, style: .tree)
+        draw(snapped, name: "summary-generated-both", folder: folder, summary: ChangesSummary(projectID: UUID()))
+        snapped.againstBase = []
+        draw(snapped, name: "summary-generated", folder: folder, summary: ChangesSummary(projectID: UUID()))
+        snapped.unstaged = [file("src/__snapshots__/race.test.ts.snap", .modified, 4020, 12), file("package-lock.json", .modified, 310, 95)]
+        draw(snapped, name: "summary-generated-only", folder: folder, summary: ChangesSummary(projectID: UUID()))
         let recap = ChangesSummary.Recap(text: "Added race control rules and tests for them. All 214 tests pass.", at: .now.addingTimeInterval(-240))
         drawSummaries(full, clean: clean, recap: recap, to: folder)
         // Without recaps, the opening of the agent's own reply.
