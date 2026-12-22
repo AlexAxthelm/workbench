@@ -9,7 +9,9 @@ struct ChangesPanel: View {
     @Environment(ClaudeActions.self) private var actions
     @Environment(PullRequests.self) private var pullRequests
     @Environment(ProjectIcons.self) private var icons
+    @Environment(PortScanner.self) private var scanner
     @AppStorage(LastTurn.shownKey) private var showsLastTurn = true
+    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.detailed
     let project: Project
     /// How many of the files this project's Claude edited in each other
     /// project are still changed there.
@@ -37,7 +39,8 @@ struct ChangesPanel: View {
                         pullRequest: pullRequests.info[project.id],
                         isWaitingToMerge: pullRequests.mergeWhenReady[project.id] != nil,
                         otherProjects: otherProjects(elsewhere),
-                        lastTurn: lastTurn
+                        lastTurn: lastTurn,
+                        summary: summary
                     ) { file in
                         menu(for: file)
                     } keepDiff: { file in
@@ -105,6 +108,19 @@ struct ChangesPanel: View {
             return String(path.dropFirst(prefix.count))
         }
         return paths.isEmpty ? nil : LastTurnFiles(paths: Set(paths), startedAt: prompt)
+    }
+
+    /// What the panel leads with when changes show as a summary, or nil
+    /// when they show in detail.
+    private var summary: ChangesSummary? {
+        guard changesStyle == .summary else { return nil }
+        return ChangesSummary(
+            projectID: project.id,
+            recap: terminals.lastFinish(for: project).map { .init(text: $0.summary, at: $0.at) },
+            isWorking: [.working, .remoteWorking].contains(terminals.activity(for: project)),
+            servers: scanner.servers(for: project),
+            pages: ChangesSummary.recent(ArtifactLibrary.shared.links(for: project)),
+            stopServers: scanner.stop)
     }
 
     private struct EditsKey: Equatable {
@@ -186,6 +202,9 @@ struct ChangesList<FileMenu: View>: View {
     /// What the agent edited in its latest turn. With it, chips over the
     /// list switch between every change and just that turn's.
     var lastTurn: LastTurnFiles?
+    /// Set to lead with what got done instead of the files, which are then
+    /// a click away.
+    var summary: ChangesSummary?
     @ViewBuilder let fileMenu: (FileChange) -> FileMenu
     /// Double-clicking a file keeps its diff open in its own tab.
     var keepDiff: ((FileChange) -> Void)?
@@ -218,37 +237,19 @@ struct ChangesList<FileMenu: View>: View {
     @State private var showsLastTurn = false
     /// Why the last action didn't reach Claude, shown under the buttons.
     @State private var actionProblem: String?
+    /// Whether the summary has been clicked through to the files.
+    @State private var showsFiles = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            if lastTurn != nil || !allChangedPaths.isEmpty {
-                listBar
-            }
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    if let error = snapshot.error {
-                        Text(error).font(.ui(size: 10)).foregroundStyle(Theme.Status.failed).padding(10)
-                    }
-                    if snapshot.staged.isEmpty && snapshot.unstaged.isEmpty && snapshot.againstBase.isEmpty {
-                        EmptyStateScaffold(title: "No Changes",
-                                           message: "Edits in this project show up here as they happen.",
-                                           size: .compact) {
-                            ChangesEmptyIllustration(appeared: $0, branch: snapshot.branch)
-                        }
-                        .environment(\.companionPalette, TerminalTheme.shared.chatPalette)
-                        .padding(.vertical, 28)
-                    }
-                    fileSection("Staged", key: "staged", files: scoped(snapshot.staged))
-                    fileSection("Unstaged", key: "unstaged", files: scoped(snapshot.unstaged))
-                    fileSection("Against \(snapshot.baseRef ?? "base")", key: "base", files: scoped(snapshot.againstBase))
-                    otherProjectsSection
-                    commitsSection
-                }
-                .padding(.bottom, 12)
+        Group {
+            if let summary, !showsFiles {
+                summaryPage(summary)
+            } else {
+                filesPage
             }
         }
+        // Another project, or a new choice in Settings, starts at the top.
+        .onChange(of: summary?.projectID) { showsFiles = false }
         // The panel moves as one. A pull request row, a note under the
         // buttons, or a whole section coming or going takes everything
         // below along with it, rather than the list jumping while the new
@@ -261,6 +262,115 @@ struct ChangesList<FileMenu: View>: View {
         .animation(Theme.Motion.layout, value: lastTurn != nil || !allChangedPaths.isEmpty)
         .animation(Theme.Motion.layout, value: [scoped(snapshot.staged).isEmpty, scoped(snapshot.unstaged).isEmpty,
                                                 scoped(snapshot.againstBase).isEmpty])
+    }
+
+    /// The branch and every changed file, or in Summary just the files,
+    /// with a way back.
+    private var filesPage: some View {
+        VStack(spacing: 0) {
+            if summary != nil {
+                SummaryBackBar { showsFiles = false }
+            } else {
+                header
+            }
+            Divider()
+            if lastTurn != nil || !allChangedPaths.isEmpty {
+                listBar
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    errorText
+                    if allChangedPaths.isEmpty { noChanges }
+                    fileSection("Staged", key: "staged", files: scoped(snapshot.staged))
+                    fileSection("Unstaged", key: "unstaged", files: scoped(snapshot.unstaged))
+                    fileSection("Against \(snapshot.baseRef ?? "base")", key: "base", files: scoped(snapshot.againstBase))
+                    // The summary has these two itself.
+                    if summary == nil {
+                        otherProjectsSection
+                        commitsSection
+                    }
+                }
+                .padding(.bottom, 12)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var errorText: some View {
+        if let error = snapshot.error {
+            Text(error).font(.ui(size: 10)).foregroundStyle(Theme.Status.failed).padding(10)
+        }
+    }
+
+    private var noChanges: some View {
+        EmptyStateScaffold(title: "No Changes",
+                           message: "Edits in this project show up here as they happen.",
+                           size: .compact) {
+            ChangesEmptyIllustration(appeared: $0, branch: snapshot.branch)
+        }
+        .environment(\.companionPalette, TerminalTheme.shared.chatPalette)
+        .padding(.vertical, 28)
+    }
+
+    // MARK: Summary
+
+    /// What got done and how much changed, what there is to try, then the
+    /// branch with its next step, and the commits.
+    private func summaryPage(_ summary: ChangesSummary) -> some View {
+        let uncommitted = ChangeTotals(snapshot.staged + snapshot.unstaged)
+        let committed = ChangeTotals(snapshot.againstBase)
+        let hasTop = summary.recap != nil || uncommitted.files > 0 || committed.files > 0
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                errorText
+                if let recap = summary.recap {
+                    SummaryRecap(recap: recap)
+                }
+                if hasTop {
+                    VStack(spacing: 0) {
+                        if uncommitted.files > 0 {
+                            SummaryTotalsRow(title: SummaryTotalsRow.title(uncommitted.files, summary.isWorking ? "changed so far" : "changed"),
+                                             totals: uncommitted) { showsFiles = true }
+                        }
+                        if committed.files > 0 {
+                            SummaryTotalsRow(title: SummaryTotalsRow.title(committed.files, "on this branch"),
+                                             totals: committed) { showsFiles = true }
+                        }
+                    }
+                    .padding(.vertical, 5)
+                    Divider()
+                }
+                if !summary.servers.isEmpty || !summary.pages.isEmpty {
+                    tryIt(summary)
+                    Divider()
+                }
+                header
+                Divider()
+                if !hasTop { noChanges }
+                otherProjectsSection
+                commitsSection
+            }
+            .padding(.bottom, 12)
+        }
+        .animation(Theme.Motion.layout, value: summary.recap)
+        .animation(Theme.Motion.layout, value: summary.servers.map(\.id))
+        .animation(Theme.Motion.layout, value: summary.pages.map(\.id))
+    }
+
+    /// The project's running servers and today's pages.
+    private func tryIt(_ summary: ChangesSummary) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text("Try it")
+                .font(.ui(size: Theme.TypeScale.meta, weight: .semibold))
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
+                .padding(.bottom, 3)
+            ForEach(summary.servers) { server in
+                ServerRow(server: server, projectID: summary.projectID) { summary.stopServers([server.port]) }
+            }
+            ForEach(summary.pages) { ArtifactRow(link: $0, opensInTabs: summary.opensInTabs) }
+        }
+        .padding(.bottom, 6)
     }
 
     // MARK: Header
@@ -1277,7 +1387,7 @@ private struct CommitRowStyle: ButtonStyle {
     }
 }
 
-private struct CommitRow: View {
+struct CommitRow: View {
     let commit: Commit
     let now: Date
 
@@ -1403,9 +1513,14 @@ enum ChangesListPreview {
                             file("BenchTests/ChangesTreeTests.swift", .added, 66, 0)]
         draw(nested, name: "changes-list", folder: folder)
         draw(nested, name: "changes-tree", folder: folder, style: .tree)
+        let recap = ChangesSummary.Recap(text: "Added race control rules and tests for them. All 214 tests pass.", at: .now.addingTimeInterval(-240))
+        draw(full, name: "summary-finished", folder: folder, summary: ChangesSummary(projectID: UUID(), recap: recap))
+        draw(full, name: "summary-working", folder: folder, summary: ChangesSummary(projectID: UUID(), isWorking: true))
+        draw(clean, name: "summary-clean", folder: folder, summary: ChangesSummary(projectID: UUID()))
     }
 
-    private static func draw(_ snapshot: ChangesSnapshot, name: String, folder: URL, style: ChangesListStyle = .list) {
+    private static func draw(_ snapshot: ChangesSnapshot, name: String, folder: URL, style: ChangesListStyle = .list,
+                             summary: ChangesSummary? = nil) {
         // The style from a store of its own, so drawing doesn't change the app's setting.
         let defaults = UserDefaults(suiteName: "ChangesListPreview")!
         defaults.set(style.rawValue, forKey: ChangesListStyle.key)
@@ -1414,6 +1529,7 @@ enum ChangesListPreview {
                                                 ClaudeAction(name: "Make merge", prompt: "Merge")]
         view.runAction = { _ in nil }
         view.reviewLatestTurn = {}
+        view.summary = summary
         if !snapshot.unstaged.isEmpty {
             view.lastTurn = LastTurnFiles(paths: Set(snapshot.unstaged.map(\.path)), startedAt: .now.addingTimeInterval(-180))
         }
