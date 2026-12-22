@@ -68,6 +68,23 @@ import Testing
         #expect(styled.drawnCode.map(\.range) == [5..<7])
     }
 
+    @Test func aDigestKeepsListsAndDropsTheMarks() {
+        let digest = MarkdownDigest.digest("Live. [#251](https://github.com/a)\n\n- **Fixed:** the `x`\n\n| a |\n|---|\n| b |")
+        #expect(String(digest.characters) == "Live. #251\n• Fixed: the x")
+        #expect(digest.runs.contains { $0.link != nil })
+    }
+
+    @Test func textCutShortShowsNoStrayMarks() {
+        func shown(_ text: String) -> String { String(MarkdownDigest.digest(text).characters) }
+        #expect(shown("See [#251](https://github.com/a…") == "See …")
+        #expect(shown("See [#25…") == "See …")
+        #expect(shown("Now **very bo…") == "Now very bo…")
+        #expect(shown("Now **very …") == "Now very…")
+        #expect(shown("Now **…") == "Now …")
+        #expect(shown("Run `make bu…") == "Run make bu…")
+        #expect(shown("**All** done [here](https://a.com) no…") == "**All** done here no…".replacingOccurrences(of: "*", with: ""))
+    }
+
     /// Set LINK_SHOT to a path to look at the logos in both kinds of text.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["LINK_SHOT"] != nil)) func picture() throws {
         let sites = LinkSite.hosts.keys.sorted().map { "[\($0)](https://\($0))" }.joined(separator: ", ")
@@ -79,6 +96,7 @@ import Testing
         let view = VStack(alignment: .leading, spacing: 20) {
             MarkdownText(text: text).environment(\.markdownFonts, mac)
             MarkdownText(text: text)
+            MarkdownDigest(text).lineLimit(8).frame(width: 300, alignment: .leading)
         }
         .padding(16).frame(width: 560).background(Color(red: 0.12, green: 0.13, blue: 0.18)).environment(\.colorScheme, .dark)
         let host = NSHostingView(rootView: view)

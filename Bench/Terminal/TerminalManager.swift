@@ -880,16 +880,16 @@ final class TerminalManager {
         return (latest.tabID, summary)
     }
 
-    /// The latest finished turn in a project, seen or not: its tab, recap and when.
-    func lastFinish(for project: Project) -> (tabID: UUID, summary: String, at: Date)? {
+    /// The latest finished turn in a project, seen or not: its tab, recap
+    /// and when, and the reply's own Markdown when there's no recap.
+    func lastFinish(for project: Project) -> (tabID: UUID, summary: String, closing: String?, at: Date)? {
         project.tabs.compactMap { sessions[$0.id] }
-            .compactMap { session -> (UUID, String, Date)? in
+            .compactMap { session -> (tabID: UUID, summary: String, closing: String?, at: Date)? in
                 guard let details = session.details, let summary = details.summary, let at = details.stoppedAt,
                       at >= (details.promptAt ?? .distantPast) else { return nil }
-                return (session.tabID, summary, at)
+                return (session.tabID, summary, details.closing, at)
             }
-            .max { $0.2 < $1.2 }
-            .map { (tabID: $0.0, summary: $0.1, at: $0.2) }
+            .max { $0.at < $1.at }
     }
 
     /// One line per Claude tab, in tab order, for a project with several.

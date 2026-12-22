@@ -116,7 +116,7 @@ struct ChangesPanel: View {
         guard changesStyle == .summary else { return nil }
         return ChangesSummary(
             projectID: project.id,
-            recap: terminals.lastFinish(for: project).map { .init(text: $0.summary, at: $0.at) },
+            recap: terminals.lastFinish(for: project).map { .init(text: $0.closing ?? $0.summary, at: $0.at) },
             isWorking: [.working, .remoteWorking].contains(terminals.activity(for: project)),
             servers: scanner.servers(for: project),
             pages: ChangesSummary.recent(ArtifactLibrary.shared.links(for: project)),

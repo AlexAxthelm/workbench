@@ -34,3 +34,12 @@ struct CodeChangesStyleTests {
         #expect(ChangesSummary.recent(links, now: now).map(\.url) == ["4", "3", "2"])
     }
 }
+
+struct LatestReplyTests {
+    /// The summary draws the reply's Markdown, so its line breaks stay.
+    @Test func theClosingWordsKeepTheirMarkdown() {
+        let reply = "\nLive in [#251](https://github.com/a/b/pull/251).\n\n- **Fixed:** three pages\n"
+        #expect(AgentStateWatcher.closing(of: reply) == "Live in [#251](https://github.com/a/b/pull/251).\n\n- **Fixed:** three pages")
+        #expect(AgentStateWatcher.closing(of: String(repeating: "a", count: 5000)).count == 1200)
+    }
+}

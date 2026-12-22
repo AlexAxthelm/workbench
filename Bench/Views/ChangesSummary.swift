@@ -6,6 +6,7 @@ import SwiftUI
 /// commits come from the panel's own snapshot.
 struct ChangesSummary {
     struct Recap: Equatable {
+        /// Markdown, when it's the agent's own words.
         var text: String
         var at: Date
     }
@@ -78,13 +79,12 @@ struct SummaryRecap: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Text(recap.text)
+            MarkdownDigest(recap.text, codeFont: .system(size: Theme.TypeScale.ui - 1, design: .monospaced))
                 .font(.ui(size: Theme.TypeScale.ui))
                 .lineSpacing(2)
-                // Without recaps this is the start of the agent's reply, which can run long.
-                .lineLimit(10)
+                // Without recaps this is the agent's reply, which can run long.
+                .lineLimit(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .help(recap.text)
         }
         .padding(.horizontal, 12)
         .padding(.top, 10)
