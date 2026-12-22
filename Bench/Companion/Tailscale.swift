@@ -123,11 +123,13 @@ nonisolated enum Tailscale {
 
     /// Removes only the Serve paths that point at Bench's port. Entries left
     /// under a Mac's old name stay: the tool can only change the current
-    /// name's, and they do nothing.
+    /// name's, and they do nothing. Throws when Tailscale can't be asked, so
+    /// nobody takes that for the paths being gone.
     static func stopServing(port: UInt16, httpsPort: UInt16 = TailscaleServeConfig.defaultPort) async throws {
-        guard let host = await hostName() else { return }
+        guard let host = await hostName() else { throw Failure(message: "Tailscale isn't running or signed in.") }
         let mine = "http://localhost:\(port)"
-        for path in await config().paths(host: host, proxy: mine, port: httpsPort) {
+        let config = TailscaleServeConfig(statusJSON: Data(try await run(["serve", "status", "--json"]).utf8))
+        for path in config.paths(host: host, proxy: mine, port: httpsPort) {
             _ = try await run(["serve", "--https=\(httpsPort)", "--set-path", path, "off"])
         }
     }

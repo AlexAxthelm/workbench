@@ -37,8 +37,9 @@ final class BenchCommandRunner {
     var automations: Automations?
     /// Looks at browser tabs for `bench page`.
     var pages: PageControl?
-    /// `bench tailscale-port`: the port now, or nil to read; returns what to tell the user.
-    var tailscalePort: ((Int?, Bool) async -> (ok: Bool, message: String))?
+    /// `bench tailscale-port`: moves Tailscale Serve to this port, or with
+    /// nil just says which one it's on. Returns what to tell the user.
+    var tailscalePort: ((UInt16?) async -> (ok: Bool, message: String))?
 
     init(store: AppStore, terminals: TerminalManager, snapshots: CompanionSnapshots) {
         self.store = store
@@ -1154,16 +1155,17 @@ final class BenchCommandRunner {
 
     private func tailscalePort(_ call: Call) async throws -> String {
         guard let tailscalePort else { throw Self.fail("Workbench isn't ready yet.") }
-        var port: Int?
+        var port: UInt16?
         if let text = call.arguments.positional.first {
-            guard let value = Int(text), (1...65535).contains(value) else {
+            guard !call.arguments.has("reset") else { throw call.usage("Give a port or --reset, not both.") }
+            guard let value = Int(text).flatMap(Companion.validPort) else {
                 throw call.usage("The port has to be a number from 1 to 65535.")
             }
             port = value
         } else if call.arguments.has("reset") {
-            port = 443
+            port = TailscaleServeConfig.defaultPort
         }
-        let result = await tailscalePort(port, port != nil)
+        let result = await tailscalePort(port)
         guard result.ok else { throw Self.fail(result.message) }
         return result.message
     }
