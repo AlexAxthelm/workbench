@@ -1537,7 +1537,7 @@ private struct ShortcutsSettings: View {
 }
 
 /// The buttons under the branch in the Changes panel, each a message to
-/// Claude. Commit, Push, and Open PR come built in.
+/// Claude. Commit, Push, Pull, Open PR, and Merge come built in.
 private struct ClaudeActionsSettings: View {
     @Environment(ClaudeActions.self) private var actions
     @State private var editing: ClaudeAction?
@@ -1546,7 +1546,7 @@ private struct ClaudeActionsSettings: View {
         SettingsGroup(title: "Agent Actions",
                       footer: "Each action is a button in the Changes panel that sends its message to the project's agent tab, or opens one. The agent does the git work itself, so the same buttons work on GitHub, GitLab, or anywhere else. Write {branch} and {base} in a message to put in the branch names. Drag to reorder.") {
             if actions.all.isEmpty {
-                Text("No actions. Add one, or restore Commit, Push, and Open PR.")
+                Text("No actions. Add one, or restore the built-in ones.")
                     .font(.ui(size: 13))
                     .foregroundStyle(.secondary)
             } else {
@@ -1578,7 +1578,7 @@ private struct ClaudeActionsSettings: View {
     private func confirmRestoreDefaults() {
         let alert = BenchAlert()
         alert.messageText = "Restore the default actions?"
-        alert.informativeText = "Commit, Push, and Open PR come back as they were. Actions you added or changed are deleted."
+        alert.informativeText = "Commit, Push, Pull, Open PR, and Merge come back as they were. Actions you added or changed are deleted."
         alert.addButton(withTitle: "Restore Defaults").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }

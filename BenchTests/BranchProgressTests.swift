@@ -76,11 +76,16 @@ struct BranchProgressTests {
         let clean = BranchProgress(snapshot: snapshot(branch: "main", upstream: "origin/main"))
         #expect(clean.headline == "Up to date")
         #expect(clean.steps.isEmpty)
-        #expect(BranchProgress(snapshot: snapshot(branch: "main", upstream: "origin/main", unpulled: 2)).headline == "2 commits to pull")
+        #expect(!clean.isToPull)
+        let toPull = BranchProgress(snapshot: snapshot(branch: "main", upstream: "origin/main", unpulled: 2))
+        #expect(toPull.headline == "2 commits to pull")
+        #expect(toPull.isToPull)
+        #expect(toPull.notes.isEmpty)
     }
 
     @Test func notesSayWhatElseMoved() {
         #expect(BranchProgress(snapshot: snapshot(dirty: 1, ahead: 1, behind: 3, unpulled: 1)).notes == ["1 to pull", "3 behind main"])
+        #expect(!BranchProgress(snapshot: snapshot(dirty: 1, unpulled: 1)).isToPull)
     }
 
     /// An older Mac doesn't say what's pushed, so neither does this.

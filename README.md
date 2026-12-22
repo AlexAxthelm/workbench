@@ -96,7 +96,8 @@ and **Open PR**. Each sends a message to the project's Claude tab (or opens
 one), and Claude does the git work, so the same buttons work whether a repo
 lives on GitHub, GitLab or somewhere else. Commit greys out when there's
 nothing to commit, Push when everything's pushed, and Open PR turns into a
-link once the branch has a pull request. The messages are yours to edit, and
+link once the branch has a pull request. A **Pull** button joins them whenever
+the remote has commits you don't. The messages are yours to edit, and
 you can add your own, in Settings under Shortcuts.
 
 ## Automations

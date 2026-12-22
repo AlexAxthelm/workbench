@@ -26,6 +26,8 @@ struct BranchProgress: Equatable {
     var detail: String?
     /// Empty when there's nothing on the branch to take anywhere.
     var steps: [Item]
+    /// True when pulling is what's next, so Pull is the main button.
+    var isToPull = false
     /// "1 to pull", "3 behind main": what else has moved.
     var notes: [String]
 
@@ -94,6 +96,7 @@ struct BranchProgress: Equatable {
         } else if unpulled > 0 {
             headline = "\(Self.count(unpulled, "commit")) to pull"
             detail = snapshot.upstream.map { "New on \($0)" }
+            isToPull = true
         } else if onBase {
             headline = "Up to date"
             detail = snapshot.upstream.flatMap { upstream in snapshot.branch.map { "\($0) matches \(upstream)" } }
@@ -103,7 +106,7 @@ struct BranchProgress: Equatable {
         }
 
         notes = []
-        if unpulled > 0, !headline.hasSuffix("to pull") { notes.append("\(unpulled) to pull") }
+        if unpulled > 0, !isToPull { notes.append("\(unpulled) to pull") }
         if behind > 0, let base { notes.append("\(behind) behind \(base)") }
 
         // With a pull request there's always something to show, and without

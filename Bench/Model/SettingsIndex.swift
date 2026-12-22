@@ -97,7 +97,7 @@ enum SettingsIndex {
         // Shortcuts
         .init(page: .shortcuts, title: "Tab Shortcuts", keywords: "commands terminal npm make ssh new tab"),
         .init(page: .shortcuts, title: "Show a dev server button in JavaScript projects", keywords: "npm run dev package.json"),
-        .init(page: .shortcuts, title: "Agent Actions", keywords: "commit push open pr buttons changes panel message"),
+        .init(page: .shortcuts, title: "Agent Actions", keywords: "commit push pull open pr merge buttons changes panel message"),
 
         // Dictation
         .init(page: .dictation, title: "Dictate messages", keywords: "voice speech talk microphone"),

@@ -384,8 +384,13 @@ struct ChangesList<FileMenu: View>: View {
                 if !progress.steps.isEmpty {
                     BranchSteps(steps: progress.steps, actions: buttons?.steps ?? [:])
                 }
+                if let pull = buttons?.pull, progress.isToPull {
+                    Button(action: pull.perform) { Label(pull.title, benchSymbol: pull.symbol) }
+                        .buttonStyle(.prominent(.regular, fullWidth: true))
+                        .help(pull.help)
+                }
                 routeRow(now: context.date, notes: progress.notes)
-                if let others = buttons?.others, !others.isEmpty {
+                if let buttons, case let others = buttons.others.filter({ !progress.isToPull || $0.id != buttons.pull?.id }), !others.isEmpty {
                     FlowLayout(spacing: 6) {
                         ForEach(others) { item in
                             Button(action: item.perform) { Label(item.title, benchSymbol: item.symbol) }
@@ -441,13 +446,15 @@ struct ChangesList<FileMenu: View>: View {
     /// The buttons that are steps, and the rest: Review, your own, and
     /// Merge When Ready, which is worth its own words while checks run.
     /// With no steps showing, whatever can still be pressed joins the rest.
-    private func stepButtons(run: @escaping (String) -> String?, showsSteps: Bool) -> (steps: [BranchProgress.Step: ActionItem], others: [ActionItem]) {
+    private func stepButtons(run: @escaping (String) -> String?, showsSteps: Bool)
+        -> (steps: [BranchProgress.Step: ActionItem], pull: ActionItem?, others: [ActionItem]) {
         let items = actionItems(run: run)
         var steps: [BranchProgress.Step: ActionItem] = [:]
         for (step, role) in [(BranchProgress.Step.commit, ClaudeAction.Role.commit), (.push, .push), (.pullRequest, .pullRequest), (.merge, .merge)] {
             guard let id = actions.first(where: { $0.role == role })?.id.uuidString else { continue }
             steps[step] = items.first { $0.id == id }
         }
+        let pullID = actions.first { $0.role == .pull }?.id.uuidString
         let taken = Set(steps.values.map(\.id))
         let isChecking = pullRequest?.state == .open && pullRequest?.checks == .pending
         let others = items.filter { item in
@@ -455,7 +462,7 @@ struct ChangesList<FileMenu: View>: View {
             if !showsSteps { return !item.disabled }
             return isChecking && item.id == steps[.merge]?.id && !item.disabled
         }
-        return (steps, others)
+        return (steps, items.first { $0.id == pullID }, others)
     }
 
     /// The project's running servers and today's pages.
@@ -718,7 +725,8 @@ struct ChangesList<FileMenu: View>: View {
     // MARK: Actions
 
     /// The Claude actions as items for the actions row. Commit greys out on
-    /// a clean tree and Push when everything's pushed. Open PR hides on the
+    /// a clean tree and Push when everything's pushed. Pull shows only while
+    /// there are commits to pull. Open PR hides on the
     /// base branch and once there is a pull request, which the PR row
     /// links to. Merge shows only for an open pull request, and follows its checks.
     /// Review shows for any open pull request: before Merge, or last when
@@ -749,6 +757,8 @@ struct ChangesList<FileMenu: View>: View {
                 return [reviewItem].compactMap { $0 } + [mergeItem(action, id: id, pr: pr, prompt: prompt, run: run)]
             // Once there's a pull request, the PR row above links to it.
             case .pullRequest where pullRequest != nil || snapshot.branch == nil || snapshot.branch == shortBase:
+                return []
+            case .pull where (snapshot.unpulled ?? 0) == 0:
                 return []
             default:
                 return [ActionItem(id: id, title: action.name, symbol: action.symbol, help: "Asks the agent: \(prompt)",
@@ -804,14 +814,14 @@ struct ChangesList<FileMenu: View>: View {
             guard snapshot.branches != nil, snapshot.branch != nil else { return snapshot.branch != nil }
             if snapshot.upstream == nil { return true }
             return (snapshot.unpushed ?? 1) > 0
-        case .pullRequest, .merge, .custom:
+        case .pull, .pullRequest, .merge, .custom:
             return true
         }
     }
 
     /// The button worth filling in: the step the branch is waiting on.
     /// Commit while there are uncommitted changes, then Push, then Open PR,
-    /// then Merge or Fix Checks. Custom actions are never picked, since
+    /// then Merge or Fix Checks, and Pull when none of those is due. Custom actions are never picked, since
     /// only you know when they're due.
     private func suggestedAction(in items: [ActionItem]) -> String? {
         let available = Set(items.filter { !$0.disabled }.map(\.id))
@@ -825,7 +835,8 @@ struct ChangesList<FileMenu: View>: View {
         if let pullRequest, pullRequest.state == .open, pullRequest.checks != .pending || isWaitingToMerge {
             return byRole(.merge)
         }
-        return nil
+        // Hidden unless there's something to pull.
+        return byRole(.pull)
     }
 
     /// The base without its remote: "main" for "origin/main". The full
@@ -1658,6 +1669,10 @@ enum ChangesListPreview {
         merged.deploy = DeployInfo(state: .deploying, prNumber: 42, prTitle: "", environments: ["production"])
         draw(committed, name: "summary-merged", folder: folder, summary: merged, pullRequest: pullRequest(.merged, .passing, passed: 5))
         draw(clean, name: "summary-clean", folder: folder, summary: done)
+        var toPull = clean
+        toPull.unpulled = 4
+        draw(toPull, name: "summary-pull", folder: folder, summary: done)
+        draw(toPull, name: "changes-pull", folder: folder)
         var main = clean
         main.unstaged = full.unstaged
         draw(main, name: "summary-main", folder: folder, summary: done)
@@ -1681,7 +1696,7 @@ enum ChangesListPreview {
         let defaults = UserDefaults(suiteName: "ChangesListPreview")!
         defaults.set(style.rawValue, forKey: ChangesListStyle.key)
         var view = ChangesList(snapshot: snapshot, openDiff: { _ in }, refresh: {}, chooseBase: { _ in }) { _ in EmptyView() }
-        view.actions = ClaudeAction.defaults + [ClaudeAction(name: "Pull", prompt: "Pull", symbol: "arrow.down.circle"),
+        view.actions = ClaudeAction.defaults + [ClaudeAction(name: "Tidy", prompt: "Tidy", symbol: "wand.and.stars"),
                                                 ClaudeAction(name: "Make merge", prompt: "Merge")]
         view.runAction = { _ in nil }
         view.reviewLatestTurn = {}
