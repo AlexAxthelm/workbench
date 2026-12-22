@@ -1917,6 +1917,10 @@ private struct Composer: View {
                     .transition(.opacity)
             }
         }
+        // A short one each time the cursor comes to the box, unless the
+        // light above is still finishing.
+        .focusLight(isFocused: focused, isOff: startingLoop.shows || motionLevel == .still,
+                    color: NSColor(isShellCommand ? shellTint : palette.accent), sendInset: 23, cornerRadius: Theme.Radius.dock)
         // A slow start has already let the light go, so there's none to close.
         .onChange(of: isStarting && showsStartingBeam, initial: true) { _, grows in
             if grows { startedLoop = session.id } else if isStarting { startedLoop = nil }

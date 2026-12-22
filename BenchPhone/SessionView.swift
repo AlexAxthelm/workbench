@@ -1827,6 +1827,7 @@ private struct ComposeBar<Cards: View>: View {
     /// The light around the box was growing, so it closes when the agent is
     /// ready. Not for a tab that was ready all along.
     @State private var startedLoop = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The middle of the turning mark, where the light sets off from.
     @State private var startingMark = CGPoint.zero
 
@@ -1949,6 +1950,10 @@ private struct ComposeBar<Cards: View>: View {
             .padding(8)
             .coordinateSpace(.named(StartingLight.space))
             .modifier(StartingLight(shows: startingLoop.shows, closes: startingLoop.closes, mark: startingMark))
+            // A short one each time the cursor comes to the box, as on the Mac.
+            .focusLight(isFocused: focused.wrappedValue, isOff: startingLoop.shows || reduceMotion,
+                        color: UIColor(isShellCommand ? shellTint : PhoneTheme.accent),
+                        sendInset: 25, cornerRadius: PhoneTheme.Radius.field)
             // A slow start has already let the light go, so there's none to close.
             .onChange(of: isStarting && !startsSlowly, initial: true) { _, grows in
                 if grows { startedLoop = true } else if isStarting { startedLoop = false }

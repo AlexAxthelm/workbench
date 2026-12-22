@@ -27,6 +27,24 @@ public struct StartingLoop: LoopRepresentable {
     let sendInset: CGFloat
     let cornerRadius: CGFloat
     let closes: Bool
+    var pace = Pace.start
+
+    /// The whole light, or the short one for a box that takes the cursor.
+    enum Pace {
+        case start, focus
+
+        /// How long the line takes to close, and the closed border to fade.
+        var closing: Double { self == .start ? StartingLoop.closing : 0.42 }
+        var afterglow: Double { self == .start ? StartingLoop.afterglow : 0.5 }
+        var ending: Double { closing + afterglow }
+
+        /// How much of what was left of the way round is done, `part` of
+        /// the way through closing. A start is already moving and speeds
+        /// up; the short light sets off from nothing, so it eases in and out.
+        func closed(at part: Double) -> Double {
+            self == .start ? part * part : part * part * (3 - 2 * part)
+        }
+    }
 
     /// How long the line takes to close.
     public static let closing: Double = 0.36
@@ -41,6 +59,13 @@ public struct StartingLoop: LoopRepresentable {
         self.sendInset = sendInset
         self.cornerRadius = cornerRadius
         self.closes = closes
+    }
+
+    /// The short light: once round from the middle of the leading edge to
+    /// the send button, with a quicker, dimmer glow and no spill of light.
+    init(focus color: LoopColor, sendInset: CGFloat, cornerRadius: CGFloat) {
+        self.init(color: color, mark: .zero, sendInset: sendInset, cornerRadius: cornerRadius, closes: true)
+        pace = .focus
     }
 
     #if os(macOS)
@@ -132,7 +157,7 @@ public struct StartingLoop: LoopRepresentable {
         mutating func rebuildIfNeeded(in layer: CALayer, size: CGSize, scale: CGFloat) {
             // The mark is measured a moment after the first layout.
             guard let loop, let started, size.width > 0, size.height > 0,
-                  loop.mark != .zero, builtSize != size else { return }
+                  loop.pace == .focus || loop.mark != .zero, builtSize != size else { return }
             builtSize = size
             CATransaction.begin()
             CATransaction.setDisableActions(true)
@@ -226,14 +251,14 @@ public struct StartingLoop: LoopRepresentable {
 
         func build(in layer: CALayer) {
             let (over, under) = StartingLoop.halves(
-                of: size, cornerRadius: loop.cornerRadius, inset: 1, from: CGPoint(x: 0, y: loop.mark.y),
+                of: size, cornerRadius: loop.cornerRadius, inset: 1, from: CGPoint(x: 0, y: loop.pace == .focus ? size.height / 2 : loop.mark.y),
                 to: CGPoint(x: size.width, y: size.height - loop.sendInset))
-            if closed != nil { washes(in: layer) }
+            if closed != nil, loop.pace == .start { washes(in: layer) }
             for line in [over, under] {
                 grow(line, in: layer)
                 if closed != nil { flash(line, in: layer) }
             }
-            spark(in: layer)
+            if loop.pace == .start { spark(in: layer) }
         }
 
         /// The line itself, a soft glow along it, and a light at its head.
@@ -250,7 +275,7 @@ public struct StartingLoop: LoopRepresentable {
             layer.addSublayer(head)
             travel("position", on: head) { Self.boxed(line.point(at: $0)) }
             if let closed {
-                play("opacity", on: head, from: closed, lasting: StartingLoop.closing) { $0 < 0.8 ? 1 : (1 - $0) / 0.2 }
+                play("opacity", on: head, from: closed, lasting: loop.pace.closing) { $0 < 0.8 ? 1 : (1 - $0) / 0.2 }
             }
         }
 
@@ -264,13 +289,14 @@ public struct StartingLoop: LoopRepresentable {
                 return play(key, on: layer, from: started, lasting: whole, steps: 360) { value(StartingLoop.growth(at: $0 * whole)) }
             }
             let reached = StartingLoop.growth(at: closed - started)
-            play(key, on: layer, from: closed, lasting: StartingLoop.closing, steps: 48) { value(reached + (1 - reached) * $0 * $0) }
+            play(key, on: layer, from: closed, lasting: loop.pace.closing, steps: 48) { value(reached + (1 - reached) * loop.pace.closed(at: $0)) }
         }
 
         /// The whole border lights up as the ends meet, then fades.
         private func flash(_ line: LoopLine, in layer: CALayer) {
+            let strength = loop.pace == .start ? 1 : 0.5
             for (width, alpha) in [(14.0, 0.09), (7.0, 0.18), (2.0, 0.4)] {
-                let stroke = stroke(line, width: width, alpha: alpha)
+                let stroke = stroke(line, width: width, alpha: alpha * strength)
                 layer.addSublayer(stroke)
                 fade(stroke, afterClosing: false)
             }
@@ -348,11 +374,12 @@ public struct StartingLoop: LoopRepresentable {
         /// the line closes; the others appear as it does.
         private func fade(_ layer: CALayer, afterClosing: Bool) {
             guard let closed else { return }
-            let whole = StartingLoop.ending, meets = StartingLoop.closing
+            let whole = loop.pace.ending, meets = loop.pace.closing
+            let hold = 0.15 * loop.pace.afterglow / StartingLoop.afterglow
             play("opacity", on: layer, from: closed, lasting: whole) { part in
                 let after = part * whole - meets
                 if after < 0 { return afterClosing ? 1 : max(0, 1 + after / 0.06) }
-                let gone = max(0, min(1, (after - 0.15) / 0.75))
+                let gone = max(0, min(1, (after - hold) / (hold * 5)))
                 return (1 - gone) * (1 - gone)
             }
         }
