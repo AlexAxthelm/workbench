@@ -80,15 +80,8 @@ struct ClaudeAction: Codable, Identifiable, Hashable {
         merge,
     ]
 
-    static let pull = ClaudeAction(
-        name: "Pull",
-        prompt: """
-        Pull the latest commits into {branch} from its remote. If {branch} has commits of its own that the \
-        remote doesn't, combine them the way this repo usually does (rebase or merge). Keep any uncommitted \
-        changes as they are. If those changes are in the way, or there's a conflict, stop and tell me instead \
-        of working around it. Don't push.
-        """,
-        symbol: "arrow.down.circle", role: .pull)
+    static let pull = ClaudeAction(name: ChangesAction.pull.name, prompt: ChangesAction.pull.prompt,
+                                   symbol: ChangesAction.pull.symbol, role: .pull)
 
     static let merge = ClaudeAction(
         name: "Merge",

@@ -1,13 +1,13 @@
-import BenchKit
 import Foundation
 
 /// Where a branch stands on its way into the base: one line that says it,
-/// and the steps to done with the one it's on. Summary draws it as a strip
-/// whose steps are also the buttons.
-struct BranchProgress: Equatable {
-    enum Step: CaseIterable { case commit, push, pullRequest, merge }
+/// and the steps to done with the one it's on. The Mac's Summary draws it as
+/// a strip whose steps are also the buttons, and the phone puts the line over
+/// its Changes list.
+public struct BranchProgress: Equatable, Sendable {
+    public enum Step: CaseIterable, Sendable { case commit, push, pullRequest, merge }
 
-    enum State: Equatable {
+    public enum State: Equatable, Sendable {
         case done
         /// The step the branch is waiting on.
         case current
@@ -17,22 +17,22 @@ struct BranchProgress: Equatable {
         case upcoming
     }
 
-    struct Item: Equatable {
-        var step: Step
-        var state: State
+    public struct Item: Equatable, Sendable {
+        public var step: Step
+        public var state: State
     }
 
-    var headline: String
-    var detail: String?
+    public var headline: String
+    public var detail: String?
     /// Empty when there's nothing on the branch to take anywhere.
-    var steps: [Item]
+    public var steps: [Item]
     /// True when pulling is what's next, so Pull is the main button.
-    var isToPull = false
+    public var isToPull = false
     /// "1 to pull", "3 behind main": what else has moved.
-    var notes: [String]
+    public var notes: [String]
 
-    init(snapshot: ChangesSnapshot, pullRequest: PullRequestInfo? = nil, isWaitingToMerge: Bool = false,
-         isWorking: Bool = false, deploy: DeployInfo? = nil) {
+    public init(snapshot: ChangesSnapshot, pullRequest: CompanionPullRequest? = nil, isWaitingToMerge: Bool = false,
+                isWorking: Bool = false, deploy: CompanionDeploy? = nil) {
         let base = snapshot.shortBase
         let onBase = snapshot.branch == nil || base == nil || snapshot.branch == base
         let dirty = Set((snapshot.staged + snapshot.unstaged).map(\.path)).count
@@ -132,12 +132,12 @@ struct BranchProgress: Equatable {
         "\(number) \(word)\(number == 1 ? "" : "s")"
     }
 
-    private static func deployText(_ deploy: DeployInfo) -> String {
-        let places = deploy.environments.joined(separator: ", ")
+    private static func deployText(_ deploy: CompanionDeploy) -> String {
+        let to = deploy.place.map { " to \($0)" } ?? ""
         switch deploy.state {
-        case .deploying: return "Deploying to \(places)"
-        case .succeeded: return "Deployed to \(places)"
-        case .failed: return "Failed to deploy to \(deploy.failing.isEmpty ? places : deploy.failing.joined(separator: ", "))"
+        case .deploying: return "Deploying\(to)"
+        case .succeeded: return "Deployed\(to)"
+        case .failed: return "Failed to deploy\(to)"
         }
     }
 }

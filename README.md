@@ -98,7 +98,8 @@ lives on GitHub, GitLab or somewhere else. Commit greys out when there's
 nothing to commit, Push when everything's pushed, and Open PR turns into a
 link once the branch has a pull request. A **Pull** button joins them whenever
 the remote has commits you don't. The messages are yours to edit, and
-you can add your own, in Settings under Shortcuts.
+you can add your own, in Settings under Shortcuts. The iPhone app has the same
+buttons under its Changes list, with the built-in messages.
 
 ## Automations
 

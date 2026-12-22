@@ -516,7 +516,7 @@ struct CompanionSnapshots {
         }
     }
 
-    private static func pullRequest(_ pr: PullRequestInfo) -> CompanionPullRequest {
+    static func pullRequest(_ pr: PullRequestInfo) -> CompanionPullRequest {
         let state: CompanionPullRequest.State = switch pr.state {
         case .open: .open
         case .draft: .draft
