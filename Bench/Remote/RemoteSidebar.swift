@@ -30,12 +30,13 @@ struct MacSwitcher: View {
             // stays a click away rather than inside the menu.
             if macs.macs.isEmpty {
                 Button { showsAddMac = true } label: {
-                    Image(benchSymbol: "plus")
+                    BenchIcon("plus")
                         .font(.ui(size: 11, weight: .medium))
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
+                .playsIcons()
                 .foregroundStyle(.secondary)
                 .help("Add a Mac running Workbench")
                 .accessibilityLabel("Add a Mac")
@@ -588,12 +589,12 @@ private struct RemoteGroupHeader: View {
             }
             if addsProject {
                 Button(action: add) {
-                    Image(benchSymbol: "plus")
+                    BenchIcon("plus")
                         .font(.ui(size: 11, weight: .semibold))
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderlessIcon)
                 .help(addHelp)
                 .accessibilityLabel("Add Project")
             }

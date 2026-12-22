@@ -1834,12 +1834,13 @@ private struct Composer: View {
             .frame(minHeight: field.isEmpty && attachments.isEmpty && inputHeight > 0 ? inputHeight : nil, alignment: .bottom)
             HStack(spacing: 8) {
                 Button(action: attach) {
-                    Image(benchSymbol: "paperclip")
+                    BenchIcon("paperclip")
                         .font(.ui(size: 13))
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
+                .playsIcons()
                 .foregroundStyle(palette.inkMuted)
                 .disabled(!session.canReply)
                 .help("Attach an image")

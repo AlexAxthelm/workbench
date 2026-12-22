@@ -608,14 +608,14 @@ struct ChangesList<FileMenu: View>: View {
             Button(action: refresh) {
                 HStack(spacing: 4) {
                     if let ago { Text(ago) }
-                    Image(benchSymbol: "arrow.clockwise")
+                    BenchIcon("arrow.clockwise")
                 }
                 .font(.ui(size: Theme.TypeScale.meta))
                 .foregroundStyle(.secondary)
                 .fixedSize()
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.borderlessIcon)
             .help(freshnessHelp(now: now, refreshable: true))
             .accessibilityLabel("Refresh")
         } else if let ago {
@@ -1451,7 +1451,7 @@ private struct RowAction: View {
 
     var body: some View {
         Button(action: action) {
-            Image(benchSymbol: symbol)
+            BenchIcon(symbol)
                 .font(.ui(size: 10))
                 .frame(width: 18, height: 16)
                 .background(RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)
@@ -1459,6 +1459,7 @@ private struct RowAction: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
+        .playsIcons()
         .onHover { isHovering = $0 }
         .help(help)
         .accessibilityLabel(help)

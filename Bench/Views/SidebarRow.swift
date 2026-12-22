@@ -207,7 +207,7 @@ struct NewAgentButton: View {
         let shape = Capsule(style: .continuous)
         Button(action: action) {
             HStack(spacing: 3) {
-                Image(benchSymbol: "plus")
+                BenchIcon("plus")
                     .font(.ui(size: 9.5, weight: .bold))
                 if isRowHovering {
                     Text("Agent")
@@ -224,6 +224,7 @@ struct NewAgentButton: View {
             .contentShape(shape)
         }
         .buttonStyle(.pressableChip)
+        .playsIcons()
         .fixedSize()
         .onHover { isHovering = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isRowHovering)

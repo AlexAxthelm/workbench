@@ -235,6 +235,8 @@ struct IconMotion {
             "chevron.left": .whole(Pose(x: -0.12)),
             "chevron.up": .whole(Pose(y: -0.14)),
             "chevron.down": .whole(Pose(y: 0.14)),
+            "sidebar.left": .whole(Pose(x: -0.07), pressed: Pose(x: 0.03)),
+            "sidebar.right": .whole(Pose(x: 0.07), pressed: Pose(x: -0.03)),
             "arrow.up.circle": .pieces(Layer(part: "ring"), Layer(part: "arrow", hover: Pose(y: -0.06))),
             "arrow.down.circle": .pieces(Layer(part: "ring"), Layer(part: "arrow", hover: Pose(y: 0.06))),
             "arrow.up.arrow.down": .whole(Pose(scaleX: 1, scaleY: 1.14)),

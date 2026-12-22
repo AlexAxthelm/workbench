@@ -263,7 +263,7 @@ private struct SidebarNavRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(benchSymbol: symbol)
+                BenchIcon(symbol)
                     .font(.ui(size: 13, weight: .medium))
                     .frame(width: 20)
                     .foregroundStyle(isSelected ? Theme.accent : .secondary)
@@ -282,6 +282,7 @@ private struct SidebarNavRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
+        .playsIcons()
         .onHover { isHovering = $0 }
     }
 }

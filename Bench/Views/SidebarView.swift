@@ -558,12 +558,12 @@ struct SectionTitle: View {
                 Button {
                     if let add { add() } else { ProjectPicker.present(store: store) }
                 } label: {
-                    Image(benchSymbol: "plus")
+                    BenchIcon("plus")
                         .font(.ui(size: 11, weight: .semibold))
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderlessIcon)
                 .help(addHelp)
                 .accessibilityLabel("Add Project")
             }
@@ -718,12 +718,12 @@ private struct GroupHeader: View {
                 Button {
                     ProjectPicker.present(store: store)
                 } label: {
-                    Image(benchSymbol: "plus")
+                    BenchIcon("plus")
                         .font(.ui(size: 11, weight: .semibold))
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderlessIcon)
                 .help("Add Project (⌘O)")
             }
         }
@@ -795,7 +795,7 @@ private struct NewGroupButton: View {
             GroupNamePrompt.ask(title: "New Group", confirm: "Create") { store.createGroup(named: $0) }
         } label: {
             HStack(spacing: 6) {
-                Image(benchSymbol: "plus")
+                BenchIcon("plus")
                     .font(.ui(size: 9, weight: .semibold))
                     .frame(width: 10)
                 Text("New Group")
@@ -807,6 +807,7 @@ private struct NewGroupButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
+        .playsIcons()
     }
 }
 
