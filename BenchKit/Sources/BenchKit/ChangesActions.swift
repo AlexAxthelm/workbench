@@ -253,7 +253,7 @@ public struct ChangesActionRun: Sendable, Hashable {
             let stopped = stoppedAt ?? now
             stoppedAt = stopped
             // The agent says the link before the Mac finds the pull request.
-            if action == .pullRequest, let url = Self.pullRequestURL(in: session.summary) ?? Self.pullRequestURL(in: session.note) {
+            if action == .pullRequest, let url = Self.pullRequestURL(in: session.closing) ?? Self.pullRequestURL(in: session.summary) ?? Self.pullRequestURL(in: session.note) {
                 phase = .succeeded(.pullRequest(number: Self.number(in: url), title: nil, url: url))
             } else if now.timeIntervalSince(stopped) >= Self.settleTime(for: action) {
                 phase = canTell(changes) ? .failed(Self.stoppedShort(action, name: session.agentName ?? "Claude", summary: session.summary))

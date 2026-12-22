@@ -398,7 +398,7 @@ enum AutomationRunner {
             // Idle with no stop since the run began is a tab still coming up.
             guard let stopped = live.stoppedAt, stopped >= run.started else { return .starting }
             let said = CompanionSnapshots.transcriptPath(tabID: tabID, terminals: terminals)
-                .flatMap(AgentStateWatcher.lastAssistantText) ?? live.summary
+                .flatMap(AgentStateWatcher.lastAssistantMessage).map { MarkdownPlain.line($0, limit: 220) } ?? live.summary
             return .stopped(said: said)
         }
     }

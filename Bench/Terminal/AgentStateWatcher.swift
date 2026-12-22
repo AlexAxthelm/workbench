@@ -39,7 +39,7 @@ nonisolated struct AgentDetails: Equatable, Sendable {
         var plainAction: String?
         var command: String?
     }
-    /// The start of its final message, once it stops.
+    /// The start of its final message in plain words, once it stops.
     var summary: String?
     /// More of that message as it was written, Markdown and line breaks
     /// kept, for places that draw it. nil when `summary` is a recap.
@@ -292,7 +292,7 @@ final class AgentStateWatcher {
                         let key = "\(path)@\(modified?.timeIntervalSince1970 ?? 0)"
                         if summaryCache[key] == nil {
                             let message = Self.lastAssistantMessage(transcript: path) ?? ""
-                            summaryCache[key] = (Self.start(of: message), Self.closing(of: message))
+                            summaryCache[key] = (MarkdownPlain.line(message, limit: 220), Self.closing(of: message))
                         }
                         // A recap of the whole turn when there is one, or
                         // else how Claude's final message starts.
@@ -373,11 +373,8 @@ final class AgentStateWatcher {
 
     /// The first lines of Claude's final message, from the end of its transcript.
     nonisolated static func lastAssistantText(transcript path: String) -> String? {
-        lastAssistantMessage(transcript: path).map(start)
-    }
-
-    nonisolated private static func start(of message: String) -> String {
-        let trimmed = oneLine(message)
+        guard let text = lastAssistantMessage(transcript: path) else { return nil }
+        let trimmed = oneLine(text)
         return trimmed.count > 220 ? String(trimmed.prefix(219)) + "…" : trimmed
     }
 

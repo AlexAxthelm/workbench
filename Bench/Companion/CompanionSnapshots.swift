@@ -151,6 +151,7 @@ struct CompanionSnapshots {
             command: details?.command,
             permissionMode: terminals.permissionMode(tabID: tab.id)?.rawValue,
             isStarting: terminals.isStartingClaude(tabID: tab.id))
+        snapshot.closing = details?.closing
         // Claude's sessions say nothing, as they always have, so phones
         // and Macs that predate other agents read them the same.
         if let agent = session.agent, agent.id != AgentID.standard {

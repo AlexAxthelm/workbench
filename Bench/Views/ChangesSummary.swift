@@ -36,7 +36,7 @@ struct ChangesSummary {
     static func recap(from sessions: [CompanionSession]) -> Recap? {
         sessions.compactMap { session -> Recap? in
             guard let text = session.summary, let at = session.stoppedAt, at >= (session.promptAt ?? .distantPast) else { return nil }
-            return Recap(text: text, at: at)
+            return Recap(text: session.closing ?? text, at: at)
         }
         .max { $0.at < $1.at }
     }

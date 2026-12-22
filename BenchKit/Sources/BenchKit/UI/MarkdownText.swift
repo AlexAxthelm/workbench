@@ -192,7 +192,7 @@ public struct MarkdownText: View {
     }
 
     /// Links get their own color, so you can see what's clickable.
-    static func parseInline(_ line: String) -> AttributedString {
+    nonisolated static func parseInline(_ line: String) -> AttributedString {
         var text = (try? AttributedString(markdown: escapingLoneTildes(line), options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(line)
         for run in text.runs where run.link != nil {
@@ -208,7 +208,7 @@ public struct MarkdownText: View {
     /// `<autolinks>`, web addresses and characters already escaped are left
     /// as they are, since a backslash there would show (and in an address,
     /// end up in the link).
-    static func escapingLoneTildes(_ line: String) -> String {
+    nonisolated static func escapingLoneTildes(_ line: String) -> String {
         guard line.contains("~") else { return line }
         let chars = Array(line)
         var result = ""
@@ -263,7 +263,7 @@ public struct MarkdownText: View {
 
     /// Whether the character at `index` is part of a web address written
     /// out bare (`https://example.com/~me`), which Markdown links as it is.
-    private static func isInWebAddress(_ chars: [Character], at index: Int) -> Bool {
+    nonisolated private static func isInWebAddress(_ chars: [Character], at index: Int) -> Bool {
         var start = index
         while start > 0, !chars[start - 1].isWhitespace { start -= 1 }
         let before = String(chars[start..<index]).lowercased()
@@ -286,7 +286,7 @@ public struct MarkdownText: View {
 
     /// The language on an opening fence: the first word after the backticks
     /// ("swift" from "```swift title=x"), or nil when there isn't one.
-    static func fenceLanguage(_ fence: String) -> String? {
+    nonisolated static func fenceLanguage(_ fence: String) -> String? {
         let info = fence.drop(while: { $0 == "`" }).trimmingCharacters(in: .whitespaces)
         guard let word = info.split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == "," }).first else { return nil }
         // Pandoc writes it as "{.ts}".
@@ -294,7 +294,7 @@ public struct MarkdownText: View {
         return language.isEmpty ? nil : language
     }
 
-    public static func blocks(in text: String) -> [Block] {
+    nonisolated public static func blocks(in text: String) -> [Block] {
         var blocks: [Block] = []
         var paragraph: [String] = []
         var code: [String]?
@@ -453,20 +453,20 @@ public struct MarkdownText: View {
         return found.isEmpty ? nil : found
     }
 
-    private static func checkbox(_ text: String) -> String {
+    nonisolated private static func checkbox(_ text: String) -> String {
         if text.hasPrefix("[ ] ") { return "☐ " + text.dropFirst(4) }
         if text.lowercased().hasPrefix("[x] ") { return "☑ " + text.dropFirst(4) }
         return text
     }
 
-    private static func isRule(_ line: String) -> Bool {
+    nonisolated private static func isRule(_ line: String) -> Bool {
         let bare = line.replacingOccurrences(of: " ", with: "")
         guard bare.count >= 3 else { return false }
         return bare.allSatisfy { $0 == "-" } || bare.allSatisfy { $0 == "*" } || bare.allSatisfy { $0 == "_" }
     }
 
     /// The "|---|:---:|" row under a table's header.
-    private static func isTableSeparator(_ line: String) -> Bool {
+    nonisolated private static func isTableSeparator(_ line: String) -> Bool {
         let inner = line.trimmingCharacters(in: CharacterSet(charactersIn: "|")).replacingOccurrences(of: " ", with: "")
         guard inner.contains("-") else { return false }
         return inner.allSatisfy { "-:|".contains($0) }
@@ -494,7 +494,7 @@ public struct MarkdownText: View {
     /// the cell, even inside code. Every other backslash stays, so code
     /// like `\n` or a path like C:\Users reads as written, and the cell's
     /// own Markdown handles any other escapes.
-    public static func tableCells(_ line: String) -> [String] {
+    nonisolated public static func tableCells(_ line: String) -> [String] {
         var cells: [String] = []
         var current = ""
         var inCode = false
