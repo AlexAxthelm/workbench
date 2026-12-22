@@ -51,4 +51,30 @@ struct ChangeTotalsTests {
         #expect(snapshot.total == nil)
         #expect(snapshot.changesSnapshot(branches: [], chosenBase: nil).totals == ChangeTotals(files: 1, additions: 2, deletions: 0))
     }
+
+    /// Snapshots and what .gitattributes marks are counted apart, in the
+    /// lists and in the total. A file it unmarks counts as written.
+    @Test func generatedFilesAreCountedApart() async throws {
+        let (root, git) = try await repository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write(["api.txt linguist-generated", "yarn.lock -linguist-generated"], to: ".gitattributes", in: root)
+        _ = try await git.run(["add", "."])
+        _ = try await git.run(["commit", "-qm", "First"])
+        _ = try await git.run(["switch", "-qc", "feature"])
+        try write(["a", "b", "c"], to: "app.test.ts.snap", in: root)
+        try write(["a", "b"], to: "api.txt", in: root)
+        _ = try await git.run(["add", "."])
+        _ = try await git.run(["commit", "-qm", "Second"])
+        #expect(await git.snapshot(baseOverride: nil).generatedTotal == ChangeTotals(files: 2, additions: 5, deletions: 0))
+
+        try write(["a", "b", "c", "d"], to: "app.test.ts.snap", in: root)
+        try write(["x"], to: "yarn.lock", in: root)
+        try write(["x"], to: "app é.ts", in: root)
+        let snapshot = await git.snapshot(baseOverride: nil)
+        #expect(snapshot.total == ChangeTotals(files: 4, additions: 8, deletions: 0))
+        #expect(snapshot.generatedTotal == ChangeTotals(files: 2, additions: 6, deletions: 0))
+        #expect(snapshot.unstaged.filter(\.isGenerated).map(\.path) == ["app.test.ts.snap"])
+        #expect(Set(snapshot.againstBase.filter(\.isGenerated).map(\.path)) == ["app.test.ts.snap", "api.txt"])
+        #expect(snapshot.filesInOrder(section: nil).map(\.path) == ["app é.ts", "yarn.lock", "app.test.ts.snap", "api.txt"])
+    }
 }
