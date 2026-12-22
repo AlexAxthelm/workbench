@@ -9,6 +9,17 @@ struct ChangesSummary {
         /// Markdown, when it's the agent's own words.
         var text: String
         var at: Date
+
+        init(text: String, at: Date) {
+            self.text = text
+            self.at = at
+        }
+
+        /// The recap, or the opening of the agent's reply (`closing`) when
+        /// there isn't one. The rest of the reply is in the chat.
+        init(summary: String, closing: String?, at: Date) {
+            self.init(text: closing.map { MarkdownLead.lead(of: $0) } ?? summary, at: at)
+        }
     }
 
     var projectID: UUID
@@ -40,7 +51,7 @@ struct ChangesSummary {
     static func recap(from sessions: [CompanionSession]) -> Recap? {
         sessions.compactMap { session -> Recap? in
             guard let text = session.summary, let at = session.stoppedAt, at >= (session.promptAt ?? .distantPast) else { return nil }
-            return Recap(text: session.closing ?? text, at: at)
+            return Recap(summary: text, closing: session.closing, at: at)
         }
         .max { $0.at < $1.at }
     }
@@ -66,8 +77,8 @@ struct SummaryRecap: View {
             MarkdownDigest(recap.text, codeFont: .system(size: Theme.TypeScale.ui - 1, design: .monospaced))
                 .font(.ui(size: Theme.TypeScale.ui))
                 .lineSpacing(2)
-                // Without recaps this is the agent's reply, which can run long.
-                .lineLimit(8)
+                // For a reply that opens with a very long sentence.
+                .lineLimit(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 12)

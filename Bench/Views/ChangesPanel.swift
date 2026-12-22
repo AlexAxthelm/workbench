@@ -117,7 +117,7 @@ struct ChangesPanel: View {
         guard changesStyle == .summary else { return nil }
         return ChangesSummary(
             projectID: project.id,
-            recap: terminals.lastFinish(for: project).map { .init(text: $0.closing ?? $0.summary, at: $0.at) },
+            recap: terminals.lastFinish(for: project).map { .init(summary: $0.summary, closing: $0.closing, at: $0.at) },
             isWorking: [.working, .remoteWorking].contains(terminals.activity(for: project)),
             workingSince: terminals.activeSince(for: project)?.since,
             // Kept by the repo's own project, which outlives the worktree.
@@ -1624,6 +1624,10 @@ enum ChangesListPreview {
         draw(nested, name: "changes-tree", folder: folder, style: .tree)
         let recap = ChangesSummary.Recap(text: "Added race control rules and tests for them. All 214 tests pass.", at: .now.addingTimeInterval(-240))
         drawSummaries(full, clean: clean, recap: recap, to: folder)
+        // Without recaps, the opening of the agent's own reply.
+        let reply = "[PR #301](https://github.com) is merged into `main`, and the new build is in `/Applications`. I deleted the branch on GitHub and locally.\n\nWorkbench is still running the old copy, so **quit and reopen it** to get the new step buttons."
+        draw(clean, name: "summary-reply", folder: folder,
+             summary: ChangesSummary(projectID: UUID(), recap: .init(summary: "", closing: reply, at: .now.addingTimeInterval(-1020))))
     }
 
     /// Summary at each step, from an agent at work to a merged branch.
