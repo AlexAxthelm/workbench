@@ -107,21 +107,42 @@ struct ChangesView: View {
         progress.isToPull || !progress.steps.isEmpty || !progress.notes.isEmpty
     }
 
+    private func fileRows(_ files: [FileChange]) -> some View {
+        ForEach(files) { file in
+            OpenLink(item: .diff(DiffRoute(projectID: projectID, change: file))) {
+                FileRow(file: file)
+            }
+        }
+        .listRowBackground(PhoneTheme.surface)
+    }
+
     @ViewBuilder
     private func fileSection(_ title: String, files: [FileChange]) -> some View {
         if !files.isEmpty {
+            // Snapshots, lockfiles and the like go last, under their own
+            // counts, as on the Mac.
+            let (written, generated) = files.splitByGenerated
+            let totals = ChangeTotals(generated)
+            let lead = ChangeTotals(files).headline(generated: totals)
             Section {
-                ForEach(files) { file in
-                    OpenLink(item: .diff(DiffRoute(projectID: projectID, change: file))) {
-                        FileRow(file: file)
+                fileRows(written)
+                if !generated.isEmpty {
+                    HStack {
+                        Text(GeneratedFiles.title(for: generated))
+                        Spacer()
+                        LineCounts(additions: totals.additions, deletions: totals.deletions)
                     }
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(PhoneTheme.inkMuted)
+                    .listRowBackground(PhoneTheme.surface)
+                    .accessibilityElement(children: .combine)
+                    fileRows(generated)
                 }
-                .listRowBackground(PhoneTheme.surface)
             } header: {
                 HStack {
                     Text(title)
                     Spacer()
-                    LineCounts(additions: files.reduce(0) { $0 + $1.additions }, deletions: files.reduce(0) { $0 + $1.deletions })
+                    LineCounts(additions: lead.additions, deletions: lead.deletions)
                         .textCase(nil)
                 }
             }
