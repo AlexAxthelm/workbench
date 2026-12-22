@@ -77,6 +77,8 @@ enum SettingsIndex {
         .init(page: .claude, title: "Browser Tabs", keywords: "agent page web click type permission allow always ask localhost site"),
         .init(page: .claude, title: "Keep agents working while Workbench restarts", keywords: "keep working quit update background sessions"),
         .init(page: .claude, title: "Clean up merged agents automatically", keywords: "worktree branch delete merged"),
+        .init(page: .claude, title: "Show code changes as", keywords: "summary detailed diff files lines hide code panel"),
+        .init(page: .claude, title: "Show what the last turn changed", keywords: "files diff review chat"),
         .init(page: .claude, title: "Recaps when an agent finishes", keywords: "summary written background"),
         .init(page: .claude, title: "Move removed worktrees to the Trash", keywords: "delete folder keep", isAdvanced: true),
         .init(page: .claude, title: "Where new worktrees go", keywords: "folder location path", isAdvanced: true),

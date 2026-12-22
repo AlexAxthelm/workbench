@@ -1385,6 +1385,7 @@ private struct ClaudeSettings: View {
     @AppStorage(AppStore.newTabsShowChatKey) private var newTabsShowChat = false
     @AppStorage(Recaps.enabledKey) private var writesRecaps = true
     @AppStorage(LastTurn.shownKey) private var showsLastTurn = true
+    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.detailed
     /// Empty until the first artifact click asks.
     @AppStorage(ArtifactLinks.targetKey) private var artifactTarget = ""
 
@@ -1416,9 +1417,15 @@ private struct ClaudeSettings: View {
         KeepWorkingSettings()
         WorktreeSettings()
         BrowserTabSettings()
-        SettingsGroup(title: "Last Turn") {
+        SettingsGroup(title: "Code Changes") {
+            SettingsRow(title: "Show code changes as",
+                        detail: "Summary leads with what got done. The code is a click away.",
+                        more: "Detailed lists every changed file in the right panel, and opens the newest edit in the chat to show its lines. Summary shows a recap, how much changed, and things to try, and keeps each edit in the chat to one line.") {
+                SettingsSegments(title: "Show code changes as", selection: $changesStyle,
+                                 options: [("Detailed", .detailed), ("Summary", .summary)])
+            }
             SettingsRow("Show what the last turn changed",
-                        detail: "A list of the files a turn changed under it in the chat, and a Last turn filter in Changes.",
+                        detail: "What a turn changed, under it in the chat, and a Last turn filter over the changed files.",
                         isOn: $showsLastTurn)
         }
         SettingsGroup(title: "Written by Your Agent",
