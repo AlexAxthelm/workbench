@@ -417,13 +417,11 @@ struct CompanionSnapshots {
         monitors.monitor(for: project).baseOverride = ref
     }
 
-    /// Re-reads a project's repo and branches now, as the Changes panel's
-    /// refresh button does.
+    /// Fetches, then re-reads a project's repo and branches, as the Changes
+    /// panel's refresh button does.
     func refreshNow(projectID: UUID) {
         guard let project = store.project(projectID) else { return }
-        let monitor = monitors.monitor(for: project)
-        monitor.refresh()
-        monitor.loadBranches()
+        monitors.monitor(for: project).fetch()
     }
 
     /// Reads a project's branches, for picking a base on another device.

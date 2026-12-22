@@ -28,10 +28,9 @@ struct ChangesPanel: View {
                         snapshot: snapshot.changesSnapshot(branches: monitor.branches, chosenBase: project.baseRef),
                         selectedDiffID: store.openDiff(in: project.id)?.id,
                         openDiff: { store.openDiff($0, in: project.id) },
-                        refresh: {
-                            monitor.refresh()
-                            monitor.loadBranches()
-                        },
+                        refresh: { monitor.fetch() },
+                        isFetching: monitor.isFetching,
+                        fetchProblem: monitor.fetchProblem,
                         chooseBase: { ref in
                             store.setBaseRef(ref, for: project.id)
                             monitor.baseOverride = ref
@@ -188,8 +187,11 @@ struct ChangesList<FileMenu: View>: View {
     let snapshot: ChangesSnapshot
     var selectedDiffID: String?
     let openDiff: (FileChange) -> Void
-    /// nil hides the refresh button.
+    /// Fetches from the remote. nil hides the refresh button.
     var refresh: (() -> Void)?
+    var isFetching = false
+    /// Why the last fetch from the button didn't work.
+    var fetchProblem: String?
     /// nil shows the base without a menu to change it.
     var chooseBase: ((String?) -> Void)?
     /// The Claude action buttons under the branch: Commit, Push, Open PR,
@@ -599,16 +601,25 @@ struct ChangesList<FileMenu: View>: View {
         .help("#\(pr.number) \(pr.title). Click the number to open it on GitHub.")
     }
 
-    /// "20h ago ↻": when the remote was last fetched, and a button to
-    /// refresh, or just the time on a Mac you're only watching.
+    /// "20h ago ↻": when the remote was last fetched, and a button to fetch
+    /// again, or just the time on a Mac you're only watching. While it
+    /// fetches a spinner takes the arrow's place.
     @ViewBuilder
     private func freshness(now: Date) -> some View {
         let ago = shortFreshness(now: now)
         if let refresh {
             Button(action: refresh) {
                 HStack(spacing: 4) {
-                    if let ago { Text(ago) }
+                    if isFetching {
+                        Text("Fetching…")
+                    } else if fetchProblem != nil {
+                        Text("Couldn't fetch").foregroundStyle(Theme.Status.failed)
+                    } else if let ago {
+                        Text(ago)
+                    }
                     BenchIcon("arrow.clockwise")
+                        .opacity(isFetching ? 0 : 1)
+                        .overlay { if isFetching { ProgressView().controlSize(.mini) } }
                 }
                 .font(.ui(size: Theme.TypeScale.meta))
                 .foregroundStyle(.secondary)
@@ -616,8 +627,10 @@ struct ChangesList<FileMenu: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.borderlessIcon)
+            .allowsHitTesting(!isFetching)
             .help(freshnessHelp(now: now, refreshable: true))
-            .accessibilityLabel("Refresh")
+            .accessibilityLabel(isFetching ? "Fetching" : "Fetch")
+            .accessibilityValue(isFetching ? "" : fetchProblem != nil ? "Couldn't fetch" : ago ?? "")
         } else if let ago {
             Text(ago)
                 .font(.ui(size: Theme.TypeScale.meta))
@@ -705,9 +718,10 @@ struct ChangesList<FileMenu: View>: View {
         return nil
     }
 
-    /// "Fetched 4m ago. Forked from main 2d ago. Click to refresh."
+    /// "Fetched 4m ago. Forked from main 2d ago. Click to fetch again."
     private func freshnessHelp(now: Date, refreshable: Bool) -> String {
         var parts: [String] = []
+        if refreshable, let fetchProblem { parts.append("Couldn't fetch: \(fetchProblem)\n") }
         if let fetched = snapshot.lastFetch {
             parts.append("Fetched \(CommitRow.relative(fetched, now: now)).")
         } else if snapshot.upstream != nil {
@@ -716,7 +730,7 @@ struct ChangesList<FileMenu: View>: View {
         if let base = snapshot.baseRef, let forked = snapshot.forkedAt, snapshot.branch != base {
             parts.append("Forked from \(shortBase ?? base) \(CommitRow.relative(forked, now: now)).")
         }
-        if refreshable { parts.append("Click to refresh.") }
+        if refreshable { parts.append("Click to fetch again.") }
         return parts.joined(separator: " ")
     }
 
