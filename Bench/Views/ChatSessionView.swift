@@ -340,6 +340,7 @@ private struct ChatBody: View {
     /// Set where a turn's changes can be shown, as for this Mac's own tabs.
     @Environment(\.turnReview) private var turnReview
     @AppStorage(LastTurn.shownKey) private var showsLastTurn = true
+    @AppStorage(CodeChangesStyle.key) private var changesStyle = CodeChangesStyle.detailed
     let source: any ChatSource
     /// The messages as turns, grouped once per change.
     let turns: Conversation
@@ -521,6 +522,7 @@ private struct ChatBody: View {
                     }
                     .animatesArrivals(turns.map(\.id), animation: ChatMotion.arrival(for: turns.last))
                     .environment(\.agentStatuses, session?.agentsByCall ?? [:])
+                    .environment(\.collapsesDiffs, changesStyle == .summary)
                         // Under the turns, with its own space above it
                         // (see LiveRow). Queued messages only show while
                         // Claude is busy, and this only once it's done,
@@ -553,7 +555,7 @@ private struct ChatBody: View {
             TranscriptTurnView(turn: turn, isLive: isLive)
                 .equatable()
             if let changes {
-                TurnChangesCard(changes: changes)
+                TurnChangesCard(changes: changes, listsFiles: changesStyle != .summary)
                     .transition(.opacity)
             }
         }
