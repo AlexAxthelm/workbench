@@ -308,7 +308,8 @@ private final class AlertPanel: NSPanel {
             let composing = (firstResponder as? NSTextView)?.hasMarkedText() ?? false
             let period = event.charactersIgnoringModifiers == "." && event.modifierFlags.contains(.command)
             switch event.keyCode {
-            case 36, 76 where !composing:
+            // `where` covers only the pattern it follows, so each key has its own.
+            case 36 where !composing, 76 where !composing:
                 pressDefault?()
                 return
             case 53 where !composing:
