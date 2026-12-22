@@ -664,12 +664,12 @@ private struct InlineMarkdown: View {
 
     var body: some View {
         if inheritsColor {
-            Text(marked(uncolored))
+            LinkSite.text(marked(uncolored))
         } else if styled.links.isEmpty && styled.code.isEmpty {
-            Text(marked(styled.text))
+            LinkSite.text(marked(styled.text))
         } else {
             let styled = styled
-            Text(marked(styled.text)).modifier(InlineTargets(links: styled.links, code: styled.code))
+            LinkSite.text(marked(styled.text)).modifier(InlineTargets(links: styled.drawnLinks, code: styled.drawnCode))
         }
     }
 
@@ -709,9 +709,27 @@ struct InlineStyle {
     var text: AttributedString
     var links: [Range<Int>] = []
     var code: [CodeSpan] = []
+    /// Where the links with a site's logo start.
+    private var icons: [Int] = []
+
+    /// The links and code where they're drawn: past the logos before them,
+    /// and with a link's own logo as part of it.
+    var drawnLinks: [Range<Int>] {
+        links.map { link in
+            let own = icons.contains(link.lowerBound) ? LinkSite.iconLength : 0
+            return (drawn(link.lowerBound) - own)..<drawn(link.upperBound - 1) + 1
+        }
+    }
+    var drawnCode: [CodeSpan] {
+        code.map { CodeSpan(range: drawn($0.range.lowerBound)..<drawn($0.range.upperBound - 1) + 1, text: $0.text) }
+    }
+    private func drawn(_ offset: Int) -> Int {
+        offset + icons.count { $0 <= offset } * LinkSite.iconLength
+    }
 
     init(_ parsed: AttributedString, codeFont: Font?, codeColor: Color) {
         text = parsed
+        icons = LinkSite.icons(in: parsed).map { parsed.utf16.distance(from: parsed.startIndex, to: $0.at) }
         for run in parsed.runs {
             let start = parsed.utf16.distance(from: parsed.startIndex, to: run.range.lowerBound)
             let range = start..<(start + parsed.utf16.distance(from: run.range.lowerBound, to: run.range.upperBound))
