@@ -16,10 +16,13 @@ PACKAGE = "@iconify-json/mingcute@1.2.10"
 # as SF Symbols do; the sides are trimmed to each icon's own width.
 VERTICAL_INSET = 3
 
-# Icons whose pieces move on their own (see IconMotion.swift). Each piece is a
-# symbol named "mingcute.<icon>.<piece>", drawn on the whole icon's bounds so
-# the pieces line up exactly when stacked. A piece is a list of the icon's
-# islands, or path data of its own where the artwork joins what should move.
+# Icons whose pieces move on their own (see IconMotion.swift). Each also gets a
+# symbol named "mingcute.<icon>.pieces", the same drawing with every piece on a
+# layer of its own. One symbol rather than one per piece, because the system
+# rounds each symbol's bounds separately and pieces would sit half a point
+# apart. The order here is the layer order IconMotion.swift counts in, and
+# three is the most a symbol can color one by one. A piece is a list of the
+# icon's islands, or path data where the artwork joins what should move.
 PARTS = {
     "add-square-line": {"plus": [0], "frame": [1]},
     "arrow-down-circle-line": {"arrow": [0], "ring": [1]},
@@ -40,10 +43,10 @@ PARTS = {
         "can": "M13.034 10.741c.226-.842 1.396-.996 1.832-.241c.101.175.121.302.134.5v5c-.03.451-.288.844-.741.966"
                "c-.656.176-1.217-.327-1.259-.966v-5ZM9.034 10.741c.226-.842 1.396-.996 1.832-.241c.101.175.121.302.134.5v5"
                "c-.03.451-.288.844-.741.966c-.656.176-1.217-.327-1.259-.966v-5Z"
-               "M19.936 6.9L19.936 7l-.816 12.238c-.079.749-.384 1.435-.94 1.955s-1.259.778-2.013.807H7.833"
-               "c-1.058-.041-2.027-.57-2.563-1.499a3.1 3.1 0 0 1-.39-1.263L4.064 7V6.9H6.069V7l.802 12.028"
+               "M19.936 6.96L19.936 7l-.816 12.238c-.079.749-.384 1.435-.94 1.955s-1.259.778-2.013.807H7.833"
+               "c-1.058-.041-2.027-.57-2.563-1.499a3.1 3.1 0 0 1-.39-1.263L4.064 7V6.96H6.069V7l.802 12.028"
                "c.013.13.025.218.072.337c.161.41.543.619.967.635h8.18c.322-.012.615-.121.82-.38c.139-.175.196-.373.219-.592"
-               "L17.931 7V6.9Z",
+               "L17.931 7V6.96Z",
     },
     "edit-line": {"page": [0], "pencil": [1]},
     "external-link-line": {"box": [0], "arrow": [1]},
@@ -51,7 +54,6 @@ PARTS = {
     "file-search-line": {"lens": [0], "page": [1]},
     "git-compare-line": {"left": [0], "right": [1]},
     "git-pull-request-line": {"left": [0], "right": [1]},
-    "grid-line": {"bottom-left": [0], "bottom-right": [1], "top-left": [2], "top-right": [3]},
     "group-line": {"front": [0, 3], "back": [1, 2]},
     "history-line": {"ring": [0], "hands": [1]},
     "link-line": {"lower": [0], "upper": [1]},
@@ -119,6 +121,35 @@ def write_symbol(name, svg, insets):
                    "symbols": [{"filename": f"{asset}.svg", "idiom": "universal"}]}, f, indent=2)
 
 
+LAYERS = ["primary", "secondary", "tertiary"]
+
+
+def write_layers(name, insets):
+    """The icon's symbol again, with its pieces on separate layers."""
+    drawing = r'(<g id="{}"[^>]*>)(.*?)(</g>)'
+    asset = f"mingcute.{name}"
+    write_symbol(f"{name}.pieces", os.path.join(work, f"{name}.svg"), insets)
+    target = os.path.join(catalog, f"{asset}.pieces.symbolset", f"{asset}.pieces.svg")
+    with open(target) as f:
+        symbol = f.read()
+    layers = []
+    for part, path in pieces(name):
+        out = os.path.join(work, f"{name}.{part}.symbol.svg")
+        subprocess.run(["swiftdraw", write_svg(f"{name}.{part}", f'<path fill="#000" d="{path}"/>'), "--format", "sfsymbol",
+                        "--insets", insets, "--quiet", "--output", out], check=True)
+        with open(out) as f:
+            layers.append(f.read())
+    for weight in ("Ultralight-S", "Regular-S", "Black-S"):
+        pattern = re.compile(drawing.format(weight), re.S)
+        paths = "".join(
+            f'\n            <path class="monochrome-{i} multicolor-{i}:tintColor hierarchical-{i}:{LAYERS[i]}" d="{d}" />'
+            for i, layer in enumerate(layers)
+            for d in re.findall(r' d="([^"]+)"', pattern.search(layer).group(2)))
+        symbol = pattern.sub(lambda m: m.group(1) + paths + "\n        " + m.group(3), symbol)
+    with open(target, "w") as f:
+        f.write(symbol)
+
+
 def pieces(name):
     """Each moving piece of an icon, as (its name, its path data)."""
     parts = PARTS.get(name, {})
@@ -130,7 +161,6 @@ def pieces(name):
         yield part, content if isinstance(content, str) else "".join(whole[i] for i in content)
 
 
-count = 0
 for name in names:
     svg = write_svg(name, icons[name]["body"].replace("currentColor", "#000"))
 
@@ -144,9 +174,8 @@ for name in names:
     insets = f"{VERTICAL_INSET},{left},{VERTICAL_INSET},{right}"
 
     write_symbol(name, svg, insets)
-    for part, path in pieces(name):
-        write_symbol(f"{name}.{part}", write_svg(f"{name}.{part}", f'<path fill="#000" d="{path}"/>'), insets)
-        count += 1
+    if name in PARTS:
+        write_layers(name, insets)
 
 shutil.rmtree(work)
-print(f"wrote {len(names)} symbols and {count} moving pieces to {os.path.relpath(catalog, root)}")
+print(f"wrote {len(names)} symbols, {len(PARTS)} of them again in pieces, to {os.path.relpath(catalog, root)}")
