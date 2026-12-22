@@ -241,8 +241,6 @@ struct ChangesList<FileMenu: View>: View {
     @State private var showsLastTurn = false
     /// Why the last action didn't reach Claude, shown under the buttons.
     @State private var actionProblem: String?
-    /// Whether the commits are open in the summary, where they start closed.
-    @State private var showsCommits = false
     /// Whether the summary has been clicked through to the files.
     @State private var showsFiles = false
 
@@ -1091,7 +1089,7 @@ struct ChangesList<FileMenu: View>: View {
     @ViewBuilder
     private var commitsSection: some View {
         if !snapshot.commits.isEmpty {
-            let isOpen = summary == nil ? !collapsed.contains("commits") : showsCommits
+            let isOpen = !collapsed.contains("commits")
             Section {
                 Fold(isOpen: isOpen) {
                     // Re-render every 30s so "4m ago" stays current.
@@ -1113,7 +1111,7 @@ struct ChangesList<FileMenu: View>: View {
             } header: {
                 DisclosureHeader(title: "Commits", count: snapshot.commits.count, insets: Self.headerInsets,
                                  isCollapsed: !isOpen) {
-                    if summary != nil { showsCommits.toggle() } else if collapsed.contains("commits") { collapsed.remove("commits") } else { collapsed.insert("commits") }
+                    if collapsed.contains("commits") { collapsed.remove("commits") } else { collapsed.insert("commits") }
                 }
                 .background(Self.headerBackground)
             }
