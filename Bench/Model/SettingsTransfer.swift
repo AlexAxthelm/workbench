@@ -56,7 +56,7 @@ nonisolated enum SettingsTransfer {
         /// tied to this Mac (like the iPhone's pairing) stay behind.
         var preferenceKeys: [String] {
             switch self {
-            case .projects: ["sidebarGrouping", "sidebarLayout", "inactiveCollapsed", "ungroupedCollapsed"]
+            case .projects: ["sidebarGrouping", "sidebarLayout", "inactiveCollapsed", "ungroupedCollapsed", AppStore.foldedProjectsKey]
                 + SidebarItem.allCases.map { $0.shownKey }
             case .shortcuts: ["showsDevButton"]
             case .appearance: ["appearanceMode", "appIcon", "focusRingColor", "motionLevel", "playsSounds", "sound.finished",

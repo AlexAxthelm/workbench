@@ -1023,10 +1023,28 @@ final class AppStore {
         /// The merged worktrees the line stands for. Empty when there's no line.
         var merged: [Project]
         var isFolded: Bool
+        /// The ones hidden because the project itself is folded.
+        var hidden: [Project] = []
+    }
+
+    /// Projects whose worktrees are folded away in the sidebar, by the
+    /// project's id: this Mac's, and other Macs' as they're listed here.
+    private(set) var foldedProjects: Set<UUID> = Set(
+        (UserDefaults.standard.stringArray(forKey: AppStore.foldedProjectsKey) ?? []).compactMap(UUID.init(uuidString:)))
+    nonisolated static let foldedProjectsKey = "foldedProjects"
+
+    func setFolded(_ projectID: UUID, _ isFolded: Bool) {
+        guard foldedProjects.contains(projectID) != isFolded else { return }
+        if isFolded { foldedProjects.insert(projectID) } else { foldedProjects.remove(projectID) }
+        UserDefaults.standard.set(foldedProjects.map(\.uuidString).sorted(), forKey: Self.foldedProjectsKey)
     }
 
     func sidebarWorktrees(of projectID: UUID) -> SidebarWorktrees {
         let all = worktrees(of: projectID)
+        if foldedProjects.contains(projectID) {
+            return SidebarWorktrees(listed: all.filter { isOnScreen($0.id) }, merged: [], isFolded: false,
+                                    hidden: all.filter { !isOnScreen($0.id) })
+        }
         let merged = all.filter { isMergedAndIdle($0.id) && !isOnScreen($0.id) }
         guard merged.count >= 2 else { return SidebarWorktrees(listed: all, merged: [], isFolded: false) }
         let others = all.filter { worktree in !merged.contains { $0.id == worktree.id } }
@@ -1141,6 +1159,7 @@ final class AppStore {
         pins.removeAll { $0.host == nil && $0.projectID == id }
         removeFromGroups(ActiveEntry(projectID: id).id)
         if parentID == nil { setNotifiesPhone(id, false) }
+        setFolded(id, false)
         lastUsed[id] = nil
         dismissed[id] = nil
         activeSince[id] = nil
