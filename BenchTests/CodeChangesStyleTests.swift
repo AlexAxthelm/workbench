@@ -48,11 +48,11 @@ struct CodeChangesStyleTests {
         #expect(!CodeChangesStyle.shouldAsk(in: defaults))
     }
 
-    @Test func escapeKeepsWhatYouHaveAndIsntAskedAgain() {
+    @Test func keepingDetailedIsntAskedAgain() {
         let defaults = defaults()
         defaults.set(true, forKey: SetupCheck.seenKey)
         CodeChangesStyle.settle(in: defaults)
-        CodeChangesStyle.answer(nil, in: defaults)
+        CodeChangesStyle.answer(.detailed, in: defaults)
         CodeChangesStyle.settle(in: defaults)
         #expect(style(in: defaults) == "detailed")
         #expect(!CodeChangesStyle.shouldAsk(in: defaults))

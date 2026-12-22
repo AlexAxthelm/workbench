@@ -387,6 +387,18 @@ final class AppStore {
     /// Help > Welcome to Bench.
     var showsWelcome = !UserDefaults.standard.bool(forKey: SetupCheck.seenKey)
         || ProcessInfo.processInfo.environment["BENCH_WELCOME_STEP"] != nil
+    /// True while the sheet asking for Summary or Detailed is due (see
+    /// `CodeChangesStyle.settle`).
+    private(set) var asksCodeChangesStyle = CodeChangesStyle.shouldAsk()
+
+    /// Closes that sheet with the answer.
+    func answerCodeChangesStyle(_ style: CodeChangesStyle) {
+        guard asksCodeChangesStyle else { return }
+        asksCodeChangesStyle = false
+        CodeChangesStyle.answer(style)
+        Analytics.capture(.codeChangesStyleChosen, ["style": style.rawValue])
+    }
+
     /// The project whose New Agent sheet is open.
     var newAgentParentID: UUID?
     /// The project window the New Agent sheet opens over, or nil for the

@@ -171,6 +171,7 @@ struct BenchApp: App {
             "agents": store.projects.filter { $0.isWorktree && !$0.isExternalWorktree }.count,
             "welcome_seen": !store.showsWelcome,
             "chat_view_default": AppStore.newClaudeTabsShowChat,
+            "code_changes_style": UserDefaults.standard.string(forKey: CodeChangesStyle.key) ?? "none",
         ])
         SidebarLayout.registerDefault(hasProjects: !store.projects.isEmpty)
         store.startClock()

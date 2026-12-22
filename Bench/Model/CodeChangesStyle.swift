@@ -39,10 +39,9 @@ enum CodeChangesStyle: String {
         return defaults.bool(forKey: askKey)
     }
 
-    /// Takes the answer. nil, from pressing Escape, changes nothing but
-    /// still counts, so it's only asked once.
-    static func answer(_ style: CodeChangesStyle?, in defaults: UserDefaults = .standard) {
-        if let style { defaults.set(style.rawValue, forKey: key) }
+    /// Takes the answer, so it isn't asked again.
+    static func answer(_ style: CodeChangesStyle, in defaults: UserDefaults = .standard) {
+        defaults.set(style.rawValue, forKey: key)
         defaults.removeObject(forKey: askKey)
     }
 }
