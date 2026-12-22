@@ -459,15 +459,34 @@ final class TerminalSession: TerminalSurfaceDelegate {
     }
 
     /// A kept tab's relay ends with an error when its keeper goes away.
-    /// Start the tab again rather than leave it at "Process exited".
-    func terminalChildExited(_ view: TerminalSurfaceView) -> Bool {
-        guard isKept, let manager, SessionKeeper.currentInstance() != keeperInstance else { return false }
+    /// Start the tab again rather than leave it at "Process exited". The
+    /// same goes for an agent something else killed, like a `pkill` in
+    /// another tab that matched too much.
+    func terminalChildExited(_ view: TerminalSurfaceView, after seconds: TimeInterval) -> Bool {
+        guard let manager else { return false }
+        let lostKeeper = isKept && SessionKeeper.currentInstance() != keeperInstance
+        // Antigravity has no hook for quitting, so its record stays behind
+        // either way and says nothing.
+        let signedOff = agent?.id == .antigravity || !AgentSessions.isRunning(tabID: tabID)
+        guard lostKeeper || isAgent && Self.wasKilled(agentSignedOff: signedOff, after: seconds) else { return false }
         // Not from inside Ghostty's callback: this replaces the terminal.
-        DispatchQueue.main.async { [weak self] in
+        // After a kill, first give the keeper a moment to notice whether
+        // the session behind the relay ended too.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (lostKeeper ? 0 : 1)) { [weak self] in
             guard let self else { return }
-            _ = manager.restartIfKeeperLost(self)
+            _ = manager.restart(self)
         }
         return true
+    }
+
+    /// Whether an agent's terminal was ended by something outside it and
+    /// should start again. An agent that quits removes its session record
+    /// first, so one still there means it never got to. (Ghostty can't say:
+    /// on a Mac it reports exit code 0 for a killed program too.) One that
+    /// ended moments after it started might only do it again, so that one
+    /// is left to be seen.
+    nonisolated static func wasKilled(agentSignedOff: Bool, after seconds: TimeInterval) -> Bool {
+        !agentSignedOff && seconds >= 10
     }
 
     func terminalDidClose(_ view: TerminalSurfaceView) {
@@ -1423,6 +1442,9 @@ final class TerminalManager {
     /// is a click away.
     func companionReplyProblem(tabID: UUID, here: Bool = false) -> String? {
         guard let session = sessions[tabID], session.isAgent else { return "That isn't a \(words(tabID).name) tab." }
+        // The next key closes a terminal whose program has ended, and an
+        // agent that was killed never got to say it stopped.
+        if session.view.processExited { return "\(words(tabID).name) stopped in this tab. Close the tab, then open the chat again to pick it up." }
         guard session.remoteHost == nil else { return "This tab is logged in to \(session.remoteHost!). Messages can only be sent to \(words(tabID).name) on this Mac." }
         if let prompt = startupPrompt(tabID: tabID) {
             return "\(words(tabID).product) \(prompt.blocker). Answer that first."
@@ -1524,10 +1546,18 @@ final class TerminalManager {
     /// shell exit. Claude resumes its conversation. False if the keeper
     /// is still the same one, so the session really ended.
     func restartIfKeeperLost(_ session: TerminalSession) -> Bool {
-        guard SessionKeeper.currentInstance() != session.keeperInstance,
+        guard SessionKeeper.currentInstance() != session.keeperInstance else { return false }
+        return restart(session)
+    }
+
+    /// Starts a tab again in place, with its agent resuming the
+    /// conversation, or joining it if only its relay ended. False if the
+    /// tab is closed, or was started again already.
+    func restart(_ session: TerminalSession) -> Bool {
+        guard sessions[session.tabID] === session,
               let project = store?.project(session.projectID),
               let tab = project.tabs.first(where: { $0.id == session.tabID }) else { return false }
-        RestartRecovery.shared.noteStopped(tab.id)
+        if !session.isKept || !SessionKeeper.rejoin(tab.id) { RestartRecovery.shared.noteStopped(tab.id) }
         sessions[tab.id] = nil
         session.view.removeFromSuperview()
         session.view.close()
