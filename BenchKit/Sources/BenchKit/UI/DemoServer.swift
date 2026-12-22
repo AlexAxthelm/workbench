@@ -28,10 +28,17 @@ public final class DemoServer {
     private let agentSession = UUID(uuidString: "D3E00000-0000-4000-8000-000000000012")!
     private let websiteSession = UUID(uuidString: "D3E00000-0000-4000-8000-000000000013")!
     private let notesSession = UUID(uuidString: "D3E00000-0000-4000-8000-000000000014")!
+    private let startingSession = UUID(uuidString: "D3E00000-0000-4000-8000-000000000015")!
     private let blog = UUID(uuidString: "D3E00000-0000-4000-8000-000000000005")!
 
     public func start() {
         build()
+        if startingSeconds != nil, let index = projects.firstIndex(where: { $0.id == blog }) {
+            projects[index].sessions = [CompanionSession(
+                id: startingSession, title: "Claude Code", activity: .idle,
+                replyProblem: "Claude is starting, or waiting on a question in its terminal (like whether to trust a new folder). Open the tab on that Mac to answer it.",
+                isStarting: true)]
+        }
         output(.welcome(macName: "Demo Mac", protocolVersion: companionProtocolVersion,
                         features: [CompanionFeature.results, CompanionFeature.interrupt, CompanionFeature.placement,
                                    CompanionFeature.planUsage, CompanionFeature.artifacts, CompanionFeature.artifactPages, CompanionFeature.day,
@@ -78,6 +85,7 @@ public final class DemoServer {
         case .watchTranscript(let id):
             watching.insert(id)
             output(.transcript(sessionID: id, messages: transcripts[id] ?? [], replaces: true))
+            if id == startingSession, let seconds = startingSeconds { finishStarting(after: seconds) }
         case .unwatchTranscript(let id):
             watching.remove(id)
         case .reply(let id, let text), .replyWithAttachments(let id, let text, _):
@@ -349,6 +357,28 @@ public final class DemoServer {
         }
         if step % 2 == 0 {
             append(recipesSession, .tool, actions[step % actions.count], toolName: "Edit")
+        }
+    }
+
+    /// BENCH_DEMO_STARTING=5 gives Blog a tab whose agent takes that many
+    /// seconds to start once it's opened, for looking at the message box
+    /// while it does.
+    private var startingSeconds: Double? {
+        ProcessInfo.processInfo.environment["BENCH_DEMO_STARTING"].flatMap(Double.init)
+    }
+
+    private func finishStarting(after seconds: Double) {
+        later(seconds) { [weak self] in
+            guard let self else { return }
+            update(startingSession) {
+                $0.isStarting = false
+                $0.canReply = true
+                $0.replyProblem = nil
+                $0.model = "Opus 5.5"
+                $0.contextTokens = 21_000
+                $0.contextWindow = 200_000
+                $0.permissionMode = PermissionMode.acceptEdits.rawValue
+            }
         }
     }
 
