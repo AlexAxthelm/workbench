@@ -55,3 +55,9 @@ private func change(_ path: String, _ additions: Int = 1, _ deletions: Int = 0, 
     let json = #"{"path":"a.snap","kind":"M","additions":1,"deletions":0,"isBinary":false,"section":"unstaged"}"#
     #expect(try JSONDecoder().decode(FileChange.self, from: Data(json.utf8)).isGenerated)
 }
+
+@Test func aListOfFilesLeadsWithWhatPeopleWrote() {
+    #expect([change("a.ts", 11, 1), change("a.snap", 4020, 12)].headline == ChangeTotals(files: 1, additions: 11, deletions: 1))
+    #expect([change("a.snap", 4020, 12)].headline == ChangeTotals(files: 1, additions: 4020, deletions: 12))
+    #expect([FileChange]().headline == ChangeTotals(files: 0, additions: 0, deletions: 0))
+}

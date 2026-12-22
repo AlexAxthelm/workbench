@@ -60,4 +60,10 @@ extension Array where Element == FileChange {
     public var splitByGenerated: (written: [FileChange], generated: [FileChange]) {
         (filter { !$0.isGenerated }, filter(\.isGenerated))
     }
+
+    /// The line counts to show for these files: what people wrote, or
+    /// everything when tools wrote every line.
+    public var headline: ChangeTotals {
+        ChangeTotals(self).headline(generated: ChangeTotals(filter(\.isGenerated)))
+    }
 }

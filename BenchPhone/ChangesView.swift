@@ -123,7 +123,7 @@ struct ChangesView: View {
             // counts, as on the Mac.
             let (written, generated) = files.splitByGenerated
             let totals = ChangeTotals(generated)
-            let lead = ChangeTotals(files).headline(generated: totals)
+            let lead = files.headline
             Section {
                 fileRows(written)
                 if !generated.isEmpty {

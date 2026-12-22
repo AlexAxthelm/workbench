@@ -58,8 +58,8 @@ struct CompanionSnapshots {
                 hasHiddenWorktrees: project.isWorktree ? nil : project.hiddenWorktrees?.isEmpty == false,
                 notifiesPhone: store.notifiesPhone(project.id),
                 claudeAccountID: store.claudeAccountID(for: project.id),
-                uncommittedAdditions: uncommitted?.reduce(0) { $0 + $1.additions },
-                uncommittedDeletions: uncommitted?.reduce(0) { $0 + $1.deletions },
+                uncommittedAdditions: uncommitted?.headline.additions,
+                uncommittedDeletions: uncommitted?.headline.deletions,
                 ticket: project.linear.map { CompanionTicket(identifier: $0.identifier, url: $0.url) },
                 servers: ports.servers(for: project).map { CompanionDevServer(port: $0.port.port, tabTitle: $0.tabTitle) },
                 artifactTabs: artifacts.open(in: project))

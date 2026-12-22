@@ -1508,8 +1508,9 @@ struct FinishedDetail: View {
     /// "5 files +212 −38", uncommitted.
     private var changeCounts: some View {
         let files = Set(changes.map(\.path)).count
-        let added = changes.reduce(0) { $0 + $1.additions }
-        let removed = changes.reduce(0) { $0 + $1.deletions }
+        // As in Summary, snapshots and the like count as files but not lines.
+        let lead = changes.headline
+        let added = lead.additions, removed = lead.deletions
         return HStack(spacing: 4) {
             Text(files == 1 ? "1 file" : "\(files) files")
                 .foregroundStyle(.secondary)
@@ -1520,7 +1521,8 @@ struct FinishedDetail: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 1.5)
         .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
-        .help("Uncommitted changes")
+        .help(lead == ChangeTotals(changes) ? "Uncommitted changes"
+              : "Uncommitted changes, not counting lines in \(GeneratedFiles.title(for: changes.filter(\.isGenerated)).lowercased())")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(files == 1 ? "1 file" : "\(files) files"), \(added) added, \(removed) removed, uncommitted")
         .onAppear {

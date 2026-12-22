@@ -1519,7 +1519,7 @@ private struct TotalsLabel: View {
     let files: [FileChange]
 
     var body: some View {
-        let lead = ChangeTotals(files).headline(generated: ChangeTotals(files.filter(\.isGenerated)))
+        let lead = files.headline
         LineCounts(additions: lead.additions, deletions: lead.deletions)
     }
 }
