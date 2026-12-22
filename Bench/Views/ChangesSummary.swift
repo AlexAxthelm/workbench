@@ -2,8 +2,8 @@ import BenchKit
 import SwiftUI
 
 /// What the right panel leads with when code changes show as a summary:
-/// the latest recap and what there is to try. The totals, branch and
-/// commits come from the panel's own snapshot.
+/// the latest recap and what there is to try. The numbers, the steps and
+/// the commits come from the panel's own snapshot.
 struct ChangesSummary {
     struct Recap: Equatable {
         /// Markdown, when it's the agent's own words.
@@ -16,6 +16,10 @@ struct ChangesSummary {
     /// working on the next one.
     var recap: Recap?
     var isWorking = false
+    /// When the agent started on it.
+    var workingSince: Date?
+    /// Where a merged pull request's deploy stands.
+    var deploy: DeployInfo?
     /// Servers running in the project's tabs, and pages made today.
     var servers: [LocalServer] = []
     var pages: [ArtifactLink] = []
@@ -39,26 +43,6 @@ struct ChangesSummary {
             return Recap(text: session.closing ?? text, at: at)
         }
         .max { $0.at < $1.at }
-    }
-}
-
-/// How many files changed and by how many lines. A file with both staged
-/// and unstaged edits is one file.
-struct ChangeTotals: Equatable {
-    var files: Int
-    var additions: Int
-    var deletions: Int
-
-    init(files: Int, additions: Int, deletions: Int) {
-        self.files = files
-        self.additions = additions
-        self.deletions = deletions
-    }
-
-    init(_ changes: [FileChange]) {
-        files = Set(changes.map(\.path)).count
-        additions = changes.reduce(0) { $0 + $1.additions }
-        deletions = changes.reduce(0) { $0 + $1.deletions }
     }
 }
 
@@ -87,45 +71,344 @@ struct SummaryRecap: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 12)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.vertical, 10)
     }
 }
 
-/// "5 files changed +147 −2 ›": how much changed, which opens the files.
-struct SummaryTotalsRow: View {
-    let title: String
-    let totals: ChangeTotals
+/// While the project's agent works there's no recap yet, so this says it's
+/// at it, and for how long.
+struct SummaryWorkingRow: View {
+    let since: Date?
+
+    var body: some View {
+        HStack(spacing: 7) {
+            ActivityMark(activity: .working, size: 11)
+            Text("Working")
+                .font(.ui(size: Theme.TypeScale.ui, weight: .semibold))
+            Spacer(minLength: 4)
+            if let since {
+                ActiveTimer(since: since, activity: .working)
+                    .font(.ui(size: Theme.TypeScale.meta))
+            }
+        }
+        .environment(\.companionPalette, TerminalTheme.shared.sidebarPalette)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+    }
+}
+
+/// How much the branch changed, in numbers you can read without leaning
+/// in, over a bar of what was added and removed. The striped part isn't
+/// committed. Clicking anywhere opens the files.
+struct SummaryNumbers: View {
+    let total: ChangeTotals
+    let uncommitted: ChangeTotals
+    let committed: ChangeTotals
     let open: () -> Void
     @State private var isHovering = false
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 6) {
-                Text(title)
-                    .font(.ui(size: Theme.TypeScale.bodySmall, weight: .semibold))
-                    .lineLimit(1)
-                LineCounts(additions: totals.additions, deletions: totals.deletions)
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    if total.additions > 0 || total.deletions == 0 {
+                        number("+", total.additions, size: 34, color: TerminalTheme.shared.added)
+                    }
+                    if total.deletions > 0 {
+                        number("−", total.deletions, size: total.additions > 0 ? 22 : 34, color: TerminalTheme.shared.removed)
+                    }
+                    Spacer(minLength: 4)
+                    HStack(spacing: 4) {
+                        Text("\(total.files) \(total.files == 1 ? "file" : "files")").rolls(with: total.files)
+                        Image(benchSymbol: "chevron.right").font(.ui(size: 8, weight: .bold))
+                    }
+                    .font(.ui(size: Theme.TypeScale.bodySmall))
+                    .foregroundStyle(isHovering ? .primary : .secondary)
                     .fixedSize()
-                Spacer(minLength: 4)
-                Image(benchSymbol: "chevron.right")
-                    .font(.ui(size: 9, weight: .bold))
-                    .foregroundStyle(.secondary)
+                }
+                ChangeBar(uncommitted: uncommitted, committed: committed)
+                    .frame(height: 9)
+                VStack(spacing: 3) {
+                    if uncommitted.files > 0, committed.files > 0 {
+                        key("Not committed", uncommitted, striped: true)
+                        key("Committed", committed, striped: false)
+                    } else {
+                        // One kind, so the numbers above are its own.
+                        key(uncommitted.files > 0 ? "Not committed" : "All committed", nil, striped: uncommitted.files > 0)
+                    }
+                }
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .inspectorRow(isSelected: false, isHovering: isHovering)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+            .background(isHovering ? Theme.Fill.hover : .clear)
         }
         .buttonStyle(.pressable)
         .onHover { isHovering = $0 }
+        .animation(Theme.Motion.hover, value: isHovering)
         .help("Show the changed files")
-        .accessibilityLabel("\(title), \(totals.additions) added, \(totals.deletions) removed")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
         .accessibilityHint("Shows the changed files")
+        .accessibilityAddTraits(.isButton)
     }
 
-    /// "1 file changed", "5 files changed so far".
-    static func title(_ count: Int, _ rest: String) -> String {
-        "\(count) \(count == 1 ? "file" : "files") \(rest)"
+    private var spoken: String {
+        var text = "\(total.files) \(total.files == 1 ? "file" : "files") changed, \(total.additions) lines added, \(total.deletions) removed"
+        if uncommitted.files > 0 { text += ", \(uncommitted.files) \(uncommitted.files == 1 ? "file" : "files") not committed" }
+        return text
+    }
+
+    private func number(_ sign: String, _ value: Int, size: CGFloat, color: Color) -> some View {
+        Text(sign + value.formatted())
+            .font(.ui(size: size, weight: .bold).monospacedDigit())
+            .tracking(-0.02 * size)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            // "+128,406 −91,220" still has to fit a narrow panel.
+            .minimumScaleFactor(0.5)
+            .rolls(with: value)
+    }
+
+    private func key(_ title: String, _ totals: ChangeTotals?, striped: Bool) -> some View {
+        HStack(spacing: 7) {
+            BarFill(color: TerminalTheme.shared.added, striped: striped)
+                .frame(width: 9, height: 9)
+                .clipShape(RoundedRectangle(cornerRadius: 2.5, style: .continuous))
+            Text(title).foregroundStyle(.secondary)
+            Spacer(minLength: 4)
+            if let totals {
+                HStack(spacing: 5) {
+                    if totals.additions > 0 { Text("+\(totals.additions.formatted())").foregroundStyle(TerminalTheme.shared.added) }
+                    if totals.deletions > 0 { Text("−\(totals.deletions.formatted())").foregroundStyle(TerminalTheme.shared.removed) }
+                }
+                .monospacedDigit()
+            }
+        }
+        .font(.ui(size: Theme.TypeScale.bodySmall))
+        .lineLimit(1)
+    }
+}
+
+/// Lines added, then lines removed, each part as wide as its share.
+private struct ChangeBar: View {
+    let uncommitted: ChangeTotals
+    let committed: ChangeTotals
+
+    private struct Part: Identifiable {
+        let id: Int
+        let lines: Int
+        let color: Color
+        let striped: Bool
+    }
+
+    private var parts: [Part] {
+        let theme = TerminalTheme.shared
+        return [
+            Part(id: 0, lines: committed.additions, color: theme.added, striped: false),
+            Part(id: 1, lines: uncommitted.additions, color: theme.added, striped: true),
+            Part(id: 2, lines: committed.deletions, color: theme.removed, striped: false),
+            Part(id: 3, lines: uncommitted.deletions, color: theme.removed, striped: true),
+        ].filter { $0.lines > 0 }
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let parts = parts
+            let lines = CGFloat(max(1, parts.reduce(0) { $0 + $1.lines }))
+            // Every part gets enough to be seen, and shares out the rest.
+            let least: CGFloat = 4, gap: CGFloat = 2
+            let room = max(0, geometry.size.width - gap * CGFloat(max(0, parts.count - 1)) - least * CGFloat(parts.count))
+            HStack(spacing: gap) {
+                if parts.isEmpty { Rectangle().fill(Theme.Fill.selected) }
+                ForEach(parts) { part in
+                    BarFill(color: part.color, striped: part.striped)
+                        .frame(width: least + room * CGFloat(part.lines) / lines)
+                        .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+            .animation(Theme.Motion.layout, value: parts.map(\.lines))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A flat color, or that color in stripes for what isn't committed.
+private struct BarFill: View {
+    let color: Color
+    let striped: Bool
+
+    var body: some View {
+        if striped {
+            Canvas { context, size in
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(color.opacity(0.35)))
+                var stripes = Path()
+                var x = -size.height
+                while x < size.width {
+                    stripes.move(to: CGPoint(x: x, y: size.height))
+                    stripes.addLine(to: CGPoint(x: x + size.height, y: 0))
+                    x += 5
+                }
+                context.stroke(stripes, with: .color(color), lineWidth: 2)
+            }
+        } else {
+            color
+        }
+    }
+}
+
+/// The steps to done, side by side. The one the branch is on is filled in
+/// the theme's accent, and a step that can be taken is a button that takes it.
+struct BranchSteps: View {
+    let steps: [BranchProgress.Item]
+    /// The buttons there are, by step. One without is only shown.
+    let actions: [BranchProgress.Step: ActionItem]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(steps.enumerated()), id: \.element.step) { index, item in
+                cell(item, shape: UnevenRoundedRectangle(
+                    topLeadingRadius: index == 0 ? 10 : 3, bottomLeadingRadius: index == 0 ? 10 : 3,
+                    bottomTrailingRadius: index == steps.count - 1 ? 10 : 3, topTrailingRadius: index == steps.count - 1 ? 10 : 3,
+                    style: .continuous))
+            }
+        }
+        .animation(Theme.Motion.state, value: steps)
+    }
+
+    @ViewBuilder
+    private func cell(_ item: BranchProgress.Item, shape: UnevenRoundedRectangle) -> some View {
+        let action = item.state == .done ? nil : actions[item.step].flatMap { $0.disabled ? nil : $0 }
+        let look = StepLook(item, canTake: action != nil)
+        let content = VStack(spacing: 4) {
+            Group {
+                if case .checking(let passed) = item.state {
+                    CheckRing(passed: passed, color: look.mark)
+                } else {
+                    Image(benchSymbol: look.symbol)
+                        .font(.ui(size: 13, weight: .semibold))
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
+            .foregroundStyle(look.mark)
+            .frame(height: 15)
+            Text(look.title)
+                .font(.ui(size: Theme.TypeScale.bodySmall, weight: .semibold))
+                .foregroundStyle(look.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 3)
+        .padding(.vertical, 8)
+        .background(shape.fill(look.fill))
+        .overlay { if let edge = look.edge { shape.strokeBorder(edge, lineWidth: 1.5) } }
+        .contentShape(shape)
+        if let action {
+            Button(action: action.perform) { content }
+                .buttonStyle(.pressable)
+                .help(action.help)
+                .accessibilityLabel(action.title)
+        } else {
+            content
+                .help(actions[item.step].map(\.help) ?? "")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(look.spoken)
+        }
+    }
+}
+
+/// How a step looks in each state.
+private struct StepLook {
+    var title: String
+    var symbol: String
+    var ink: Color
+    var mark: Color
+    var fill: Color
+    var edge: Color?
+    var spoken: String
+
+    init(_ item: BranchProgress.Item, canTake: Bool) {
+        let theme = TerminalTheme.shared
+        let palette = theme.chatPalette
+        let name = switch item.step {
+        case .commit: "Commit"
+        case .push: "Push"
+        case .pullRequest: "PR"
+        case .merge: "Merge"
+        }
+        title = name
+        symbol = switch item.step {
+        case .commit: "checkmark.circle"
+        case .push: "arrow.up"
+        case .pullRequest: "arrow.triangle.pull"
+        case .merge: "arrow.triangle.merge"
+        }
+        fill = Theme.Fill.selected
+        switch item.state {
+        case .done:
+            symbol = "checkmark"
+            ink = .secondary
+            mark = theme.added
+            spoken = "\(name), done"
+        case .current:
+            if item.step == .pullRequest { title = "Open PR" }
+            // Lit only when it can be taken: with the button deleted in
+            // Settings, or on a Mac you're watching, it's an outline.
+            ink = canTake ? palette.onAccent : .primary
+            mark = canTake ? palette.onAccent : palette.accent
+            if canTake { fill = palette.accent } else { edge = palette.accent }
+            spoken = "\(title), next"
+        case .checking:
+            title = "Checks"
+            ink = .primary
+            mark = theme.caution
+            edge = theme.caution
+            spoken = "Checks running"
+        case .failing:
+            title = canTake ? "Fix" : "Checks"
+            symbol = canTake ? "wrench.and.screwdriver" : "xmark"
+            ink = canTake ? theme.canvas : .primary
+            mark = canTake ? theme.canvas : theme.removed
+            if canTake { fill = theme.removed } else { edge = theme.removed }
+            spoken = "Checks failing"
+        case .upcoming:
+            ink = canTake ? .primary : .secondary.opacity(0.7)
+            mark = ink
+            if !canTake { fill = Theme.Fill.subtle }
+            spoken = "\(name), later"
+        }
+    }
+}
+
+/// How many of the checks have passed, as a ring filling up.
+private struct CheckRing: View {
+    let passed: Double
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(color.opacity(0.25), lineWidth: 2.5)
+            Circle().trim(from: 0, to: max(0.04, passed))
+                .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: 13, height: 13)
+        .animation(Theme.Motion.layout, value: passed)
+    }
+}
+
+extension TerminalTheme {
+    /// Lines added and removed, and something to wait for, in the theme's
+    /// own green, red and yellow. The app's when not matching a theme.
+    var added: Color { summaryColor(.green, else: Theme.Status.done) }
+    var removed: Color { summaryColor(.red, else: Theme.Status.failed) }
+    var caution: Color { summaryColor(.yellow, else: Theme.Status.waiting) }
+
+    private func summaryColor(_ choice: FocusRingColor, else fallback: Color) -> Color {
+        guard colorScheme != nil, ansi.count >= 16 else { return fallback }
+        return Color(nsColor: readableThemeColor(choice, contrast: 4.5))
     }
 }
 

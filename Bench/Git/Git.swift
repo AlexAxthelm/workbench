@@ -21,6 +21,8 @@ nonisolated struct GitSnapshot: Sendable, Equatable {
     var unpulled: Int?
     /// When anything was last fetched into this repository.
     var lastFetch: Date?
+    /// Everything the branch has over its base, committed or not.
+    var total: ChangeTotals?
     var isRepository = true
     var error: String?
 
@@ -34,7 +36,7 @@ nonisolated struct GitSnapshot: Sendable, Equatable {
                         againstBase: againstBase, commits: commits, isRepository: isRepository, error: error,
                         aheadOfBase: aheadOfBase, behindBase: behindBase, forkedAt: forkedAt, upstream: upstream,
                         unpushed: unpushed, unpulled: unpulled, lastFetch: lastFetch,
-                        branches: Array(branches.prefix(40)), chosenBase: chosenBase)
+                        branches: Array(branches.prefix(40)), chosenBase: chosenBase, total: total)
     }
 }
 
@@ -240,7 +242,8 @@ nonisolated struct GitClient: Sendable {
 
         let base: String? = if let baseOverride { baseOverride } else { await defaultBase() }
         snapshot.baseRef = base
-        if let base, let mergeBase = await mergeBase(base) {
+        let fork: String? = if let base { await mergeBase(base) } else { nil }
+        if let base, let mergeBase = fork {
             let nums = await numstat(["diff", "--numstat", "-z", "-M", mergeBase, "HEAD"])
             let kinds = await nameStatus(["diff", "--name-status", "-z", "-M", mergeBase, "HEAD"])
             snapshot.againstBase = kinds.map { path, info in
@@ -268,7 +271,21 @@ nonisolated struct GitClient: Sendable {
             }
         }
         snapshot.lastFetch = await lastFetchDate()
+        snapshot.total = await total(of: snapshot, since: fork ?? "HEAD")
         return snapshot
+    }
+
+    /// The working copy against `fork`, untracked files included. With
+    /// nothing uncommitted that's what's on the branch, already counted.
+    /// nil when git can't say, as in a repository with no commits.
+    private nonisolated func total(of snapshot: GitSnapshot, since fork: String) async -> ChangeTotals? {
+        guard !(snapshot.staged.isEmpty && snapshot.unstaged.isEmpty) else { return ChangeTotals(snapshot.againstBase) }
+        guard let data = try? await run(["diff", "--numstat", "-z", "-M", fork]) else { return nil }
+        let tracked = Self.parseNumstat(data)
+        let untracked = snapshot.unstaged.filter { $0.kind == .untracked && tracked[$0.path] == nil }
+        return ChangeTotals(files: tracked.count + untracked.count,
+                            additions: tracked.values.reduce(0) { $0 + $1.0 } + untracked.reduce(0) { $0 + $1.additions },
+                            deletions: tracked.values.reduce(0) { $0 + $1.1 })
     }
 
     /// "N\tM" from rev-list: commits only on the left side, only on the right.
