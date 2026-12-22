@@ -1,5 +1,4 @@
-#if os(macOS)
-import AppKit
+import CoreGraphics
 import Testing
 @testable import BenchKit
 
@@ -35,4 +34,3 @@ struct StartingLoopTests {
         #expect(StartingLoop.growth(at: 600) < 0.9)
     }
 }
-#endif
