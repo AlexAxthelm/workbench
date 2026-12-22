@@ -1609,51 +1609,78 @@ private struct RelayAddressField: View {
     }
 }
 
-/// The HTTPS port Tailscale Serve listens on. Changing it moves Serve and
-/// changes the address in the pairing code.
+/// The HTTPS port Tailscale Serve listens on. Changing it changes the
+/// address in the pairing code, so it takes a button (or Return) and asks
+/// first. Clicking away never changes it.
 private struct TailscalePortRow: View {
     @Environment(Companion.self) private var companion
     @State private var text = ""
-    @State private var isInvalid = false
-    @FocusState private var isFocused: Bool
+    @State private var problem: String?
 
     var body: some View {
         SettingsRow(title: "Tailscale port",
-                    detail: "The HTTPS port Tailscale Serve listens on. Change it when 443 is already in use. Devices paired over Tailscale have to pair again.") {
-            HStack(spacing: 8) {
-                TextField("443", text: $text)
-                    .textFieldStyle(.roundedBorder)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 80)
-                    .focused($isFocused)
-                    .onSubmit(commit)
-                    .onChange(of: isFocused) { _, focused in if !focused { commit() } }
-                if companion.servePort != TailscaleServeConfig.defaultPort {
-                    Button("Reset") { apply(TailscaleServeConfig.defaultPort) }
+                    detail: "The HTTPS port for Tailscale Serve. Change it if something else on this Mac uses 443. You'll need to pair your devices again.") {
+            VStack(alignment: .trailing, spacing: 6) {
+                HStack(spacing: 8) {
+                    if companion.isMovingPort { ProgressView().controlSize(.small) }
+                    TextField("", text: $text, prompt: Text(String(TailscaleServeConfig.defaultPort)))
+                        .accessibilityLabel("Tailscale port")
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 80)
+                        .onSubmit(commit)
+                    if trimmed != String(companion.servePort) {
+                        Button("Change", action: commit).disabled(trimmed.isEmpty)
+                    } else if companion.servePort != TailscaleServeConfig.defaultPort {
+                        Button("Reset") { change(to: TailscaleServeConfig.defaultPort) }
+                    }
+                }
+                .disabled(companion.isMovingPort)
+                if let problem {
+                    Text(problem)
+                        .foregroundStyle(Theme.Status.failed)
+                        .multilineTextAlignment(.trailing)
                 }
             }
             .onAppear { text = String(companion.servePort) }
-            .onChange(of: companion.servePort) { _, port in text = String(port) }
-            if isInvalid {
-                Text("Use a number from 1 to 65535.").foregroundStyle(Theme.Status.failed)
+            .onChange(of: companion.servePort) { _, port in
+                text = String(port)
+                problem = nil
             }
         }
     }
 
+    private var trimmed: String { text.trimmingCharacters(in: .whitespaces) }
+
     private func commit() {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
-        if trimmed.isEmpty { return apply(TailscaleServeConfig.defaultPort) }
-        guard let value = Int(trimmed), let port = Companion.validPort(value) else {
-            isInvalid = true
+        guard !trimmed.isEmpty else { return }
+        guard let port = Int(trimmed).flatMap(Companion.validPort) else {
+            problem = "Use a number from 1 to 65535."
             return
         }
-        apply(port)
+        change(to: port)
     }
 
-    private func apply(_ port: UInt16) {
-        isInvalid = false
-        text = String(port)
-        Task { await companion.setServePort(port) }
+    private func change(to port: UInt16) {
+        problem = nil
+        guard port != companion.servePort else {
+            text = String(port)
+            return
+        }
+        let alert = BenchAlert()
+        alert.messageText = "Move Tailscale to port \(port)?"
+        alert.informativeText = "You'll need to pair your devices again with the new code. Until you do, they can't connect over Tailscale, and their notifications won't say what happened."
+        alert.addButton(withTitle: "Change Port")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else {
+            text = String(companion.servePort)
+            return
+        }
+        Task {
+            if let failure = await companion.setServePort(port) {
+                problem = "Still on port \(companion.servePort). Port \(port) didn't work: \(failure)"
+            }
+        }
     }
 }
 
