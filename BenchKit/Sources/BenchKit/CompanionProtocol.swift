@@ -409,7 +409,8 @@ public struct CompanionSession: Codable, Sendable, Hashable, Identifiable {
         agentName = try c.decodeIfPresent(String.self, forKey: .agentName)
         catalog = try? c.decodeIfPresent(AgentCatalog.self, forKey: .catalog)
         closing = try? c.decodeIfPresent(String.self, forKey: .closing)
-        title = try c.decode(String.self, forKey: .title)
+        // Macs up to 0.19 send Claude's title with its mark in front.
+        title = AgentTitle.withoutMark(try c.decode(String.self, forKey: .title))
         activity = try c.decode(ActivityKind.self, forKey: .activity)
         prompt = try c.decodeIfPresent(String.self, forKey: .prompt)
         action = try c.decodeIfPresent(String.self, forKey: .action)

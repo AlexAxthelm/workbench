@@ -123,7 +123,7 @@ struct CompanionSnapshots {
         let shown = session.model == nil || session.effort == nil ? terminals.screenModel(tabID: tab.id) : nil
         var snapshot = CompanionSession(
             id: tab.id,
-            title: tab.customTitle ?? session.terminalTitle ?? tab.title,
+            title: tab.customTitle ?? session.terminalTitle.map(AgentTitle.withoutMark) ?? tab.title,
             activity: trust == nil ? Self.kind(session.activity) : .waiting,
             prompt: details?.prompt,
             action: details?.action,
