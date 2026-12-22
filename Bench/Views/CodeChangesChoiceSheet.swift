@@ -79,6 +79,9 @@ private struct CodeChangesSample: View {
 
     var body: some View {
         list
+            // Only to look at, so no scroll bars, even on a Mac that
+            // always shows them.
+            .scrollIndicators(.never)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
