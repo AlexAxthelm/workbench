@@ -1717,7 +1717,8 @@ enum StepsBarPreview {
                           status: i < 3 ? .completed : i == 3 ? .inProgress : .pending)
         }
         let changes = [FileChange(path: "a.swift", kind: .modified, additions: 180, deletions: 30, section: .unstaged),
-                       FileChange(path: "b.swift", kind: .modified, additions: 32, deletions: 8, section: .unstaged)]
+                       FileChange(path: "b.swift", kind: .modified, additions: 32, deletions: 8, section: .unstaged),
+                       FileChange(path: "b.test.ts.snap", kind: .modified, additions: 4020, deletions: 12, section: .unstaged)]
         for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             let view = VStack(spacing: 4) {
                 HStack(alignment: .top, spacing: 10) {

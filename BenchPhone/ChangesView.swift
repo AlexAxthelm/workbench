@@ -171,13 +171,15 @@ private struct BranchHeadline: View {
                 }
             }
             let totals = changes.totals
+            // Snapshots and the like count as files but not lines, as on the Mac.
+            let lead = totals.headline(generated: changes.generatedTotals)
             if totals.files > 0 {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if totals.additions > 0 || totals.deletions == 0 {
-                        Text("+\(totals.additions.formatted())").foregroundStyle(PhoneTheme.added)
+                    if lead.additions > 0 || lead.deletions == 0 {
+                        Text("+\(lead.additions.formatted())").foregroundStyle(PhoneTheme.added)
                     }
-                    if totals.deletions > 0 {
-                        Text("−\(totals.deletions.formatted())").foregroundStyle(PhoneTheme.error)
+                    if lead.deletions > 0 {
+                        Text("−\(lead.deletions.formatted())").foregroundStyle(PhoneTheme.error)
                     }
                     Spacer(minLength: 4)
                     Text("\(totals.files) \(totals.files == 1 ? "file" : "files")")
@@ -188,7 +190,7 @@ private struct BranchHeadline: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(totals.files) \(totals.files == 1 ? "file" : "files") changed, \(totals.additions) lines added, \(totals.deletions) removed")
+                .accessibilityLabel("\(totals.files) \(totals.files == 1 ? "file" : "files") changed, \(lead.additions) lines added, \(lead.deletions) removed")
             }
             VStack(alignment: .leading, spacing: 2) {
                 if let branch = changes.branch {
