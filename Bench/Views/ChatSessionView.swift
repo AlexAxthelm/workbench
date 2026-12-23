@@ -1440,6 +1440,7 @@ private struct Composer: View {
     }
 
     @FocusState private var focused: Bool
+    @State private var fieldClicks = FieldClicks()
     /// Steps through `sentMessages` with the arrows. State so the key
     /// monitor sees where you are.
     @State private var history = ComposerHistory()
@@ -1753,6 +1754,7 @@ private struct Composer: View {
                     .foregroundStyle(palette.ink)
                     .focused($focused)
                     .disabled(!session.canReply)
+                    .background(FieldClickWatcher(clicks: fieldClicks))
                     .onSubmit(submit)
                     // Opening a conversation puts the cursor here, ready to
                     // type, and so do the box becoming usable again and its
@@ -1917,9 +1919,9 @@ private struct Composer: View {
                     .transition(.opacity)
             }
         }
-        // A short one each time the cursor comes to the box, unless the
-        // light above is still finishing.
-        .focusLight(isFocused: focused, isOff: startingLoop.shows || motionLevel == .still,
+        // A short one when you click into the field. Not when the app puts
+        // the cursor there, as it does on every switch to a chat.
+        .focusLight(isFocused: focused, isOff: startingLoop.shows || motionLevel == .still, plays: { fieldClicks.broughtCursor() },
                     color: NSColor(isShellCommand ? shellTint : palette.accent), sendInset: 23, cornerRadius: Theme.Radius.dock)
         // A slow start has already let the light go, so there's none to close.
         .onChange(of: isStarting && showsStartingBeam, initial: true) { _, grows in

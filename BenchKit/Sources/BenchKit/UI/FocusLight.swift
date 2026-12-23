@@ -5,9 +5,10 @@ extension View {
     /// the quick version of the one that plays while an agent starts.
     ///
     /// `isOff` keeps it from playing, for when the starting light has the
-    /// border or nothing should move.
-    public func focusLight(isFocused: Bool, isOff: Bool, color: LoopColor, sendInset: CGFloat, cornerRadius: CGFloat) -> some View {
-        modifier(FocusLight(isFocused: isFocused, isOff: isOff, color: color, sendInset: sendInset, cornerRadius: cornerRadius))
+    /// border or nothing should move. `plays` is asked as the cursor
+    /// arrives, for a box that also gets it without anyone reaching for it.
+    public func focusLight(isFocused: Bool, isOff: Bool, plays: @escaping () -> Bool = { true }, color: LoopColor, sendInset: CGFloat, cornerRadius: CGFloat) -> some View {
+        modifier(FocusLight(isFocused: isFocused, isOff: isOff, playsNow: plays, color: color, sendInset: sendInset, cornerRadius: cornerRadius))
     }
 }
 
@@ -31,6 +32,7 @@ struct FocusArrival {
 private struct FocusLight: ViewModifier {
     let isFocused: Bool
     let isOff: Bool
+    let playsNow: () -> Bool
     let color: LoopColor
     let sendInset: CGFloat
     let cornerRadius: CGFloat
@@ -51,7 +53,7 @@ private struct FocusLight: ViewModifier {
             }
             .onChange(of: isFocused) { _, isFocused in
                 let arrived = arrival.changed(to: isFocused)
-                if arrived, !isOff {
+                if arrived, !isOff, playsNow() {
                     plays += 1
                     isPlaying = true
                 }
